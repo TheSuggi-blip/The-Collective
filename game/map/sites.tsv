@@ -12,7 +12,7 @@ gsc_0044	-	built	Zero, Apollo	Outpost #1 (BUILT): center-west bridge between Voi
 atria	-	built	Unity	Outpost #2 (BUILT): far-west industrial anchor; 10 resources (gold, aluminum, argon, deuterium)
 felis	-	built	Suggi	Outpost #3 (BUILT): south-west anchor; 7 resources (energy_crystal, null_matter, deuterium)
 ridgecrest	068cc1214a24e930555b87f1f117c351	built	Suggi	Station #1 BUILT (2026-11-27): Collective Resort Ridgecrest (a2cee88abdcb31db229c04315f0ef6e1, public_access=true) -- 1J off Solarian, deg 6, #1 galactic centrality (11.2J avg to 5 empires), 4J from GSC-0044
-acrux	-	candidate	Suggi	Demoted to candidate behind Lanternwick Fuel Giga-Refinery Twin (Station #2) and outer endgame corner resorts (Stations #3-#5).
+acrux	-	dropped	Suggi	Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight).
 lanternwick	-	chosen	Suggi	Station #2 [FUEL GIGA-REFINERY, T4 FORGE & RESORT TWIN]: #1 lawless fuel site near Ridgecrest (2J, 720.6 GU, deg 8) -- H2 R69 + water_ice R52 + plasma_gas R23 + nitrogen_ice R46 + Ar/Xe/Ne
 yildun	-	dropped	Suggi	Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight).
 tarazed	-	dropped	Suggi	Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight).
