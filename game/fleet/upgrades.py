@@ -1557,8 +1557,11 @@ def auto_enqueue_upgrades(data_dir=DATA_DEFAULT, repo_root=REPO_DEFAULT, now=Non
             if fr and fr[0] is not None:
                 treasury = int(fr[0])
         floor_cr = int(policy.get("treasury_floor_cr") or 8500000)
-        if treasury < floor_cr:
-            return {"added": [], "skipped": "treasury %d < floor %d" % (treasury, floor_cr)}
+        raw_t1_floor = policy.get("t1_treasury_floor_cr")
+        t1_floor_cr = min(floor_cr, int(raw_t1_floor)) if raw_t1_floor is not None else floor_cr
+        min_floor_cr = min(t1_floor_cr, floor_cr)
+        if treasury < min_floor_cr:
+            return {"added": [], "skipped": "treasury %d < floor %d" % (treasury, min_floor_cr)}
 
         # 2. Rolling 24h auto-enqueue spend & active queue counts (match serve_upgrades `state` schema!)
         q_rows = load_queue(data_dir)
@@ -1589,8 +1592,8 @@ def auto_enqueue_upgrades(data_dir=DATA_DEFAULT, repo_root=REPO_DEFAULT, now=Non
         if cap_24h > 0 and spend_24h >= cap_24h:
             return {"added": [], "skipped": "24h capex %d >= %d" % (spend_24h, cap_24h)}
         treasury = max(0, treasury - committed_unpaid)
-        if treasury < floor_cr:
-            return {"added": [], "skipped": "avail_treasury %d (after %d committed) < floor %d" % (treasury, committed_unpaid, floor_cr)}
+        if treasury < min_floor_cr:
+            return {"added": [], "skipped": "avail_treasury %d (after %d committed) < floor %d" % (treasury, committed_unpaid, min_floor_cr)}
 
         # 3. Live safe ship_listings mapped to 3-part `system:poi:base` stations
         listed_only = bool(policy.get("listed_only", True))
@@ -1754,12 +1757,15 @@ def auto_enqueue_upgrades(data_dir=DATA_DEFAULT, repo_root=REPO_DEFAULT, now=Non
               emp_first = bool(coh.get("empire_first_pick", False))
               picked = None
               for rtier in sorted(rungs_by_tier.keys(), reverse=True):
+                  tier_floor_cr = t1_floor_cr if rtier <= 1 else floor_cr
+                  if treasury < tier_floor_cr:
+                      continue
                   tier_cands = []
                   for r_idx, rung in rungs_by_tier[rtier]:
                       hid = str(rung.get("hull") or "").lower()
                       rpil = int(rung.get("min_piloting") or 0)
                       rmax = int(rung.get("max_price") or 0)
-                      if not hid or rmax <= 0 or (cap_24h > 0 and (spend_24h + rmax) > cap_24h) or (treasury - rmax) < floor_cr:
+                      if not hid or rmax <= 0 or (cap_24h > 0 and (spend_24h + rmax) > cap_24h) or (treasury - rmax) < tier_floor_cr:
                           continue
                       l_station = None
                       l_price = rmax
@@ -1858,7 +1864,7 @@ def auto_enqueue_upgrades(data_dir=DATA_DEFAULT, repo_root=REPO_DEFAULT, now=Non
               spend_24h += mp
               treasury -= mp
               used_listings.add((hid, st_3, lp))
-      if len(added) == _added_before_round or len(added) >= max_new or treasury < floor_cr:
+      if len(added) == _added_before_round or len(added) >= max_new or treasury < min_floor_cr:
         break
     return {"added": added, "spend_24h": spend_24h, "treasury": treasury}
 

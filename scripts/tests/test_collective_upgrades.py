@@ -168,15 +168,15 @@ class WalletRoleCapTests(unittest.TestCase):
             "Prime Directive": {"credits": 40000, "status": "connected"},
             "trader-1": {"credits": 58000, "status": "connected"},   # under 60k -> NOT swept
             "trader-2": {"credits": 75000, "status": "connected"},   # >= 60k -> sweeps 25k (keeps 50k)
-            "hauler-1": {"credits": 55000, "status": "connected"},   # under 60k -> NOT swept
-            "hauler-2": {"credits": 68000, "status": "connected"},   # >= 60k -> sweeps 18k (keeps 50k)
-            "miner-1": {"credits": 49999, "status": "connected"},    # under 60k -> NOT swept
-            "miner-2": {"credits": 82000, "status": "connected"},    # >= 60k -> sweeps 32k (keeps 50k)
-            "drone-1": {"credits": 65000, "status": "connected"},    # >= 60k -> sweeps 15k (keeps 50k)
+            "hauler-1": {"credits": 34000, "status": "connected"},   # under 35k -> NOT swept (Option A worker)
+            "hauler-2": {"credits": 68000, "status": "connected"},   # >= 35k -> sweeps 43k (keeps 25k)
+            "miner-1": {"credits": 49999, "status": "connected"},    # >= 35k -> sweeps 24999 (keeps 25k)
+            "miner-2": {"credits": 82000, "status": "connected"},    # >= 35k -> sweeps 57k (keeps 25k)
+            "drone-1": {"credits": 65000, "status": "connected"},    # >= 35k -> sweeps 40k (keeps 25k)
         }
         named = {"Prime Directive": {"role": "command"}}
         plan = wallet.plan_sweep(fleet, "Prime Directive", set(), named)
-        self.assertEqual(plan, [("miner-2", 32000), ("trader-2", 25000), ("hauler-2", 18000), ("drone-1", 15000)])
+        self.assertEqual(plan, [("miner-2", 57000), ("hauler-2", 43000), ("drone-1", 40000), ("trader-2", 25000), ("miner-1", 24999)])
         drain_plan = wallet.plan_drain(fleet, "Prime Directive", set(), floor=25000)
         self.assertEqual(drain_plan[0], ("miner-2", 57000))
         self.assertEqual(dict(drain_plan)["miner-1"], 24999)
@@ -882,6 +882,92 @@ class RoleAlignmentAndJettisonTests(unittest.TestCase):
             # Unity retains fleetwide Command override
             rc_u, lines_u = _upg.queue_add(str(d), "Unity", "recursion", "node_beta:node_beta_st:node_beta_st", 400000, pilots="miner-2")
             self.assertEqual(rc_u, 0, lines_u)
+
+
+
+class TestTieredUpgradeTreasuryFloor(unittest.TestCase):
+    def _setup_env(self, td, treasury_cr):
+        import sqlite3
+        root = Path(td)
+        data = root / "data"
+        (data / "store").mkdir(parents=True)
+        (data / "fleet").mkdir(parents=True)
+        (root / "game").mkdir(parents=True)
+        db = data / "store" / "read.db"
+        con = sqlite3.connect(str(db))
+        con.execute("CREATE TABLE faction (treasury INTEGER)")
+        con.execute("INSERT INTO faction VALUES (?)", (treasury_cr,))
+        con.execute("CREATE TABLE systems (id TEXT, empire TEXT, stronghold INTEGER)")
+        con.execute("INSERT INTO systems VALUES ('sol', 'solarian', 0)")
+        con.execute("CREATE TABLE places (base TEXT, system TEXT, poi TEXT)")
+        con.execute("INSERT INTO places VALUES ('sol_station', 'sol', 'sol_station')")
+        con.execute("CREATE TABLE ship_listings (class_id TEXT, base TEXT, price INTEGER, t REAL)")
+        con.execute("INSERT INTO ship_listings VALUES ('axiom', 'sol_station', 12000, 1000.0)")
+        con.execute("INSERT INTO ship_listings VALUES ('broadaxe', 'sol_station', 180000, 1000.0)")
+        con.execute("CREATE TABLE hulls (id TEXT, name TEXT, tier INTEGER, faction TEXT)")
+        con.execute("INSERT INTO hulls VALUES ('shard', 'Shard', 0, 'crimson')")
+        con.execute("INSERT INTO hulls VALUES ('axiom', 'Axiom', 1, 'voidborn')")
+        con.execute("INSERT INTO hulls VALUES ('broadaxe', 'Broadaxe', 2, 'crimson')")
+        con.execute("CREATE TABLE ships (pilot TEXT, division TEXT, empire TEXT, class TEXT)")
+        con.execute("INSERT INTO ships VALUES ('ROU Alpha', 'Military', 'voidborn', 'Shard')")
+        con.execute("INSERT INTO ships VALUES ('ROU Beta', 'Military', 'voidborn', 'Axiom')")
+        con.execute("CREATE TABLE ship_skills (pilot TEXT, skill TEXT, level INTEGER)")
+        con.execute("INSERT INTO ship_skills VALUES ('ROU Alpha', 'piloting', 5)")
+        con.execute("INSERT INTO ship_skills VALUES ('ROU Beta', 'piloting', 12)")
+        con.commit()
+        con.close()
+        pol = {
+            "enabled": True,
+            "max_auto_tier": 2,
+            "t1_treasury_floor_cr": 1500000,
+            "treasury_floor_cr": 8000000,
+            "max_spend_24h_cr": 0,
+            "max_new_per_pass": 10,
+            "max_active_per_div": 10,
+            "listed_only": True,
+            "policed_listings_only": True,
+            "exclude_bursar_desks": False,
+            "min_listing_age_fresh_h": 24.0,
+            "divisions": {
+                "Military": {
+                    "enabled": True,
+                    "max_active": 10,
+                    "cohorts": [{
+                        "empire": "any",
+                        "specialty": "hunter_heavy",
+                        "share": 1.0,
+                        "ladder": [
+                            {"hull": "axiom", "tier": 1, "min_piloting": 0, "max_price": 52000},
+                            {"hull": "broadaxe", "tier": 2, "min_piloting": 10, "max_price": 220000},
+                        ],
+                    }],
+                }
+            },
+        }
+        pol_p = root / "game" / "upgrade-policy.json"
+        pol_p.write_text(json.dumps(pol))
+        return data, root, pol_p
+
+    def test_tiered_t1_vs_t2_treasury_floor(self):
+        import tempfile
+        upgrades = load("upgrades_tier_test", FLEET / "upgrades.py")
+        with tempfile.TemporaryDirectory() as td:
+            # Below 1.5M: blocks both T1 and T2
+            data, root, pol_p = self._setup_env(td, 1200000)
+            res_low = upgrades.auto_enqueue_upgrades(data_dir=data, repo_root=root, now=1100.0, dry=True, policy_path=pol_p)
+            self.assertEqual(res_low["added"], [])
+        with tempfile.TemporaryDirectory() as td:
+            # 2.0M: allows cheap T1 (axiom) while blocking T2 (broadaxe needs 8.0M)
+            data, root, pol_p = self._setup_env(td, 2000000)
+            res_mid = upgrades.auto_enqueue_upgrades(data_dir=data, repo_root=root, now=1100.0, dry=True, policy_path=pol_p)
+            self.assertEqual([x["hull"] for x in res_mid["added"]], ["axiom"])
+            self.assertEqual(res_mid["added"][0]["pilot"], "ROU Alpha")
+        with tempfile.TemporaryDirectory() as td:
+            # 9.0M: allows both T2 (broadaxe) and T1 (axiom)
+            data, root, pol_p = self._setup_env(td, 9000000)
+            res_hi = upgrades.auto_enqueue_upgrades(data_dir=data, repo_root=root, now=1100.0, dry=True, policy_path=pol_p)
+            self.assertEqual(sorted(x["hull"] for x in res_hi["added"]), ["axiom", "broadaxe"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -140,6 +140,63 @@ def _market_fuel_ask(data, base_id):
     return None
 
 
+
+def raw_group(pilot, group, action, params):
+    import gate
+    if not hasattr(gate, "call"):
+        return 0, ""
+    status, out = gate.call("post", "/accounts/%s/raw" % gate.q(pilot),
+                            {"toolGroup": group, "action": action, "params": params}, timeout=120)
+    return status, out
+
+
+def _try_stored_fuel_cell(pilot, ship, tick_wait=None):
+    """Burn carried or personal-storage fuel_cell (e.g. gifted by a 6C fuel_rescue tanker at a dry rival station).
+    Works even on stations with no_market and station_fuel_empty. Returns (True, detail) or (False, reason)."""
+    wait_s = float(os.environ.get("TUG_TICK_WAIT", "10.5")) if tick_wait is None else float(tick_wait)
+    cell_ids = ("fuel_cell", "premium_fuel_cell", "military_fuel_cell")
+    # 1. Check live cargo list on ship doc first
+    cargo = ship.get("cargo") or []
+    for item in (cargo if isinstance(cargo, list) else []):
+        if not isinstance(item, dict):
+            continue
+        iid = str(item.get("item_id") or item.get("id") or "")
+        qty = int(item.get("quantity") or item.get("qty") or 0)
+        if iid in cell_ids and qty > 0:
+            burn = min(3, qty) if iid == "fuel_cell" else 1
+            st_r, out_r = raw(pilot, "refuel", {"id": iid, "quantity": burn})
+            say("%s refuel cargo %dx %s: %s %s" % (pilot, burn, iid, st_r, out_r))
+            if st_r == 200 and '"error"' not in str(out_r)[:200]:
+                return True, "burned %dx carried %s" % (burn, iid)
+    # 2. If docked, inspect personal storage for gifted fuel_cell(s), withdraw, and burn
+    docked_base = str(ship.get("docked") or ship.get("docked_at") or "").strip()
+    if not docked_base:
+        return False, "no carried fuel_cell and not docked"
+    st_v, out_v = raw_group(pilot, "spacemolt_storage", "view", {"target": "self"})
+    if st_v != 200 or not isinstance(out_v, dict):
+        return False, "storage view unavailable"
+    sc = out_v.get("structuredContent") if isinstance(out_v.get("structuredContent"), dict) else out_v
+    items = (sc.get("items") or sc.get("storage") or (sc.get("details") or {}).get("items") or []) if isinstance(sc, dict) else []
+    for it in (items if isinstance(items, list) else []):
+        if not isinstance(it, dict):
+            continue
+        iid = str(it.get("item_id") or it.get("id") or "")
+        qty = int(it.get("quantity") or it.get("qty") or 0)
+        if iid in cell_ids and qty > 0:
+            take = min(3, qty) if iid == "fuel_cell" else 1
+            st_w, out_w = raw_group(pilot, "spacemolt_storage", "withdraw", {"item_id": iid, "quantity": take, "target": "self"})
+            say("%s withdraw gifted %dx %s: %s %s" % (pilot, take, iid, st_w, str(out_w)[:180]))
+            if st_w != 200 or '"error"' in str(out_w)[:200]:
+                continue
+            if wait_s > 0:
+                time.sleep(wait_s)
+            st_r, out_r = raw(pilot, "refuel", {"id": iid, "quantity": take})
+            say("%s refuel gifted %dx %s: %s %s" % (pilot, take, iid, st_r, out_r))
+            if st_r == 200 and '"error"' not in str(out_r)[:200]:
+                return True, "burned %dx gifted/stored %s" % (take, iid)
+    return False, "no fuel_cell in cargo or personal storage"
+
+
 def _try_market_fuel_cell(pilot, ship, data, tick_wait=None):
     """Attempt dry-station self-rescue by buying 1-2 fuel_cell from local market and burning them.
     Returns (True, detail) on success, else (False, reason)."""
@@ -316,6 +373,23 @@ def run_pass(data, now=None, dry=False, below=BELOW, limit=LIMIT, wait=WAIT, onl
                 and (pilot in dry_rows or ship.get("system") not in stations)):
             order_cur = division.order_of(pilot, data, now)
             if not order_cur or order_cur == mark:
+                # 1. Check carried or gifted/stored fuel_cell first (works even on marketless dry rival stations!)
+                if not dry:
+                    ok_m0, _why_m0 = division.may(pilot, data)
+                    if ok_m0:
+                        import gate
+                        gate.take(pilot)
+                        try:
+                            ok_st, msg_st = _try_stored_fuel_cell(pilot, ship)
+                            if ok_st:
+                                dry_rows.pop(pilot, None)
+                                done += 1
+                                print("RESULT tug %s: %s at %s" % (pilot, msg_st, ship.get("system")), flush=True)
+                                limit -= 1
+                                continue
+                        finally:
+                            say(gate.release(pilot))
+                # 2. Fallback to local station market fuel_cell buy
                 found_ask = _market_fuel_ask(data, docked_base)
                 cr_now = ship.get("credits")
                 if found_ask and isinstance(cr_now, (int, float)) and cr_now >= found_ask[1] + 50:

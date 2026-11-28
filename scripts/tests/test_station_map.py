@@ -29,8 +29,8 @@ class StationMapTests(unittest.TestCase):
     def test_the_sites_named_for_a_base_come_from_the_repository_file(self):
         (self.base / "repo/game/map/sites.tsv").write_text(
             "# a comment\nsystem\tpoi\tstatus\tproposed_by\tnote\nyildun\t-\tcandidate\tSuggi\ta note\nold_place\t-\tdropped\tOracle\tx\nshort\tline\n", encoding="ascii")
-        self.assertEqual(self.station.load_sites(), [{"system": "yildun", "status": "candidate", "by": "Suggi"},
-                                                     {"system": "old_place", "status": "dropped", "by": "Oracle"}])
+        self.assertEqual(self.station.load_sites(), [{"system": "yildun", "status": "candidate", "by": "Suggi", "note": "a note", "kind": "station", "tag": "STATION"},
+                                                     {"system": "old_place", "status": "dropped", "by": "Oracle", "note": "x", "kind": "station", "tag": "STATION"}])
         self.station.SITES["at"] = 0.0
         (self.base / "repo/game/map/sites.tsv").unlink()
         self.assertEqual(self.station.load_sites(), [])                                             # no file: no sites, no fault

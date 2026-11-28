@@ -321,7 +321,7 @@ let rosterMode = 'all', rosterQuery = '', rosterSort = 'name', rosterDiv = 'all'
 const sys = new Map();
 const stationsBy = new Map();
 const shipsBy = new Map();                     // system id -> our ships there
-const layers = { Regions: true, 'Our space': true, 'Blocs & Empires': false, 'Fleet zones': false, Lanes: true, Traffic: true, Stations: true, 'Our bases': true, 'Pirate ops': true, 'Farm regions': true, Strongholds: true, Intel: true, Factions: true, Fleet: true, Names: true };
+const layers = { Regions: true, 'Our space': true, 'Blocs & Empires': false, 'Fleet zones': false, Lanes: true, Traffic: true, Stations: true, 'Our bases': true, 'Pirate ops': true, 'Farm regions': true, Strongholds: true, Intel: true, Factions: false, Fleet: true, Names: true };
 const layerBoxes = {};
 const sitesBy = new Map();                     // system id -> a site named for a base of ours (game/map/sites.tsv)
 const holdBy = new Map();                      // system id -> the buildings of ours there (what the faction owns, read from the game)
@@ -1149,14 +1149,16 @@ function paint(t) {
         ctx.strokeStyle = 'rgba(110, 220, 165, 0.85)'; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(x, y, haloR, 0, 6.2832); ctx.stroke();
       } else if (chosen) {
-        ctx.setLineDash([3.5, 3]); ctx.strokeStyle = '#e8c35a'; ctx.lineWidth = 1.6;
+        const isOutSite = site && site.kind === 'outpost';
+        ctx.setLineDash([3.5, 3]); ctx.strokeStyle = isOutSite ? '#5ec7e5' : '#e8c35a'; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(x, y, haloR, 0, 6.2832); ctx.stroke();
       }
       ctx.restore();
       for (const b of own) { if (based && b.part) continue; if (!kinds.has(b.kind)) kinds.set(b.kind, true); if (!stands(b)) kinds.set(b.kind, false); }
       for (const [kind, done] of kinds) row.push([kind, done ? BUILT : RAISING, false]);
-      if (planned) row.push(['flag', chosen ? '#e8c35a' : rgba(OURS, 0.72), !chosen]);
-      const showTag = s.id === selected || s.id === hover || ((based || own.length || chosen) ? k >= 0.055 : k >= 0.11);
+      const isOutSite = planned && site && site.kind === 'outpost';
+      if (planned) row.push([chosen ? (isOutSite ? 'outpost' : 'station') : 'flag', chosen ? (isOutSite ? '#5ec7e5' : '#e8c35a') : rgba(OURS, 0.72), true]);
+      const showTag = s.id === selected || s.id === hover || ((based || own.length || chosen) ? k >= 0.045 : k >= 0.11);
       let tagWord = '';
       if (showTag) {
         if (based) tagWord = own.some((b) => b.kind === 'station') ? 'STATION' : 'OUTPOST';
@@ -1168,7 +1170,7 @@ function paint(t) {
           if (kinds.has('fuel')) tags.push('FUEL');
           if (!tags.length) tags.push('OFFICE');
           tagWord = tags.slice(0, 2).join('+');
-        } else if (chosen) tagWord = 'NEXT SITE' + pctTag;
+        } else if (chosen) tagWord = ((site && site.tag) ? site.tag : 'PLANNED') + pctTag;
         else if (planned) tagWord = 'SITE' + pctTag;
       }
       if (row.length && (based || own.length || chosen || k >= 0.045 || s.id === selected || s.id === hover)) {
@@ -1180,12 +1182,12 @@ function paint(t) {
         const px = x - pw / 2, py = y - q - ph - 7;
         pill(px, py, pw, ph);
         ctx.fillStyle = 'rgba(11, 16, 25, 0.92)'; ctx.fill();
-        ctx.strokeStyle = based ? rgba(OURS, 0.85) : own.length ? 'rgba(110, 220, 165, 0.7)' : chosen ? 'rgba(232, 195, 90, 0.8)' : rgba(OURS, 0.42);
+        ctx.strokeStyle = based ? rgba(OURS, 0.85) : own.length ? 'rgba(110, 220, 165, 0.7)' : chosen ? (isOutSite ? 'rgba(94, 199, 229, 0.85)' : 'rgba(232, 195, 90, 0.85)') : rgba(OURS, 0.42);
         ctx.lineWidth = based || chosen ? 1.25 : 1; ctx.stroke();
         row.forEach(([gname, colour, hollow], i) => glyph(ctx, gname, px + 9.5 + i * 13, py + ph / 2, 11, colour, hollow));
         if (tagWord) {
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = based ? '#b8f297' : own.length ? '#9fe8c3' : chosen ? '#f3d783' : '#b7d9a5';
+          ctx.fillStyle = based ? '#b8f297' : own.length ? '#9fe8c3' : chosen ? (isOutSite ? '#8fe0f7' : '#f3d783') : '#b7d9a5';
           ctx.fillText(tagWord, px + iconSpan + 4, py + ph / 2 + 0.5);
         }
         ctx.restore();
@@ -7300,7 +7302,7 @@ function renderLegend() {
   row(glyphSvg('foundry', BUILT, 13), 'foundry / shipyard');
   row(glyphSvg('office', BUILT, 13), 'other office');
   row(glyphSvg('storage', RAISING, 13), 'amber: building / damaged');
-  row(glyphSvg('flag', '#e8c35a', 13), 'next chosen build site');
+  row(glyphSvg('station', '#e8c35a', 13, true), 'planned station (STN #2-5)'); row(glyphSvg('outpost', '#5ec7e5', 13, true), 'planned outpost (OUT #4-8)');
   row(glyphSvg('flag', rgba(OURS, 0.7), 13, true), 'candidate site');
   head('Pirates (Red)');
   row(swatch('rgba(239,68,68,0.85)', 'rgba(239,68,68,0.16)'), 'Pirate fortress space (TOI-700 pocket & live ops)', true);
@@ -7553,7 +7555,7 @@ function init() {
         }
         if (site && site.status !== 'dropped' && site.status !== 'built') {
           const sr = ((OPS.data && OPS.data.empire && OPS.data.empire.sites) || []).find((x) => x.system === s.id);
-          tip.append(el('div', 'tip-site', 'Expansion site: ' + site.status.toUpperCase() + (sr && sr.need_pct != null ? ' (' + sr.need_pct + '%)' : '')));
+          tip.append(el('div', 'tip-site', (site.tag ? site.tag + ' (' + site.status.toUpperCase() + ')' : 'Expansion site: ' + site.status.toUpperCase()) + (sr && sr.need_pct != null ? ' - ' + sr.need_pct + '%' : ''))); if (site.note || (sr && sr.note)) tip.append(el('div', 'tip-sub', (site.note || sr.note).slice(0, 160)));
         }
         const gr = el('div', 'tip-grid');
         tipKV(gr, 'Our ships', ours.length ? ours.length + ' active' : '0');

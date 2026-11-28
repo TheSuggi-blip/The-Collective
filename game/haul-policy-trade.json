@@ -20,6 +20,7 @@
     "backhaul_mission"
   ],
   "home_bases": [
+    "a2cee88abdcb31db229c04315f0ef6e1",
     "node_beta_industrial_station",
     "central_nexus",
     "the_experiment_research_station"
@@ -100,5 +101,6 @@
       "consolidate_to_trader",
       "backhaul_mission"
     ]
-  }
+  },
+  "allow_owned_stations_in_arb": true
 }

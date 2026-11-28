@@ -163,5 +163,59 @@ class TestHaulItemSizes(unittest.TestCase):
         self.assertEqual(haul._cap_units(110, "hydrogen_gas", {"lead_ore": 2}), 110)
 
 
+
+
+class TestFuelRescueAndCoreSpine(unittest.TestCase):
+    def test_fuel_rescue_docked_gift_and_undocked_pump(self):
+        import sqlite3, tempfile
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td)
+            (data / "store").mkdir(parents=True)
+            (data / "fleet").mkdir(parents=True)
+            (data / "empire").mkdir(parents=True)
+            db = data / "store" / "read.db"
+            con = sqlite3.connect(str(db))
+            con.execute("CREATE TABLE faction_storage (base TEXT, item TEXT, units INTEGER)")
+            con.execute("INSERT INTO faction_storage VALUES ('hub_base', 'fuel_cell', 50)")
+            con.execute("CREATE TABLE ships (pilot TEXT, system TEXT, poi TEXT, docked INTEGER, base TEXT, fuel INTEGER, max_fuel INTEGER, status TEXT)")
+            con.execute("INSERT INTO ships VALUES ('GSV Dominion', 'beid', 'beid_st', 1, 'beid_base', 0, 130, 'connected')")
+            con.execute("INSERT INTO ships VALUES ('VSV Binnacle', 'longshore', 'longshore_gas', 0, NULL, 0, 120, 'connected')")
+            con.commit()
+            con.close()
+            base_map = {
+                "hub_base": ("hub", "hub_p", "hub_base", True),
+                "beid_base": ("beid", "beid_st", "beid_base", False),
+            }
+            lanes = {"hub": ["beid", "longshore"], "beid": ["hub"], "longshore": ["hub"]}
+            pol = {"fuel_rescue_enabled": True, "fuel_rescue_max_fuel": 2, "fuel_rescue_max_jumps": 10, "fuel_rescue_cells": 5, "fuel_rescue_max_cell_price": 150}
+            books = [{"base": "hub_base", "item": "fuel_cell", "ask": 95, "ask_qty": 100}]
+            # Without refueling_pump -> picks docked gift_cells rescue for GSV Dominion
+            r1 = haul._pick_fuel_rescue(data, "LSV Tanker", books, base_map, lanes, "hub", 60, 20000, pol, set(), has_pump=False)
+            self.assertIsNotNone(r1)
+            self.assertEqual(r1["mode"], "gift_cells")
+            self.assertEqual(r1["target_pilot"], "GSV Dominion")
+            # With refueling_pump and GSV Dominion already claimed -> picks undocked pump_poi for VSV Binnacle
+            r2 = haul._pick_fuel_rescue(data, "LSV Tanker", books, base_map, lanes, "hub", 60, 20000, pol, {"rescue:GSV Dominion"}, has_pump=True)
+            self.assertIsNotNone(r2)
+            self.assertEqual(r2["mode"], "pump_poi")
+            self.assertEqual(r2["target_pilot"], "VSV Binnacle")
+
+    def test_owned_station_arbitrage_allowed_when_policed_only(self):
+        base_map = {
+            "sol_base": ("sol", "sol_p", "sol_base", True),
+            "rc_base": ("ridgecrest", "rc_p", "rc_base", False),
+        }
+        lanes = {"sol": ["ridgecrest"], "ridgecrest": ["sol"]}
+        books = [
+            {"base": "sol_base", "item": "titanium_ore", "ask": 100, "ask_qty": 200, "bid": 80, "bid_qty": 50, "t": 1000},
+            {"base": "rc_base", "item": "titanium_ore", "ask": 180, "ask_qty": 50, "bid": 150, "bid_qty": 200, "t": 1000},
+        ]
+        peers = [{"pilot": "MCV Express", "system": "sol", "hold_cap": 100, "avail_cash": 30000}]
+        pol = {"policed_only": True, "allow_owned_stations_in_arb": True, "min_margin_pct": 0.15, "min_cr_per_jump": 50, "min_total_profit": 200, "min_arb_bid_qty": 10}
+        got = haul.assign_optimal_arbitrage(books, base_map, lanes, peers, pol, set(), now_t=1010, owned_bases={"rc_base"})
+        self.assertIn("MCV Express", got)
+        self.assertEqual(got["MCV Express"]["sell_loc"][2], "rc_base")
+
+
 if __name__ == "__main__":
     unittest.main()

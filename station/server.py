@@ -1872,7 +1872,21 @@ def load_sites():
         for line in lines:
             cells = line.split("\t")
             if len(cells) >= 4 and not line.startswith("#") and cells[0] and cells[0] != "system":
-                value.append({"system": text(cells[0], 80), "status": text(cells[2], 20), "by": text(cells[3], 20)})
+                note_s = text(cells[4], 220) if len(cells) >= 5 else ""
+                m_stn = re.search(r"Station\s*#(\d+)", note_s, re.I)
+                m_out = re.search(r"Outpost\s*#(\d+)", note_s, re.I)
+                if m_stn:
+                    skind, stag = "station", "STN #" + m_stn.group(1)
+                elif m_out:
+                    skind, stag = "outpost", "OUT #" + m_out.group(1)
+                elif "outpost" in note_s.lower():
+                    skind, stag = "outpost", "OUTPOST"
+                else:
+                    skind, stag = "station", "STATION"
+                value.append({
+                    "system": text(cells[0], 80), "status": text(cells[2], 20), "by": text(cells[3], 20),
+                    "note": note_s, "kind": skind, "tag": stag,
+                })
         SITES["at"], SITES["value"] = time.time(), value
     return SITES["value"]
 

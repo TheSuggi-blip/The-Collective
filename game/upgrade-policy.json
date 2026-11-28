@@ -963,5 +963,6 @@
       ]
     }
   },
-  "_floor_note": "2026-11-27 Suggi order: removed all artificial per-pass/per-division upgrade throttles (500); treasury_floor_cr=2M and stock availability are the ONLY limits."
+  "_floor_note": "2026-11-28 Suggi order: tiered Treasury floor -- cheap T1 hulls auto-buy above 1.5M cr while T2+ hulls hold at 8.0M cr; no artificial per-pass/per-division throttles.",
+  "t1_treasury_floor_cr": 1500000
 }

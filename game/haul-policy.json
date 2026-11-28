@@ -13,6 +13,7 @@
   "partners_first": true,
   "lanes": [
     "active_freight",
+    "fuel_rescue",
     "hub_upkeep",
     "liquidate_surplus",
     "consolidate_to_trader",
@@ -260,6 +261,7 @@
   "wing_lanes": {
     "6A.": [
       "active_freight",
+      "fuel_rescue",
       "hub_upkeep",
       "liquidate_surplus",
       "consolidate_to_trader",
@@ -270,6 +272,7 @@
     ],
     "6B.": [
       "active_freight",
+      "fuel_rescue",
       "hub_upkeep",
       "liquidate_surplus",
       "consolidate_to_trader",
@@ -278,6 +281,7 @@
       "backhaul_mission"
     ],
     "6C. Fleet Fuel": [
+      "fuel_rescue",
       "hub_upkeep",
       "active_freight",
       "liquidate_surplus",
@@ -300,14 +304,48 @@
   "arb_thin_max_spend_cr": 12000,
   "outpost_backhaul_enabled": true,
   "outpost_backhaul_min_unit_value": 15.0,
-  "outpost_backhaul_max_hops": 10,
+  "outpost_backhaul_max_hops": 16,
   "outpost_backhaul_hubs": [
-    "node_beta_industrial_station",
+    "a2cee88abdcb31db229c04315f0ef6e1",
     "the_experiment_research_station",
-    "a2cee88abdcb31db229c04315f0ef6e1"
+    "node_beta_industrial_station",
+    "procyon_colonial_station"
   ],
   "use_jumpgates": true,
   "max_gate_toll_cr": 500,
   "gate_cr_per_jump": 120.0,
-  "hub_upkeep_buy_treasury_floor": 0
+  "hub_upkeep_buy_treasury_floor": 0,
+  "fuel_rescue_enabled": true,
+  "fuel_rescue_max_fuel": 2,
+  "fuel_rescue_max_jumps": 16,
+  "fuel_rescue_cells": 5,
+  "fuel_rescue_max_cell_price": 150,
+  "allow_owned_stations_in_arb": true,
+  "spine_inward_items": [
+    "raw_grazer_meat",
+    "grazer_hide",
+    "grazer_milk",
+    "raw_xeno_meat",
+    "xeno_hide",
+    "creature_carapace",
+    "verdigris_curd",
+    "crystallized_biogas",
+    "silk_filament",
+    "chitin_plate",
+    "frost_gland",
+    "caustic_sac",
+    "phase_crystal",
+    "quantum_fragments",
+    "antimatter_containment_cell",
+    "darksteel_ore",
+    "trade_crystal",
+    "iridium_ore",
+    "platinum_ore",
+    "uranium_ore",
+    "thorium_ore",
+    "radium_ore",
+    "water_ice",
+    "hydrogen_gas",
+    "plasma_gas"
+  ]
 }

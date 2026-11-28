@@ -317,6 +317,152 @@ def _cap_units(hold_cap, item_id, item_sizes):
     return max(0, int(hold_cap) // sz)
 
 
+
+def _owned_station_bases(data):
+    """Return set of base_ids for CLTV-owned fixed stations from empire.json (e.g. Ridgecrest, future Lanternwick/Errai/Alioth/Wasat)."""
+    out = {"a2cee88abdcb31db229c04315f0ef6e1"}
+    try:
+        emp = read_json(Path(data) / "empire" / "empire.json", {})
+        for b in (emp.get("bases") or []):
+            if not isinstance(b, dict):
+                continue
+            if str(b.get("kind") or "").lower() == "station":
+                bid = str(b.get("base") or b.get("base_id") or b.get("id") or "")
+                if bid:
+                    out.add(bid)
+    except Exception:
+        pass
+    return out
+
+
+def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap, avail_cash, policy, claimed_keys, has_pump=False, exclude_bases=None):
+    """Find a stranded CLTV ship at fuel <= fuel_rescue_max_fuel and build a rescue plan.
+
+    Mode 1 (`gift_cells`): stranded ship is docked at a base (e.g. dry rival station with station_fuel_empty).
+      Rescuer withdraws/buys `fuel_cell`s, docks at target base, and gifts them via spacemolt_storage:deposit.
+    Mode 2 (`pump_poi`): stranded ship is undocked at a real POI and rescuer carries an operational `refueling_pump`.
+      Rescuer ensures tank reserve, navigates to target (system, poi), and calls refuel(target=stranded_pilot).
+    """
+    if not policy.get("fuel_rescue_enabled", True) or not cur_sys:
+        return None
+    max_f = int(policy.get("fuel_rescue_max_fuel") if policy.get("fuel_rescue_max_fuel") is not None else 2)
+    max_j = int(policy.get("fuel_rescue_max_jumps") or 16)
+    cells_q = max(2, min(int(policy.get("fuel_rescue_cells") or 5), max(2, int(hold_cap or 5))))
+    max_cell_p = float(policy.get("fuel_rescue_max_cell_price") or 150.0)
+    db = Path(data) / "store" / "read.db"
+    if not db.is_file():
+        return None
+    con = None
+    try:
+        import worldcache as _wc
+        con = _wc.ro_db(db, timeout=3.0)
+        tbls = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "ships" not in tbls:
+            return None
+        # Owned bases with live bunker fuel don't need external cell rescue
+        owned_fueled = set()
+        if "faction_storage" in tbls:
+            for bid, u in con.execute("SELECT base, COALESCE(units, 0) FROM faction_storage WHERE item='fuel' AND units >= 50"):
+                owned_fueled.add(str(bid))
+        fac_cells = {}
+        if "faction_storage" in tbls and _pilot_can_withdraw_faction(data, pilot):
+            for bid, u in con.execute("SELECT base, COALESCE(units, 0) FROM faction_storage WHERE item='fuel_cell' AND units >= ?", (cells_q,)):
+                if str(bid) in base_map:
+                    fac_cells[str(bid)] = int(u or 0)
+        rows = con.execute("""
+            SELECT pilot, system, poi, docked, base, COALESCE(fuel, 0), COALESCE(max_fuel, 0), COALESCE(status, '')
+            FROM ships
+            WHERE COALESCE(max_fuel, 0) >= 20 AND COALESCE(fuel, 0) <= ?
+              AND LOWER(COALESCE(status, '')) != 'in_battle'
+        """, (max_f,)).fetchall()
+    except Exception:
+        return None
+    finally:
+        if con is not None:
+            try:
+                con.close()
+            except Exception:
+                pass
+
+    # Build fuel_cell policed market asks fallback
+    cell_asks = []
+    for r in (books_rows or []):
+        if str(r.get("item") or "") != "fuel_cell":
+            continue
+        bid = str(r.get("base") or "")
+        loc = base_map.get(bid)
+        if not loc or not loc[3]:
+            continue
+        if exclude_bases and (bid in exclude_bases or loc[0] in exclude_bases):
+            continue
+        ap, aq = float(r.get("ask") or 0), int(r.get("ask_qty") or 0)
+        if 0 < ap <= max_cell_p and aq >= cells_q:
+            cell_asks.append((ap, aq, loc))
+    cell_asks.sort(key=lambda x: x[0])
+
+    best = None
+    for t_pilot, t_sys, t_poi, t_docked, t_base, t_fuel, t_maxf, _st in rows:
+        tp = str(t_pilot or "")
+        ts = str(t_sys or "")
+        tpoi = str(t_poi or "")
+        tb = str(t_base or "")
+        if not tp or tp == pilot or not ts:
+            continue
+        if exclude_bases and (ts in exclude_bases or tb in exclude_bases):
+            continue
+        if int(t_docked or 0) and tb in owned_fueled:
+            continue
+        jk = "rescue:%s" % tp
+        if jk in claimed_keys:
+            continue
+        if int(t_docked or 0) and tb in base_map:
+            # Mode 1: gift fuel_cell at target base
+            dloc = base_map[tb]
+            pick = None
+            # Prefer faction_storage pickup first
+            for fb, _fq in fac_cells.items():
+                oloc = base_map[fb]
+                ph = _bfs_hops(lanes, cur_sys, oloc[0])
+                dh = _bfs_hops(lanes, oloc[0], dloc[0])
+                if ph is not None and dh is not None and (ph + dh) <= max_j:
+                    cand = (ph + dh, "transfer", oloc, 0.0)
+                    if pick is None or cand[0] < pick[0]:
+                        pick = cand
+            # Fallback to policed market buy
+            if pick is None and avail_cash >= cells_q * max_cell_p + 2000:
+                for ap, _aq, oloc in cell_asks[:12]:
+                    ph = _bfs_hops(lanes, cur_sys, oloc[0])
+                    dh = _bfs_hops(lanes, oloc[0], dloc[0])
+                    if ph is not None and dh is not None and (ph + dh) <= max_j:
+                        cand = (ph + dh, "buy", oloc, ap)
+                        if pick is None or cand[0] < pick[0]:
+                            pick = cand
+            if pick is None:
+                continue
+            tot_h, src_mode, oloc, ask_p = pick
+            sc = 1000.0 / float(max(1, tot_h))
+            if best is None or sc > best[0]:
+                best = (sc, {
+                    "job_key": jk, "mode": "gift_cells", "source_mode": src_mode,
+                    "target_pilot": tp, "target_sys": ts, "target_poi": dloc[1], "dest": dloc,
+                    "origin": oloc, "qty": cells_q, "max_unit_price": int(max_cell_p),
+                    "hops": tot_h,
+                })
+        elif not int(t_docked or 0) and tpoi and has_pump:
+            # Mode 2: undocked ship-to-ship pump rescue at real POI
+            dh = _bfs_hops(lanes, cur_sys, ts)
+            if dh is None or dh > max_j:
+                continue
+            sc = 1200.0 / float(max(1, dh))
+            if best is None or sc > best[0]:
+                best = (sc, {
+                    "job_key": jk, "mode": "pump_poi", "source_mode": "tank",
+                    "target_pilot": tp, "target_sys": ts, "target_poi": tpoi, "dest": (ts, tpoi, ""),
+                    "origin": None, "qty": 0, "max_unit_price": 0, "hops": dh,
+                })
+    return best[1] if best else None
+
+
 def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap, avail_cash, policy, claimed_keys, now_t=None, exclude_bases=None):
     """Reorder-point (s, S) automated upkeep resupply for ALL CLTV Owned Outposts & Stations.
     Prefers zero-cash internal transfers from empire Faction/pilot warehouses; falls back to cheap
@@ -880,7 +1026,7 @@ def active_claimed_pilots(data, ttl_s=2400, now_t=None):
             if isinstance(v, dict) and v.get("pilot") and (now_t - float(v.get("at") or 0)) < ttl_s}
 
 
-def assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed_keys, now_t=None, exclude_bases=None, fair_prices=None, cltv_buy_keys=None):
+def assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed_keys, now_t=None, exclude_bases=None, fair_prices=None, cltv_buy_keys=None, owned_bases=None):
     """Global greedy 1-to-1 optimal matcher across available haulers and fresh arbitrage spreads."""
     now_t = time.time() if now_t is None else float(now_t)
     if not peers:
@@ -916,11 +1062,12 @@ def assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed
             continue
         ask_p, ask_q = float(r.get("ask") or 0), int(r.get("ask_qty") or 0)
         bid_p, bid_q = float(r.get("bid") or 0), int(r.get("bid_qty") or 0)
-        is_pol = bool(loc[3])
+        is_owned_arb = bool(policy.get("allow_owned_stations_in_arb", False)) and bool(owned_bases) and (b_id in owned_bases)
+        is_pol = bool(loc[3]) or is_owned_arb
         is_bw_bid = (allow_bw and bid_p >= bw_min_bid and bid_q >= bw_min_qty)
         if policed and not is_pol and not is_bw_bid:
             continue
-        # Only buy from policed stations when policed_only is True; calm buy-wall hubs are sell destinations only!
+        # Only buy from policed or owned CLTV stations when policed_only is True; calm buy-wall hubs are sell destinations only!
         eff_ask_p = ask_p if (not policed or is_pol) else 0.0
         eff_ask_q = ask_q if (not policed or is_pol) else 0
         eff_bid_p = bid_p if (not policed or is_pol or is_bw_bid) else 0.0
@@ -1508,7 +1655,11 @@ def _pick_outpost_backhaul(data, pilot, cur_base, base_map, lanes, hold_cap, pol
     cur_sys = cur_loc[0]
     min_val = float(policy.get("outpost_backhaul_min_unit_value") or 15.0)
     max_hops = int(policy.get("outpost_backhaul_max_hops") or 10)
-    hub_ids = [str(b) for b in (policy.get("outpost_backhaul_hubs") or []) if str(b) in base_map and str(b) != cur_base]
+    hub_ids = []
+    for _b in list(policy.get("outpost_backhaul_hubs") or []) + sorted(_owned_station_bases(data)):
+        _bs = str(_b)
+        if _bs in base_map and _bs != cur_base and _bs not in hub_ids:
+            hub_ids.append(_bs)
     if not hub_ids:
         return None
     hub_hops = []
@@ -1567,7 +1718,9 @@ def _pick_outpost_backhaul(data, pilot, cur_base, base_map, lanes, hold_cap, pol
             jk = "backhaul:%s:%s:%s" % (cur_base, chosen_bid, s_iid)
             if jk in claimed_keys:
                 continue
-            sc = est_val / float(max(1, chosen_hops))
+            _spine_set = set(str(x) for x in (policy.get("spine_inward_items") or []))
+            _spine_mult = 1.5 if s_iid in _spine_set else 1.0
+            sc = (est_val * _spine_mult) / float(max(1, chosen_hops))
             if best is None or sc > best[0]:
                 best = (sc, {
                     "job_key": jk, "item": s_iid, "qty": take_q,
@@ -2339,6 +2492,55 @@ def main(argv=None):
                         completed += 1
                         break
 
+            elif lane == "fuel_rescue":
+                books_rows = _load_books(DATA)
+                claimed = active_claimed_keys(DATA)
+                _st_now = get_state()
+                _mods_now = [str((m.get("type_id") or m.get("type") or "") if isinstance(m, dict) else m).lower() for m in (_st_now.get("modules") or [])]
+                _has_pump = any("refueling_pump" in m for m in _mods_now)
+                resc = _pick_fuel_rescue(DATA, pilot, books_rows, base_map, lanes, cur_sys, hold_cap, avail_cash, policy, claimed, has_pump=_has_pump, exclude_bases=strongholds)
+                if resc and claim_job(DATA, pilot, resc["job_key"]):
+                    tp = resc["target_pilot"]
+                    say("fuel_rescue (%s) -> %s @ %s (%dj)" % (resc["mode"], tp, resc["target_sys"], resc["hops"]))
+                    if resc["mode"] == "gift_cells":
+                        oloc, dloc, rqty = resc["origin"], resc["dest"], resc["qty"]
+                        ok_o, _ = go_dock(oloc, refuel=True)
+                        if not ok_o:
+                            release_job(DATA, pilot)
+                            continue
+                        if resc["source_mode"] == "transfer":
+                            raw("withdraw", {"item_id": "fuel_cell", "quantity": rqty, "target": "faction"}, group="spacemolt_storage")
+                            time.sleep(TICK)
+                        else:
+                            mb = save_market(oloc[2], oloc[0])
+                            row = mb.get("fuel_cell") or {}
+                            live_ask = float(row.get("best_sell") or 0)
+                            if 0 < live_ask <= float(resc["max_unit_price"]):
+                                raw("buy", {"item_id": "fuel_cell", "quantity": rqty}, group="spacemolt_market")
+                                time.sleep(TICK)
+                        have_c = get_cargo().get("fuel_cell", 0)
+                        if have_c > 0:
+                            ok_d, _ = go_dock(dloc, refuel=False)
+                            if ok_d:
+                                dep_r = raw("deposit", {"target": tp, "item_id": "fuel_cell", "quantity": min(have_c, rqty), "source": "cargo", "message": "CLTV rescue fuel cells"}, group="spacemolt_storage")
+                                time.sleep(TICK)
+                                say("fuel_rescue GIFTED %d fuel_cell -> %s%s" % (min(have_c, rqty), tp, " ERR" if "error" in dep_r else ""))
+                                notes.append("fuel_rescue gifted %d fuel_cell -> %s" % (min(have_c, rqty), tp))
+                                completed += 1
+                    elif resc["mode"] == "pump_poi":
+                        ok_n, _ = run_goal("navigate-to-system", {"targetSystemId": resc["target_sys"]}, tries=2, timeout=600)
+                        if ok_n:
+                            ok_p, _ = run_goal("go-to-poi", {"targetPoiId": resc["target_poi"]}, tries=2, timeout=180)
+                            if ok_p:
+                                pr = raw("refuel", {"target": tp}, group="spacemolt")
+                                time.sleep(TICK)
+                                say("fuel_rescue PUMPED -> %s%s" % (tp, " ERR" if "error" in pr else ""))
+                                notes.append("fuel_rescue pumped -> %s" % tp)
+                                completed += 1
+                    release_job(DATA, pilot)
+                    if completed > 0:
+                        break
+
             elif lane == "hub_upkeep":
                 books_rows = _load_books(DATA)
                 claimed = active_claimed_keys(DATA)
@@ -2616,7 +2818,7 @@ def main(argv=None):
                     _fair_p_a = _mg_h.update_price_oracle(DATA, _vwm_a)
                 except Exception:
                     _fair_p_a = None
-                job = assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed, exclude_bases=strongholds, fair_prices=_fair_p_a, cltv_buy_keys=_cltv_buys_a).get(pilot)
+                job = assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed, exclude_bases=strongholds, fair_prices=_fair_p_a, cltv_buy_keys=_cltv_buys_a, owned_bases=_owned_station_bases(DATA)).get(pilot)
                 if job and claim_job(DATA, pilot, job["job_key"]):
                     iid, bloc, sloc = job["item"], job["buy_loc"], job["sell_loc"]
                     say("arb %s: %d units %s (%d cr) -> %s (%d cr) | est +%d cr" % (

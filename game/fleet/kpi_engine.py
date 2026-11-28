@@ -33,19 +33,19 @@ WING_SPECS = (
     ("3A",    "Ore -- Precision",            "Mining",        "Mining",        ("3A.",),              "Precision Extraction"),
     ("3B",    "Ore -- Bulk",                 "Mining",        "Mining",        ("3B.",),              "Industrial Feedstock"),
     ("3C",    "Deep-Core & Rad",             "Mining",        "Mining",        ("3C.",),              "Rare & Rad Extraction"),
-    ("3D",    "Gas Harvesters",              "Mining",        "Mining",        ("3D.",),              "Gas Extraction"),
-    ("3E",    "Ice Harvesters",              "Mining",        "Mining",        ("3E.",),              "Ice & Fuel Feedstock"),
-    ("4A",    "Express Arbitrage",           "Trade",         "Trade",         ("4A.",),              "Mobile Arbitrage"),
+    ("3D",    "Gas Harvesters",              "Mining",        "Mining",        ("3D.",),              "Gas & Fuel Feedstock"),
+    ("3E",    "Ice Harvesters",              "Mining",        "Mining",        ("3E.",),              "Ice & Peroxide Feedstock"),
+    ("4A",    "Express Arbitrage",           "Trade",         "Trade",         ("4A.",),              "Core & Galaxy Arbitrage"),
     ("4B",    "Bulk Trade Haulers",          "Trade",         "Trade",         ("4B.",),              "Volume Liquidation"),
-    ("4C",    "Pure Bursar Desks",           "Trade",         "Trade",         ("4C.",),              "Zero-Fuel Exchange"),
+    ("4C",    "Pure Bursar Desks",           "Trade",         "Trade",         ("4C.",),              "Exchange & Storefront"),
     ("5A",    "Station Refiners & Bursars",  "Trade",         "Manufacturing", ("5A.",),              "Zero-Fuel Refinery"),
     ("5B",    "Mobile Field Workshops",      "Trade",         "Manufacturing", ("5B.",),              "Mobile Manufacturing"),
-    ("6A",    "Supply Bulk Haulers",         "Logistics",     "Logistics",     ("6A.",),              "Supply-Chain SLA"),
+    ("6A",    "Supply Bulk Haulers",         "Logistics",     "Logistics",     ("6A.",),              "Core Spine & Supply SLA"),
     ("6B",    "Passenger & Resort Liners",   "Logistics",     "Logistics",     ("6B.",),              "Tourism (Staged)"),
-    ("6C",    "Fuel & Salvage Tenders",      "Logistics",     "Logistics",     ("6C.",),              "Bunkers & Salvage SLA"),
+    ("6C",    "Fuel & Salvage Tenders",      "Logistics",     "Logistics",     ("6C.",),              "Fuel Bunkers & Rescue"),
     ("7A",    "Covert Recon",                "Intel",         "Intel",         ("7A.",),              "Rival & Frontier Intel"),
     ("7B",    "Deep-Core Surveyors",         "Intel",         "Intel",         ("7B.",),              "Galaxy Resource Intel"),
-    ("8A",    "Collective Resort Hub",       "Resort",        "Resort",        (),                    "Resort & Tourism Center"),
+    ("8A",    "Resort & Fuel Network",       "Resort",        "Resort",        (),                    "Fuel Utility & Hospitality"),
 )
 WING_BY_ID = {w[0]: w for w in WING_SPECS}
 BURSAR_WING_IDS = frozenset({"4C", "5A"})
@@ -930,6 +930,20 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
     mobile_trade_pool = float(rb.get("mobile_trade_h") or 0.0)
     log_core_pool = float(rb.get("logistics_core_h") or rb.get("freight_sales_h") or 0.0)
     pax_rev_pool = float(rb.get("passenger_liners_h") or 0.0)
+    stranded_zero_fuel = sum(
+        1 for s in (ships_list or [])
+        if isinstance(s, dict)
+        and int(s.get("max_fuel") or 0) >= 20
+        and int(s.get("fuel") if s.get("fuel") is not None else 99) <= 2
+        and not s.get("in_battle")
+        and "battle" not in str((s.get("activity") or {}).get("kind") if isinstance(s.get("activity"), dict) else "")
+    )
+    charted_wh = 0
+    if conn is not None:
+        try:
+            charted_wh = int(conn.execute("SELECT COUNT(*) FROM places WHERE poi LIKE 'wh_entrance_%' OR poi LIKE 'wh_exit_%'").fetchone()[0] or 0) // 2
+        except Exception:
+            pass
     bursar_4c_ships = max(1, wing_live["4C"]["total"])
     bursar_5a_ships = max(1, wing_live["5A"]["total"])
     bursar_tot_ships = float(bursar_4c_ships + bursar_5a_ships)
@@ -1042,7 +1056,7 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
                 _hwm_mark(wid, "rof", rof)
             scores.extend([(s_rof, 0.35), (s_val, 0.30), (s_eff, 0.15)])
             kpis = [
-                {"k": "Value / h", "v": "+%s cr/h" % format(int(val_h), ","), "sub": "%s u/h | %s" % (format(int(units_h), ","), _fmt_frontier(format(int(par_val), ","), hwm_val, br_val)), "score": round(s_val), "breakout": br_val},
+                {"k": "Value / h", "v": "+%s cr/h" % format(int(val_h), ","), "sub": ("%s fuel-eq/h | %s" % (format(int(units_h * 10), ","), _fmt_frontier(format(int(par_val), ","), hwm_val, br_val))) if wid in ("3D", "3E") else ("%s u/h | %s" % (format(int(units_h), ","), _fmt_frontier(format(int(par_val), ","), hwm_val, br_val))), "score": round(s_val), "breakout": br_val},
                 {"k": "Value / Fuel", "v": ("%.2fx" % rof) if rof is not None else "--", "sub": "%s fuel | %s" % (format(int(fuel_h), ","), _fmt_frontier("%.1fx" % par_rof, hwm_rof, br_rof, "x")), "score": round(s_rof), "breakout": br_rof},
                 {"k": "Mine Yield Rate", "v": "%.0f%%" % yield_eff, "sub": "%d/%d mine runs yielded" % (wr["mine_ok"], wr["mine_runs"]), "score": round(s_eff)},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},
@@ -1198,11 +1212,12 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             s_bnk = _score_band(b_pct, good=92.0, warn=75.0, higher_better=True)
             s_rn, br_rn = _score_open_ended(runs_h, par_runs, warn_ratio=0.45, hwm=hwm_runs)
             _hwm_mark(wid, "runs_h", runs_h)
-            scores.extend([(s_bnk, 0.50), (s_rn, 0.30)])
+            s_resc = max(0.0, 100.0 - 15.0 * stranded_zero_fuel)
+            scores.extend([(s_bnk, 0.40), (s_rn, 0.25), (s_resc, 0.15)])
             kpis = [
                 {"k": "Outpost Bunkers", "v": "%.1f%%" % b_pct, "sub": "%d active bunkers (50k tgt)" % b_cnt, "score": round(s_bnk)},
                 {"k": "Tender Runs / h", "v": "%.1f/h" % runs_h, "sub": "%s fuel | %s" % (format(int(fuel_h), ","), _fmt_frontier("%.0f/h" % par_runs, hwm_runs, br_rn, "/h")), "score": round(s_rn), "breakout": br_rn},
-                {"k": "Combat Salvage", "v": "ACTIVE" if salvage_enabled else "STAGED", "sub": "policed/lawless wrecks", "score": 90},
+                {"k": "Fleet Fuel Rescue", "v": "%d dry" % stranded_zero_fuel, "sub": ("0 stranded | salvage %s" % ("ON" if salvage_enabled else "staged")) if stranded_zero_fuel == 0 else "fuel_rescue tanker active", "score": round(s_resc)},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},
             ]
 
@@ -1255,7 +1270,7 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             f20_p = float(freshness.get("fresh_20m_pct") or 0.0)
             kpis = [
                 {"k": "Galaxy Fresh (20m/10m)", "v": "%.1fm med" % g_med, "sub": "%.0f%% <=20m (Med) | %.0f%% <=10m (High)" % (f20_p, f10_p), "score": round(s_fr), "breakout": br_fr},
-                {"k": "Surveys & Scans / h", "v": "%.1f/h" % scans_h, "sub": "%d scans | %s" % (wr["scans"], _fmt_frontier("%.0f/h" % par_sc, hwm_sc, br_sc, "/h")), "score": round(s_sc), "breakout": br_sc},
+                {"k": "Surveys & Scans / h", "v": "%.1f/h" % scans_h, "sub": "%d scans | %d wh | %s" % (wr["scans"], charted_wh, _fmt_frontier("%.0f/h" % par_sc, hwm_sc, br_sc, "/h")), "score": round(s_sc), "breakout": br_sc},
                 {"k": "Scans / 1k Fuel", "v": ("%.1f" % sc_per_1k) if sc_per_1k is not None else "--", "sub": "%s fuel | %s" % (format(int(fuel_h), ","), _fmt_frontier("%.0f" % par_ef, hwm_ef, br_ef)), "score": round(s_ef), "breakout": br_ef},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},
             ]
@@ -1266,9 +1281,11 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             rc_app_rank = 0
             rc_app_built = 47
             rc_venues_tot = 12
-            rc_tour_h = float(((acc_win or {}).get("station_ops") or {}).get("tourism_revenue_h") or 0.0)
-            rc_ref_h = float(((acc_win or {}).get("station_ops") or {}).get("refuel_revenue_h") or 0.0)
-            rc_rev_h = rc_tour_h + rc_ref_h
+            _sops_8a = (acc_win or {}).get("station_ops") or {}
+            rc_tour_h = float(_sops_8a.get("tourism_revenue_h") or 0.0)
+            rc_ref_h = float(_sops_8a.get("refuel_revenue_h") or 0.0)
+            rc_tax_h = float(_sops_8a.get("tax_revenue_h") or 0.0) + float(_sops_8a.get("rent_revenue_h") or 0.0) + float(_sops_8a.get("facility_rent_h") or 0.0)
+            rc_rev_h = max(float(_sops_8a.get("station_revenue_h") or 0.0), rc_tour_h + rc_ref_h + rc_tax_h)
             rc_ext_24h = 0
             rc_surge = None
             if conn is not None:
@@ -1308,7 +1325,7 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             scores = [(s_app, 0.40), (s_rev, 0.30), (s_ext, 0.20), (s_srg, 0.10)]
             kpis = [
                 {"k": "Live Appeal", "v": "%d / %d" % (rc_app_live, rc_app_built), "sub": ("#%d galaxy | %.0f%% stocked" % (rc_app_rank, rc_stock_pct)) if rc_app_rank else ("%.0f%% stocked" % rc_stock_pct), "score": round(s_app)},
-                {"k": "Exact Resort Rev/h", "v": "%s/h" % format(int(round(rc_rev_h)), ","), "sub": "Tour %s + Ref %s" % (format(int(round(rc_tour_h)), ","), format(int(round(rc_ref_h)), ",")), "score": round(s_rev), "breakout": br_rev},
+                {"k": "Network Utility Rev/h", "v": "%s/h" % format(int(round(rc_rev_h)), ","), "sub": "Tour %s | Ref %s | Tax/Rent %s" % (format(int(round(rc_tour_h)), ","), format(int(round(rc_ref_h)), ","), format(int(round(rc_tax_h)), ",")), "score": round(s_rev), "breakout": br_rev},
                 {"k": "Ext. Liners (24h)", "v": "%d visits" % rc_ext_24h, "sub": "%d hospitality venues" % rc_venues_tot, "score": round(s_ext)},
                 {"k": "Trip-Gen / Surge", "v": ("%.1fx surge" % rc_surge) if rc_surge is not None else "--", "sub": "0.6x = 2.0x MAX regen", "score": round(s_srg)},
             ]
@@ -1458,6 +1475,8 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
         ),
         "bunker_avg_pct": infra["bunker_avg_pct"],
         "supply_sla_pct": infra["supply_sla_pct"],
+        "stranded_zero_fuel": stranded_zero_fuel,
+        "charted_wormholes": charted_wh,
         "bursar_stations_occupied": bursar_occ,
         "bursar_stations_target": 55,
     }
@@ -1704,6 +1723,22 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
     r_med = float((freshness or {}).get("rival_frontier_median_min") or 99.0)
     intel_sc, intel_br = _score_freshness_2tier(g_med)
 
+    # Live network health signals for Standing Goals (stranded 0-fuel ships, ranches, jumpgates, wormholes)
+    stranded_n = int(fl_ref.get("stranded_zero_fuel") or 0)
+    wh_n = int(fl_ref.get("charted_wormholes") or 0)
+    ranch_n = 0
+    gate_n = 0
+    if conn is not None:
+        try:
+            ranch_n = int(conn.execute("SELECT COUNT(*) FROM faction_facilities WHERE LOWER(COALESCE(type,'')) IN ('wildlife_corral','range_station','ranch_complex')").fetchone()[0] or 0)
+        except Exception:
+            pass
+    try:
+        _emp_g = _read_json(Path(data_dir) / "empire" / "empire.json", {})
+        gate_n = sum(1 for b in (_emp_g.get("bases") or []) if isinstance(b, dict) and "gate" in str(b.get("kind") or b.get("type") or "").lower()) // 2
+    except Exception:
+        pass
+
     # Fuel Engine (min cost / max fuel output) & Network Upsell Flywheel (tax/rent/tourism/fees per fuel)
     fuel_feed_h = float(fl_ref.get("fuel_feedstock_h") or 0.0)
     paid_fuel_ref = float(fl_ref.get("paid_fuel_h") or 0.0)
@@ -1789,7 +1824,7 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
             "id": "SG-FUEL-ENGINE", "sg": "SG4", "title": "Fuel Engine", "group": "economics",
             "value": ("%.2f cr/u" % fuel_unit_cr) if fuel_eq_h >= 100.0 else "--",
             "target": "<=1.0 / <=0.5 cr/u",
-            "sub": "%s fuel-eq/h | spend %s/h" % (_fmt_m(fuel_eq_h), _fmt_m(paid_fuel_ref)),
+            "sub": "%s fuel-eq/h | %d dry" % (_fmt_m(fuel_eq_h), stranded_n),
             "pct": round(min(100.0, 100.0 * 1.0 / max(0.25, fuel_unit_cr)), 1) if fuel_eq_h >= 100.0 and fuel_unit_cr > 0 else 0.0,
             "score": round(fuel_eng_sc, 1), "status": _status_from_score(fuel_eng_sc),
             "breakout": bool(fuel_eng_br),
@@ -1797,8 +1832,8 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
         {
             "id": "SG-NET-UPSELL", "sg": "SG1", "title": "Network Upsell", "group": "economics",
             "value": "+%s/h (%.2fx)" % (_fmt_m(net_rev_h), upsell_mult),
-            "target": "+100k/h | 2x+ fuel",
-            "sub": "Tourism + Tax + Rent + Fees",
+            "target": "+100k/h | 2x / 5x+ fuel",
+            "sub": "Low-tax Tourism + Rent + Fees",
             "pct": round(min(100.0, 100.0 * net_rev_h / upsell_par_h), 1),
             "score": round(upsell_sc, 1), "status": _status_from_score(upsell_sc),
             "breakout": bool(upsell_br),
@@ -1825,17 +1860,17 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
             "pct": m_comb, "score": m_comb, "status": _status_from_score(m_comb),
         },
         {
-            "id": "SG-EMPIRE", "sg": "SG3", "title": "Bases", "group": "infrastructure",
+            "id": "SG-EMPIRE", "sg": "SG3", "title": "Network & Bases", "group": "infrastructure",
             "value": "%d/5 | %d/8" % (own_stations, own_outposts),
-            "target": "5 Stn / 8 Out",
-            "sub": "bunkers %.0f%%" % float((infra or {}).get("bunker_avg_pct") or 0.0),
+            "target": "5 Stn / 8 Out + Gates",
+            "sub": "bnk %.0f%% | %d ranch | %d gate" % (float((infra or {}).get("bunker_avg_pct") or 0.0), ranch_n, gate_n),
             "pct": emp_pct, "score": emp_pct, "status": _status_from_score(emp_pct),
         },
         {
             "id": "SG-INTEL", "sg": "SG5", "title": "Intel Fresh", "group": "infrastructure",
             "value": "%.1fm (%.0f%%<20m)" % (g_med, g_f20),
             "target": "50% <=20m / <=10m",
-            "sub": "<10m %.0f%% | rivals %.1fm" % (g_f10, r_med),
+            "sub": "<10m %.0f%% | %d wh | riv %.1fm" % (g_f10, wh_n, r_med),
             "pct": round(min(100.0, 100.0 * 20.0 / max(1.0, g_med)), 1),
             "score": round(intel_sc or 0.0, 1), "status": _status_from_score(intel_sc),
             "breakout": bool(intel_br),
