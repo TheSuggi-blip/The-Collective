@@ -20,7 +20,7 @@ they store, the members by name and the treasury's balance. They are live
 data of the unit (the tools `hive` with `verb=empire`, `stock`, `ship`;
 `game/fleet/empire.py show`).
 
-Facts as of 2026-11-28T21:48:52Z.
+Facts as of 2026-11-28T22:47:36Z.
 
 ## 1. The Faction
 
@@ -127,15 +127,15 @@ list of stations. Where a base is built is Suggi's decision.
 | `atria` | Atria | lawless | 7 | CLTV Outpost Atria (outpost, CLTV) | built | Unity | Outpost #2 (BUILT): far-west industrial anchor; 10 resources (gold, aluminum, argon, deuterium) |
 | `felis` | Felis | lawless | 7 | CLTV Outpost Felis (outpost, CLTV) | built | Suggi | Outpost #3 (BUILT): south-west anchor; 7 resources (energy_crystal, null_matter, deuterium) |
 | `ridgecrest` | Ridgecrest | lawless | 10 | Collective Resort Ridgecrest (station, CLTV) | built | Suggi | Station #1 BUILT (2026-11-27): Collective Resort Ridgecrest (a2cee88abdcb31db229c04315f0ef6e1, public_access=true) -- 1J off Solarian, deg 6, #1 galactic centrality (11.2J avg to 5 empires), 4J from GSC-0044 |
-| `acrux` | Acrux | lawless | 7 | none | candidate | Suggi | Demoted to candidate behind Lanternwick Fuel Giga-Refinery Twin (Station #2) and outer endgame corner resorts (Stations #3-#5). |
-| `lanternwick` | Lanternwick | lawless | 8 | none | chosen | Suggi | Station #2 [FUEL GIGA-REFINERY, T4 FORGE & RESORT TWIN]: #1 lawless fuel site near Ridgecrest (2J, 720.6 GU, deg 8) -- H2 R69 + water_ice R52 + plasma_gas R23 + nitrogen_ice R46 + Ar/Xe/Ne |
-| `yildun` | Yildun | lawless | 11 | none | chosen | Suggi | Station #4 [NAVAL SHIPYARD & FLEET DRYDOCK]: deep-west choke sanctuary between Atria and Outer Rim (zero rival clutter) |
-| `tarazed` | Tarazed | lawless | 15 | none | chosen | Suggi | Station #5 [LAST -- BATTLE STATION & JUMP-GATE BASTION]: below & west of Outer Rim, deg 5, 30 systems within 3J, deuterium/tritium/helium_ice |
-| `okab` | Okab | lawless | 4 | none | candidate | Trinity | Outpost #4 [SOUTH-WEST BRIDGE]: 3J west of Felis, 5J clear of ALL rivals, deg 5, 7 resources (energy_crystal, nebula_gas) |
-| `gsc_0049` | GSC-0049 | lawless | 5 | none | candidate | Trinity | Outpost #5 [WEST RARE METALS]: 2J from Atria, 7 resources including platinum_ore and iridium_ore, 3J clear of rivals |
-| `avior` | Avior | lawless | 12 | none | candidate | Trinity | Outpost #6 [MID-WEST INDUSTRIAL STEP]: 6J north of Atria toward Outer Rim, 11 resources (nebula_gas, xenon_gas), 3J clear of rivals |
-| `dabih` | Dabih | lawless | 15 | none | candidate | Trinity | Outpost #7 [FAR WEST RIM]: 11 resources (deuterium_ice, nebula_gas) anchoring the far-western rim west of Outer Rim |
-| `ancha` | Ancha | lawless | 19 | none | candidate | Trinity | Outpost #8 [NORTH-WEST ARC CAP]: deg 6 super-junction below/west of Outer Rim, 9 resources (helium_ice, nebula_gas, xenon_gas), 3J clear of rivals |
+| `acrux` | Acrux | lawless | 7 | none | dropped | Suggi | Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight). |
+| `lanternwick` | Lanternwick | lawless | 8 | none | chosen | Suggi | Station #2 [FUEL GIGA-REFINERY, T4 FORGE & RESORT TWIN]: 2J / 720.6 GU from Ridgecrest (1-hop jumpgate), deg 8 -- H2 R69 + water_ice R52 + plasma_gas R23 + nitrogen_ice R46 |
+| `yildun` | Yildun | lawless | 11 | none | dropped | Suggi | Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight). |
+| `tarazed` | Tarazed | lawless | 15 | none | dropped | Suggi | Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight). |
+| `okab` | Okab | lawless | 4 | none | dropped | Trinity | Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight). |
+| `gsc_0049` | GSC-0049 | lawless | 5 | none | dropped | Trinity | Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight). |
+| `avior` | Avior | lawless | 12 | none | dropped | Trinity | Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight). |
+| `dabih` | Dabih | lawless | 15 | none | dropped | Trinity | Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight). |
+| `ancha` | Ancha | lawless | 19 | none | dropped | Trinity | Retired in favor of 2026-11-28 Suggi-approved 5-Station / 8-Outpost Masterplan (Lanternwick, Errai, Alioth, Wasat; Merope, Tania, Alsciaukat, GSC-0022, Harborlight). |
 | `oakridge` | Oakridge | lawless | 11 | none | dropped | Suggi | replaced by ridgecrest as Station #1 Resort & Travel Hub (Suggi, 2026-11-27): Ridgecrest has deg 6 vs Oakridge deg 3 and #1 galactic centrality (11.2J avg) |
 | `achernar` | Achernar | lawless | 4 | none | dropped | Oracle | overtaken when gsc_0044, atria and felis were chosen as the three inner road outposts under rule F33 |
 | `alnair` | Alnair | lawless | 5 | none | dropped | Oracle | overtaken when gsc_0044, atria and felis were chosen as the three inner road outposts under rule F33 |
@@ -148,6 +148,14 @@ list of stations. Where a base is built is Suggi's decision.
 | `biham` | Biham | lawless | 8 | none | dropped | Suggi | early 2026-11-17 south suggestion overtaken by Felis outpost in the final review (orders ENT-053); south station later is chosen by the agents |
 | `hawthorne` | Hawthorne | lawless | 13 | none | dropped | Suggi | 2026-11-16 deep-corridor example only; under rule F33 the two deep jump-gate stations and outer outposts are chosen autonomously by the agents from Intel's readings |
 | `alchiba` | Alchiba | lawless | 14 | none | dropped | Suggi | 2026-11-16 deep-corridor example only; under rule F33 the two deep jump-gate stations and outer outposts are chosen autonomously by the agents from Intel's readings |
+| `errai` | Errai | lawless | 14 | none | chosen | Trinity | Station #3 [SW OUTER-RIM APEX & QUANTUM RESORT]: 6J / 3186 GU (3 gate hops), deg 6 -- quantum_fragments + H59 + 9 species (2 Apex) + N1/A2/F2 endgame cluster |
+| `alioth` | Alioth | lawless | 23 | none | chosen | Trinity | Station #4 [SE NEBULA NUCLEAR & TRADE-CRYSTAL RESORT]: 14J / 5863 GU (5 gate hops), deg 5 -- #1 galaxy score (388.2), trade_crystal + H63 + N3/E1 nuclear/exotic cluster + 7 species |
+| `wasat` | Wasat | lawless | 13 | none | chosen | Trinity | Station #5 [NE CRIMSON-FRONTIER RESORT & DARKSTEEL HUB]: 14J / 6197 GU (6 gate hops), deg 4 -- self-fueling H55/W54 + darksteel_ore + A2 apex + 8 species |
+| `merope` | Merope | lawless | 12 | none | chosen | Trinity | Outpost #4 [SW MEGA-RANCH + PHASE CRYSTAL]: 6J / 2817 GU -- 12 wildlife species (tied #1 in galaxy) + 1 Apex + H49/P16 + phase_crystal |
+| `tania` | Tania | lawless | 11 | none | chosen | Trinity | Outpost #5 [NW DUAL-FUEL MEGA-RANCH]: 14J / 2970 GU (3 gate hops) -- 11 species + 1 Apex + self-fueling H58/W41/P15 |
+| `alsciaukat` | Alsciaukat | lawless | 13 | none | chosen | Trinity | Outpost #6 [SW QUANTUM + PHASE EXOTIC DEPOT]: 7J / 2862 GU -- phase_crystal + quantum_fragments + H57/P18 + 2 Apex farms + 7 species |
+| `gsc_0022` | GSC-0022 | lawless | 9 | none | chosen | Trinity | Outpost #7 [CORE-NORTH ANTIMATTER & EXOTIC DEPOT]: 6J / 3135 GU -- antimatter_containment_cell + E2 exotics off Solarian |
+| `harborlight` | Harborlight | lawless | 10 | none | chosen | Trinity | Outpost #8 [NE APEX RANCH & WATER-FUEL HUB]: 6J / 2950 GU (3 gate hops), deg 5 -- 11 species (3 Apex) + W69 ice + E2 exotics (antimatter, palladium, platinum) off Solarian |
 
 ## 5. What The Faction Can Build
 
