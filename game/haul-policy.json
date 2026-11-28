@@ -309,5 +309,5 @@
   "use_jumpgates": true,
   "max_gate_toll_cr": 500,
   "gate_cr_per_jump": 120.0,
-  "hub_upkeep_buy_treasury_floor": 300000
+  "hub_upkeep_buy_treasury_floor": 0
 }
