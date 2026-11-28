@@ -162,21 +162,24 @@ class SupplyBunkerFuelTests(unittest.TestCase):
 
 
 class WalletRoleCapTests(unittest.TestCase):
-    def test_role_aware_sweep_caps_traders_keep_50k_workers_keep_6k(self):
+    def test_universal_50k_safe_wallet_floor_and_emergency_drain(self):
         wallet = load("wallet_upg_test", FLEET / "wallet.py")
         fleet = {
             "Prime Directive": {"credits": 40000, "status": "connected"},
             "trader-1": {"credits": 58000, "status": "connected"},   # under 60k -> NOT swept
             "trader-2": {"credits": 75000, "status": "connected"},   # >= 60k -> sweeps 25k (keeps 50k)
-            "hauler-1": {"credits": 14999, "status": "connected"},   # under 15k -> NOT swept
-            "hauler-2": {"credits": 22000, "status": "connected"},   # >= 15k -> sweeps 12k (keeps 10k)
-            "miner-1": {"credits": 9999, "status": "connected"},     # under 10k -> NOT swept
-            "miner-2": {"credits": 52000, "status": "connected"},    # >= 10k -> sweeps 46k (keeps 6k)
-            "drone-1": {"credits": 45000, "status": "connected"},    # >= 10k -> sweeps 39k (keeps 6k)
+            "hauler-1": {"credits": 55000, "status": "connected"},   # under 60k -> NOT swept
+            "hauler-2": {"credits": 68000, "status": "connected"},   # >= 60k -> sweeps 18k (keeps 50k)
+            "miner-1": {"credits": 49999, "status": "connected"},    # under 60k -> NOT swept
+            "miner-2": {"credits": 82000, "status": "connected"},    # >= 60k -> sweeps 32k (keeps 50k)
+            "drone-1": {"credits": 65000, "status": "connected"},    # >= 60k -> sweeps 15k (keeps 50k)
         }
         named = {"Prime Directive": {"role": "command"}}
         plan = wallet.plan_sweep(fleet, "Prime Directive", set(), named)
-        self.assertEqual(plan, [("miner-2", 46000), ("drone-1", 39000), ("trader-2", 25000), ("hauler-2", 12000)])
+        self.assertEqual(plan, [("miner-2", 32000), ("trader-2", 25000), ("hauler-2", 18000), ("drone-1", 15000)])
+        drain_plan = wallet.plan_drain(fleet, "Prime Directive", set(), floor=25000)
+        self.assertEqual(drain_plan[0], ("miner-2", 57000))
+        self.assertEqual(dict(drain_plan)["miner-1"], 24999)
 
 
 class StorePublicFeedsAndStationOpsTests(unittest.TestCase):

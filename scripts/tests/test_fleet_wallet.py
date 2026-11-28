@@ -56,7 +56,7 @@ class WalletTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.data = Path(self.temp.name)
         (self.data / "fleet").mkdir()
-        self.put({"miner-1": 2500, "miner-2": 3500, "miner-3": 80000, "miner-4": 35000, "trader-1": 5000, "trader-2": 31000, "Prime Directive": 90000})
+        self.put({"miner-1": 2500, "miner-2": 3500, "miner-3": 160000, "miner-4": 55000, "trader-1": 5000, "trader-2": 51000, "Prime Directive": 120000})
         (self.data / "fleet" / "flagships.json").write_text(json.dumps({"Prime Directive": {"admiral": "Unity", "division": "Command", "role": "command"}}))
         (self.data / "fleet" / "onetime.json").write_text(json.dumps([[1, "miner-3", "First Hunt", 1000]]))
         self.wallet = load("wallet")
@@ -67,7 +67,7 @@ class WalletTests(unittest.TestCase):
     def test_each_low_wallet_is_topped_up_by_the_richest_of_its_division_and_never_twice(self):
         rows = self.wallet.wallets(str(self.data))
         gifts = self.wallet.plan_gifts(rows, {})
-        self.assertEqual(gifts, [("miner-3", "miner-1", 3500), ("miner-3", "miner-2", 2500), ("Prime Directive", "trader-1", 15000)])  # lowest first; trader-2 would go under 30,000
+        self.assertEqual(gifts, [("miner-3", "miner-1", 47500), ("miner-3", "miner-2", 46500), ("Prime Directive", "trader-1", 45000)])  # lowest first; trader-2 keeps 50,000
         sent = []
         self.wallet.give = lambda donor, pilot, credits: (sent.append((donor, pilot, credits)) or True, "ok")
         os.environ["HERMES_SESSION_PROFILE"] = "unity"
@@ -76,7 +76,7 @@ class WalletTests(unittest.TestCase):
         self.assertEqual(sent, gifts)
         rows = json.loads((self.data / "fleet" / "onetime.json").read_text())
         tops = [r[1:] for r in rows if r[2] == "Wallet top-up"]
-        self.assertEqual(tops[:2], [["miner-3", "Wallet top-up", -3500], ["miner-1", "Wallet top-up", 3500]])
+        self.assertEqual(tops[:2], [["miner-3", "Wallet top-up", -47500], ["miner-1", "Wallet top-up", 47500]])
         self.assertEqual(sum(r[3] for r in rows if r[2] == "Wallet top-up"), 0)               # the fleet's money does not move
         sent.clear()
         self.wallet.main(["topup", "--data", str(self.data)])                                  # the wallets still read low: no second gift
@@ -122,14 +122,14 @@ class WalletTests(unittest.TestCase):
         self.assertEqual(self.wallet.main(["topup", "--data", str(self.data)]), 1)             # one gift failed: the pass says so and goes on
         self.assertEqual(calls, ["miner-1", "miner-2", "trader-1"])
         gifts = [json.loads(line) for line in (self.data / "fleet" / "gifts.jsonl").read_text().splitlines()]
-        self.assertEqual([(g["from"], g["to"], g["credits"]) for g in gifts if g["credits"]], [("miner-3", "miner-1", 3500), ("Prime Directive", "trader-1", 15000)])
-        self.assertEqual([(g["to"], g["credits"], g["unsure"]) for g in gifts if "unsure" in g], [("miner-2", 0, 2500)])
+        self.assertEqual([(g["from"], g["to"], g["credits"]) for g in gifts if g["credits"]], [("miner-3", "miner-1", 47500), ("Prime Directive", "trader-1", 45000)])
+        self.assertEqual([(g["to"], g["credits"], g["unsure"]) for g in gifts if "unsure" in g], [("miner-2", 0, 46500)])
         rows = json.loads((self.data / "fleet" / "onetime.json").read_text())
-        self.assertEqual([r[3] for r in rows if r[2] == "Wallet top-up"], [-3500, 3500, -15000, 15000])
+        self.assertEqual([r[3] for r in rows if r[2] == "Wallet top-up"], [-47500, 47500, -45000, 45000])
         calls.clear()
         self.wallet.main(["topup", "--data", str(self.data)])                                  # all three on cooldown: none is given twice
         self.assertEqual(calls, [])
-        self.put({"miner-1": 2500, "miner-3": 80000, "trader-1": 5000, "Prime Directive": 90000})
+        self.put({"miner-1": 2500, "miner-3": 160000, "trader-1": 5000, "Prime Directive": 120000})
         (self.data / "fleet" / "gifts.jsonl").write_text("")
 
         def late(donor, pilot, credits):                                                       # the gate does not answer, the game took the gift
@@ -138,7 +138,7 @@ class WalletTests(unittest.TestCase):
         self.wallet.give = late
         self.wallet.main(["topup", "--data", str(self.data)])
         gifts = [json.loads(line) for line in (self.data / "fleet" / "gifts.jsonl").read_text().splitlines()]
-        self.assertEqual([(g["to"], g["credits"]) for g in gifts], [("miner-1", 3500), ("trader-1", 15000)])     # the wallet showed each: booked
+        self.assertEqual([(g["to"], g["credits"]) for g in gifts], [("miner-1", 47500), ("trader-1", 45000)])     # the wallet showed each: booked
         self.put({"miner-1": 2500, "miner-3": 80000})
         (self.data / "fleet" / "gifts.jsonl").write_text("")
         self.wallet.give, self.wallet.BUDGET = give, -1                                         # the pass's seconds are used up: the gift waits for the next pass
@@ -148,23 +148,23 @@ class WalletTests(unittest.TestCase):
 
     def test_several_ships_give_when_no_one_can_give_the_whole_need_and_the_receiver_is_read_again(self):
         # requests ENT-176 (Mercury): a trader at 298 cr, and no trader could give 19,702 cr and keep 30,000
-        self.put({"trader-1": 298, "trader-2": 45000, "trader-3": 40000, "trader-4": 30500, "Prime Directive": 31000})
+        self.put({"trader-1": 298, "trader-2": 75000, "trader-3": 80000, "trader-4": 50500, "Prime Directive": 51000})
         rows = self.wallet.wallets(str(self.data))
         gifts = self.wallet.plan_gifts(rows, {})
-        self.assertEqual(gifts, [("trader-2", "trader-1", 15000), ("trader-3", "trader-1", 4702)])   # richest first, each above KEEP only
-        self.put({"trader-1": 298, "trader-2": 36000, "trader-3": 32000, "Prime Directive": 33500})
+        self.assertEqual(gifts, [("trader-3", "trader-1", 30000), ("trader-2", "trader-1", 19702)])   # richest first, each above KEEP (50k) only
+        self.put({"trader-1": 298, "trader-2": 56000, "trader-3": 52000, "Prime Directive": 53500})
         gifts = self.wallet.plan_gifts(self.wallet.wallets(str(self.data)), {})
         self.assertEqual(gifts, [("trader-2", "trader-1", 6000), ("trader-3", "trader-1", 2000), ("Prime Directive", "trader-1", 3500)])
-        self.put({"trader-1": 298, "trader-2": 30400, "Prime Directive": 30900})
-        self.assertEqual(self.wallet.plan_gifts(self.wallet.wallets(str(self.data)), {}), [])        # under 1,000 to spare: no call
-        self.put({"trader-1": 298, "trader-2": 45000, "trader-3": 40000})
+        self.put({"trader-1": 298, "trader-2": 50400, "Prime Directive": 50900})
+        self.assertEqual(self.wallet.plan_gifts(self.wallet.wallets(str(self.data)), {}), [])        # under 1,000 to spare above KEEP: no call
+        self.put({"trader-1": 298, "trader-2": 75000, "trader-3": 80000})
         sent, read = [], []
         self.wallet.give = lambda donor, pilot, credits: (sent.append((donor, pilot, credits)) or True, "ok")
         self.wallet.refresh = lambda pilot: read.append(pilot)
         os.environ["HERMES_SESSION_PROFILE"] = "unity"
         self.addCleanup(os.environ.pop, "HERMES_SESSION_PROFILE", None)
         self.assertEqual(self.wallet.main(["topup", "--data", str(self.data)]), 0)
-        self.assertEqual(sent, [("trader-2", "trader-1", 15000), ("trader-3", "trader-1", 4702)])
+        self.assertEqual(sent, [("trader-3", "trader-1", 30000), ("trader-2", "trader-1", 19702)])
         self.assertEqual(read, ["trader-1"])                                                      # once, after its last gift
         rows = json.loads((self.data / "fleet" / "onetime.json").read_text())
         self.assertEqual(sum(r[3] for r in rows if r[2] == "Wallet top-up"), 0)
@@ -366,8 +366,8 @@ class TreasuryTopupTests(FundTests):
     their division above the sweep's line to give: the treasury tops them up to TREASURY_LINE, many pilots in one
     withdrawal, within TREASURY_DAY a day, each pilot at most once in TREASURY_EVERY."""
 
-    def put(self, docked, drone=20000):
-        ships = [{"name": "Prime Directive", "credits": 30500, "docked": docked}, {"name": "drone-4", "credits": drone},
+    def put(self, docked, drone=30000):
+        ships = [{"name": "Prime Directive", "credits": 50500, "docked": docked}, {"name": "drone-4", "credits": drone},
                  {"name": "drone-60", "credits": 100}, {"name": "drone-61", "credits": 250}, {"name": "drone-62", "credits": 3500}]
         (self.data / "fleet" / "fleet.json").write_text(json.dumps({"ships": ships}))
 
@@ -382,15 +382,15 @@ class TreasuryTopupTests(FundTests):
         w.refresh = lambda pilot: None
         self.topup()                                                                              # no donor: rows, no call
         rows = [r for r in w.funds(str(self.data)) if r.get("kind") == "topup"]
-        self.assertEqual(sorted((r["pilot"], r["credits"]) for r in rows), [("drone-60", 5900), ("drone-61", 5750), ("drone-62", 2500)])   # rule F7's line
+        self.assertEqual(sorted((r["pilot"], r["credits"]) for r in rows), [("drone-60", 49900), ("drone-61", 49750), ("drone-62", 46500)])   # 50k safe floor
         self.assertEqual(self.calls, [])
         self.topup()                                                                              # never a second row a pilot
         self.assertEqual(len([r for r in w.funds(str(self.data)) if r.get("kind") == "topup"]), 3)
         self.put(docked=True)
         self.assertEqual(w.serve_topups(str(self.data), "Prime Directive", now, False), 0)
         withdrawals = [c for c in self.calls if c[0] == "withdraw"]
-        self.assertEqual(withdrawals[-1], ("withdraw", "Prime Directive", 14150))                # one withdrawal for all three
-        self.assertEqual(sorted(c[2:] for c in self.calls if c[0] == "give"), [("drone-60", 5900), ("drone-61", 5750), ("drone-62", 2500)])
+        self.assertEqual(withdrawals[-1], ("withdraw", "Prime Directive", 146150))               # one withdrawal for all three
+        self.assertEqual(sorted(c[2:] for c in self.calls if c[0] == "give"), [("drone-60", 49900), ("drone-61", 49750), ("drone-62", 46500)])
         self.assertEqual({r["state"] for r in w.funds(str(self.data)) if r.get("kind") == "topup"}, {"given"})
         self.assertEqual(w.funded(str(self.data), time.time()), {})                               # a top-up is no fund the sweep keeps
         self.assertEqual(w.withdrawn(str(self.data)), 0)
@@ -400,9 +400,9 @@ class TreasuryTopupTests(FundTests):
         w.TREASURY_TOPUP = False
         self.topup()
         self.assertEqual([r for r in w.funds(str(self.data)) if r.get("kind") == "topup"], [])  # switched off: nothing
-        w.TREASURY_TOPUP, w.TREASURY_DAY = True, 7000
+        w.TREASURY_TOPUP, w.TREASURY_DAY = True, 60000
         self.topup()
-        self.assertEqual([r["pilot"] for r in w.funds(str(self.data)) if r.get("kind") == "topup"], ["drone-60"])   # 10,900 fits, 10,750 more does not
+        self.assertEqual([r["pilot"] for r in w.funds(str(self.data)) if r.get("kind") == "topup"], ["drone-60"])   # 49,900 fits, 49,750 more does not
 
     def test_a_withdrawal_waits_for_a_docked_leader_and_keeps_the_floor(self):
         w, now = self.wallet, time.time()
@@ -411,9 +411,9 @@ class TreasuryTopupTests(FundTests):
         self.assertEqual(w.serve_topups(str(self.data), "Prime Directive", now, False), 0)
         self.assertEqual(self.calls, [])                                                          # not docked
         self.put(docked=True)
-        self.treasury[0] = w.TOPUP_FLOOR + 7000
+        self.treasury[0] = w.TOPUP_FLOOR + 60000
         self.assertEqual(w.serve_topups(str(self.data), "Prime Directive", now, False), 0)
-        self.assertEqual([c for c in self.calls if c[0] == "withdraw"][-1], ("withdraw", "Prime Directive", 5900))     # what the floor allows
+        self.assertEqual([c for c in self.calls if c[0] == "withdraw"][-1], ("withdraw", "Prime Directive", 49900))    # what the floor allows
 
     def withdrawn_rows(self, *pilots):
         rows = [{"pilot": p, "credits": c, "why": "t", "at": int(time.time()) - 600, "hours": 0, "state": "withdrawn",
@@ -427,7 +427,7 @@ class TreasuryTopupTests(FundTests):
         w = self.wallet
         w.TREASURY_TOPUP = True
         w.refresh = lambda pilot: None
-        ships = [{"name": "Prime Directive", "credits": 30500 + 11650, "docked": False}, {"name": "drone-4", "credits": 20000},
+        ships = [{"name": "Prime Directive", "credits": 50500 + 11650, "docked": False}, {"name": "drone-4", "credits": 30000},
                  {"name": "drone-60", "credits": 100}, {"name": "drone-61", "credits": 250}, {"name": "drone-70", "credits": 100}]
         (self.data / "fleet" / "fleet.json").write_text(json.dumps({"ships": ships}))
         self.withdrawn_rows(("drone-60", 5900), ("drone-61", 5750))
@@ -439,13 +439,32 @@ class TreasuryTopupTests(FundTests):
 
     def test_a_withdrawn_top_up_whose_pilot_was_topped_since_ends_and_goes_back_with_the_deposit(self):
         w, now = self.wallet, time.time()
-        self.put(docked=False, drone=20000)
+        self.put(docked=False, drone=30000)
         self.withdrawn_rows(("drone-4", 5900), ("drone-60", 5900))
         self.assertEqual(w.serve_topups(str(self.data), "Prime Directive", now, False), 0)
-        self.assertEqual([c[2:] for c in self.calls if c[0] == "give"], [("drone-60", 5900)])   # drone-4 holds 20,000 now
+        self.assertEqual([c[2:] for c in self.calls if c[0] == "give"], [("drone-60", 5900)])   # drone-4 holds 30,000 now
         states = {r["pilot"]: r["state"] for r in w.funds(str(self.data))}
         self.assertEqual(states, {"drone-4": "ended", "drone-60": "given"})
         self.assertEqual(w.withdrawn(str(self.data)), 0)                                          # the leader deposits it again
+
+    def test_broke_withdrawer_auto_expires_all_remaining_rows_in_one_pass(self):
+        w, now = self.wallet, time.time()
+        self.put(docked=False)
+        rows = [
+            {"pilot": "drone-60", "credits": 5900, "why": "t", "at": int(now) - 600, "hours": 0, "state": "withdrawn", "withdrawn_at": int(now) - 300, "withdrawer": "MCV Gold Current", "kind": "topup"},
+            {"pilot": "drone-61", "credits": 5750, "why": "t", "at": int(now) - 600, "hours": 0, "state": "withdrawn", "withdrawn_at": int(now) - 300, "withdrawer": "MCV Gold Current", "kind": "topup"},
+            {"pilot": "drone-62", "credits": 2500, "why": "t", "at": int(now) - 600, "hours": 0, "state": "withdrawn", "withdrawn_at": int(now) - 300, "withdrawer": "MCV Gold Current", "kind": "topup"},
+        ]
+        w.write_funds(str(self.data), rows)
+        give_attempts = []
+        def fail_give(donor, pilot, credits):
+            give_attempts.append((donor, pilot))
+            return False, '{"error":"API call failed: insufficient_funds: You only have 4 credits."}'
+        w.give = fail_give
+        self.assertEqual(w.serve_topups(str(self.data), "Prime Directive", now, False), 0)
+        # Only ONE give call needed to detect broke withdrawer; all 3 rows immediately ended!
+        self.assertEqual(len(give_attempts), 1)
+        self.assertEqual({r["state"] for r in w.funds(str(self.data))}, {"ended"})
 
     def test_a_gift_the_leader_cannot_pay_ends_its_row_and_the_pilot_is_asked_again(self):
         w, now = self.wallet, time.time()
@@ -562,7 +581,7 @@ class WalletFluidityUpgradeTests(FundTests):
             ],
             "facilities": [],
         }), encoding="ascii")
-        bals = {"Prime Directive": 50000, "miner-1": 80000, "miner-2": 70000, "miner-3": 65000}
+        bals = {"Prime Directive": 50000, "miner-1": 80000, "miner-2": 70000, "miner-3": 75000}
 
         def write_fl():
             ships = [{"name": n, "credits": c, "status": "connected", "docked": ""} for n, c in bals.items()]
@@ -595,7 +614,7 @@ class WalletFluidityUpgradeTests(FundTests):
         self.assertEqual(rc, 0)
         # miner-1 (50k) & miner-2 (40k) are seated -> direct deposit to faction!
         # miner-3 (35k) is unseated -> gifted to Prime Directive -> Prime Directive deposits 35k!
-        e1, e2, e3 = 80000 - w.KEEP_WORK, 70000 - w.KEEP_WORK, 65000 - w.KEEP_WORK
+        e1, e2, e3 = 80000 - w.KEEP_WORK, 70000 - w.KEEP_WORK, 75000 - w.KEEP_WORK
         self.assertEqual(sorted(dep_calls), [("Prime Directive", e3), ("miner-1", e1), ("miner-2", e2)])
         self.assertEqual(give_calls, [("miner-3", "Prime Directive", e3)])
         once = json.loads((self.data / "fleet" / "onetime.json").read_text())
@@ -645,7 +664,7 @@ class WalletFluidityUpgradeTests(FundTests):
             "members": [{"pilot": "Prime Directive", "role": "leader"}],
             "facilities": [{"type": "faction_warehouse", "base": "keep_base", "status": "active"}],
         }), encoding="ascii")
-        bals = {"Prime Directive": 50000, "drone-4": 20000, "miner-1": 150000, "miner-2": 130000, "miner-3": 100000}
+        bals = {"Prime Directive": 50000, "drone-4": 20000, "miner-1": 170000, "miner-2": 160000, "miner-3": 100000}
 
         def write_fl():
             ships = [{"name": n, "credits": c, "status": "connected", "docked": ""} for n, c in bals.items()]
@@ -673,8 +692,8 @@ class WalletFluidityUpgradeTests(FundTests):
         self.assertEqual(row.get("via"), "p2p")
         self.assertEqual(sum(c for _d, _t, c in sent_slices), 200000)
         # Verify partial fill deducts landed slice safely when one donor is in_battle
-        bals["miner-3"] = 90000
-        bals["miner-4"] = 90000
+        bals["miner-3"] = 110000
+        bals["miner-4"] = 110000
         bals["drone-5"] = 10000
         write_fl()
         sent_slices.clear()
@@ -690,7 +709,7 @@ class WalletFluidityUpgradeTests(FundTests):
         self.assertEqual(rc2, 0)
         row2 = [r for r in w.funds(str(self.data)) if r["pilot"] == "drone-5"][0]
         self.assertEqual(row2["state"], "open")
-        self.assertEqual(row2["credits"], 90000 - w.KEEP_WORK)  # miner-4 excess hit in_battle; miner-3 remainder landed
+        self.assertEqual(row2["credits"], 110000 - w.KEEP_WORK)  # miner-4 60k slice hit in_battle; miner-3 40k remainder landed
 
     def test_auto_queue_officers_and_upgraded_storage_tiers(self):
         w, now = self.wallet, time.time()

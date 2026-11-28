@@ -95,12 +95,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dispatch                                   # noqa: E402  flagships, roles
 import division                                   # noqa: E402  who asks, which roles are whose
 
-FLOOR = 3000                   # rule F7: every pilot keeps this
-LOW = 4000                     # worker wallet under this is topped up (tight floor -> fills Treasury fast, zero ping-pong with KEEP_WORK=6k)
-TARGET = 6000                  # ... to this (workers)
-LOW_TRADER = 10000             # trader/command wallet under this is topped up
-TARGET_TRADER = 20000          # ... to this (traders/command keep buying capital)
-KEEP = 30000                   # a donor never goes under this
+FLOOR = 3000                   # rule F7: hard HALT line
+LOW = 25000                    # Suggi 2026-11-28: safe 50k fleet floor eliminates cash-starvation errors across all 500 ships
+TARGET = 50000                 # ... topped up to 50k (zero ping-pong with KEEP_WORK=50k / SWEEP_WORK=60k)
+LOW_TRADER = 25000             # trader/command wallet under this is topped up
+TARGET_TRADER = 50000          # ... to 50k safe floor
+KEEP = 50000                   # a P2P donor never drops below its own 50k safe floor
 COOLDOWN = 30 * 60             # one gift per pilot in this many seconds
 WAIT = 45                      # seconds until the fleet file shows a gift the gate did not answer for (15 were too few: 2026-11-16, a gift that landed was booked unsure)
 BUDGET = 150                   # seconds a pass may give for: what is left waits for the next pass (the job runs every five minutes)
@@ -110,12 +110,14 @@ MIN_GIFT = 1000                # a share smaller than this is not worth a call: 
 # treasury when it is convenient, a few ships a pass). It gives credits away by itself: off until the Fleet Admiral has
 # read `wallet.py sweep --dry-run` on the live data and switched it on.
 SWEEP_ENABLED = True    # on since 2026-11-17 20:20 UTC, after its dry run on live data
-SWEEP_AT = 60000               # a trader/command ship holding this much gives what it holds above KEEP_SHIP
-KEEP_SHIP = 50000              # what a trader or command ship keeps (buys cargo/fittings)
-SWEEP_HAUL = 15000             # a hauler/liner holding this much gives what it holds above KEEP_HAUL
-KEEP_HAUL = 10000              # multi-hop fuel cushion for haulers & passenger liners
-SWEEP_WORK = 10000             # a non-trading working ship (miner/drone/sentinel/scout) holding this much sweeps to KEEP_WORK
-KEEP_WORK = 6000               # tight working floor (Suggi 2026-11-28) to maximize Faction Treasury fill speed
+SWEEP_AT = 60000               # a trader/command ship holding this much sweeps above KEEP_SHIP (50k)
+KEEP_SHIP = 50000              # universal 50k safe wallet floor (Suggi 2026-11-28)
+SWEEP_HAUL = 60000             # a hauler/liner holding this much sweeps above KEEP_HAUL (50k)
+KEEP_HAUL = 50000              # universal 50k safe wallet floor (Suggi 2026-11-28)
+SWEEP_WORK = 60000             # any working ship holding this much sweeps above KEEP_WORK (50k)
+KEEP_WORK = 50000              # universal 50k safe wallet floor (use `wallet.py drain --floor 25000` for instant liquidity)
+DRAIN_FLOOR = 25000            # default floor for emergency mass liquidity drain to Treasury
+DRAIN_MIN_FLOOR = 10000        # hard lower guardrail for emergency drain
 FULL_PURSE_ROLES = frozenset(("trader", "command"))
 HAULER_ROLES = frozenset(("hauler",))
 MIN_DEPOSIT = 20000            # the leader deposits once it holds this much above KEEP_SHIP
@@ -155,9 +157,12 @@ MAX_AUTO_OFFICERS = 500         # global cap on total auto-promoted Officers + l
 # ENT-385, ENT-386, ENT-389: the newborns of 2026-11-22 were born with 100 to 250 cr while the sweep keeps every working
 # ship at its line). The figures are the Fleet Admiral's (rule F7).
 TREASURY_TOPUP = True          # on since 2026-11-23 after its dry run on live data (Unity's turn of 02:30 CET)
-TREASURY_UNDER = LOW           # a stranded pilot under rule F7's line is topped up ... (5,000 until 2026-11-23 08:50 CET: the
-TREASURY_LINE = 6000          # ... to this, from the treasury; the pilots between 5,000 and 10,000 HALTed every pass, Unity)
-TREASURY_DAY = 8000000         # at most this much from the treasury for top-ups in 24 hours (500-ship fleet w/ 50 active scouts)
+TREASURY_UNDER = LOW           # a stranded pilot under 25k is topped up from the treasury (poorest/scouts first)
+TREASURY_LINE = 50000          # full target when treasury >= TREASURY_FULL_FLOOR (5M); emergency triage fills <15k -> 25k first
+TREASURY_EMERGENCY_UNDER = 15000
+TREASURY_EMERGENCY_LINE = 25000
+TREASURY_FULL_FLOOR = 5000000  # above 5M treasury, top up every <25k ship straight to 50k; below 5M, rescue <15k -> 25k first
+TREASURY_DAY = 25000000        # 24h ceiling for 500-ship 50k safe-floor top-ups
 TREASURY_EVERY = 3600          # a pilot is topped up from the treasury at most once per hour (prevents 5 cr scout stalls!)
 TREASURY_BUDGET = 160          # seconds of a sweep pass the top-ups' gifts may take; the rest waits for the next pass
 TOPUP_WHY = "top-up from the treasury: no donor in the division (rule F7)"
@@ -693,14 +698,65 @@ def low_target_for(name, named=None):
 
 
 def keep_for(name, named=None):
-    """(keep, sweep_at) by role: traders/command keep KEEP_SHIP (50k/60k); haulers keep KEEP_HAUL (10k/15k);
-    other working roles (miner/drone/sentinel/scout) keep KEEP_WORK (6k/10k) to fill Treasury rapidly."""
+    """(keep, sweep_at) by role: all roles keep a safe 50k floor (sweep above 60k -> 50k); emergency `drain` pulls to 25k."""
     rl = dispatch.role_of(name, named or {})
     if rl in FULL_PURSE_ROLES:
         return KEEP_SHIP, SWEEP_AT
     if rl in HAULER_ROLES:
         return KEEP_HAUL, SWEEP_HAUL
     return KEEP_WORK, SWEEP_WORK
+
+
+def plan_drain(fleet, leader, skip, floor=DRAIN_FLOOR):
+    """[(pilot, excess)] for an emergency liquidity drain down to `floor` (default 25,000 cr, min 10,000 cr)."""
+    fl = max(DRAIN_MIN_FLOOR, int(floor))
+    found = []
+    for name, ship in fleet.items():
+        if name == leader or name in skip or ship.get("status", "connected") != "connected" or fighting(ship):
+            continue
+        cr = int(ship.get("credits") or 0)
+        excess = cr - fl
+        if excess >= MIN_DIRECT_DEPOSIT:
+            found.append((excess, name))
+    found.sort(reverse=True)
+    return [(name, int(part)) for part, name in found]
+
+
+def drain(data, floor=DRAIN_FLOOR, dry=False):
+    """Emergency mass liquidity injection: sweep every connected seated ship above `floor` directly to Faction Treasury."""
+    fl = max(DRAIN_MIN_FLOOR, int(floor))
+    now = time.time()
+    fleet = ships(data)
+    leader = faction_leader(data)
+    seated = seated_members(data)
+    skip = set(recent_sweep(data, now)) | set(held_funds(data, now)) | set(owed(data))
+    plan = [(p, amt) for p, amt in plan_drain(fleet, leader, skip, floor=fl) if p in seated]
+    total = sum(amt for _, amt in plan)
+    print("DRAIN | floor %s cr | %d seated ship(s) can inject %s cr into treasury%s"
+          % (format(fl, ","), len(plan), format(total, ","), " (dry run)" if dry else ""))
+    if dry or not plan:
+        for p, amt in plan[:25]:
+            print("  would drain: %s -> faction %s cr (holds %s)" % (p, format(amt, ","), format(int(fleet[p]["credits"]), ",")))
+        return 0
+    done, moved, failed = 0, 0, 0
+    with ThreadPoolExecutor(max_workers=SWEEP_WORKERS) as pool:
+        futs = {pool.submit(deposit_direct, p, amt): (p, amt) for p, amt in plan}
+        for fut in as_completed(futs):
+            p, amt = futs[fut]
+            try:
+                ok, text = fut.result()
+            except Exception as err:
+                ok, text = False, str(err)
+            if ok:
+                book_direct_deposit(data, p, amt, now=time.time())
+                done += 1
+                moved += amt
+                print("  drained direct: %s -> faction %s cr" % (p, format(amt, ",")))
+            else:
+                failed = 1
+                print("  HALT: drain %s %s cr failed: %s" % (p, format(amt, ","), str(text)[:140]))
+    print("DRAIN done: %d/%d ship(s), %s cr injected into treasury" % (done, len(plan), format(moved, ",")))
+    return failed
 
 
 def book_direct_deposit(data, pilot, amount_cr, now=None):
@@ -1191,11 +1247,16 @@ def treasury_topups(data, stranded, now, dry):
     if not TREASURY_TOPUP:
         return set()
     spent = sum(int(r.get("credits") or 0) for r in tops if r.get("state") != "ended" and now - (r.get("at") or 0) < 86400)
+    emp = dispatch.read_json(Path(data) / "empire" / "empire.json", {}) or {}
+    tr_bal = ((emp.get("faction") or {}).get("treasury") if isinstance(emp, dict) else None)
+    eff_under = TREASURY_UNDER if (tr_bal is None or int(tr_bal) >= TREASURY_FULL_FLOOR) else TREASURY_EMERGENCY_UNDER
+    eff_line = TREASURY_LINE if (tr_bal is None or int(tr_bal) >= TREASURY_FULL_FLOOR) else TREASURY_EMERGENCY_LINE
+    named_st = dispatch.flagships(data)
     out, added = set(busy | late), []
-    for name, credits in sorted(stranded, key=lambda pc: pc[1]):
-        if credits >= TREASURY_UNDER or name in out:
+    for name, credits in sorted(stranded, key=lambda pc: (0 if pc[1] < FLOOR else (1 if dispatch.role_of(pc[0], named_st) == "scout" else 2), pc[1])):
+        if credits >= eff_under or name in out:
             continue
-        need = TREASURY_LINE - int(credits)
+        need = eff_line - int(credits)
         if spent + need > TREASURY_DAY:
             print("HALT: %s is under %s cr; the treasury's top-ups reached their %s cr of 24 hours (wallet.py TREASURY_DAY, the Fleet Admiral's line)"
                   % (name, format(TREASURY_UNDER, ","), format(TREASURY_DAY, ",")))
@@ -1232,6 +1293,9 @@ def serve_topups(data, leader, now, dry):
     actor = ready_withdrawer(data, leader, request_stop=True) if todo else ""
     if todo and actor:
         before = treasury_read(actor)
+        named_td = dispatch.flagships(data)
+        w_pre = {name: int(row.get("credits") or 0) for name, row in ships(data).items()}
+        todo.sort(key=lambda r: (0 if w_pre.get(r.get("pilot"), 0) < FLOOR else (1 if dispatch.role_of(r.get("pilot") or "", named_td) == "scout" else 2), w_pre.get(r.get("pilot"), 0)))
         take, total = [], 0
         for r in todo:
             if before is not None and before - (total + int(r["credits"])) >= TOPUP_FLOOR:
@@ -1272,11 +1336,15 @@ def serve_topups(data, leader, now, dry):
     wallets_now = {name: int(row.get("credits") or 0) for name, row in ships(data).items()}
     named_tu = dispatch.flagships(data)
     withdrawn_tu = [r for r in rows if r.get("kind") == "topup" and r.get("state") == "withdrawn"]
-    withdrawn_tu.sort(key=lambda r: (0 if dispatch.role_of(r.get("pilot") or "", named_tu) == "scout" else 1, wallets_now.get(r.get("pilot"), 0)))
+    withdrawn_tu.sort(key=lambda r: (0 if wallets_now.get(r.get("pilot"), 0) < FLOOR else (1 if dispatch.role_of(r.get("pilot") or "", named_tu) == "scout" else 2), wallets_now.get(r.get("pilot"), 0)))
+    broke_actors = set()
     for r in withdrawn_tu:
+        actor = str(r.get("withdrawer") or leader)
+        if actor in broke_actors:
+            r.update(state="ended", note="withdrawer %s hit insufficient_funds; auto-reopened" % actor)
+            continue
         if time.time() - start > TREASURY_BUDGET:
             break
-        actor = str(r.get("withdrawer") or leader)
         if r["pilot"] == actor:                                 # the withdrawer's own top-up: the withdrawal itself landed with it ...
             if wallets_now.get(actor, 0) >= TREASURY_UNDER or (r.get("withdrawn_at") or 0) >= start - 60:
                 r.update(state="given", given_at=int(time.time()), note="the leader's own top-up: given by the withdrawal")
@@ -1290,10 +1358,11 @@ def serve_topups(data, leader, now, dry):
             print("TOP-UP ended: %s holds %s cr now; %s cr go back with the leader's deposit" % (r["pilot"], format(wallets_now[r["pilot"]], ","), format(int(r["credits"]), ",")))
             continue
         ok, text = give(actor, r["pilot"], int(r["credits"]))
-        if not ok and "insufficient_funds" in text:             # the withdrawer no longer holds it: the row ends, the pilot is asked for anew
+        if not ok and "insufficient_funds" in text:             # the withdrawer no longer holds it: expire all remaining rows for this broke actor immediately
+            broke_actors.add(actor)
             r.update(state="ended", note="gift: %s" % text[:160])
-            print("TOP-UP ended: %s cannot pay %s %s cr (%s); a new row asks the treasury again"
-                  % (actor, r["pilot"], format(int(r["credits"]), ","), text[:120]))
+            print("TOP-UP ended: %s cannot pay %s %s cr (%s); expiring remaining rows for %s"
+                  % (actor, r["pilot"], format(int(r["credits"]), ","), text[:120], actor))
             continue
         if not ok:
             r["note"] = "gift: %s" % text
@@ -2585,8 +2654,11 @@ def main(argv=None):
     if any(a in ("-h", "--help") for a in args):
         sys.exit(__doc__)
     data = args[args.index("--data") + 1] if "--data" in args else division.DATA
-    verb = "errand" if "errand" in args else "seat" if "seat" in args else "fund" if "fund" in args else "serve" if "serve" in args else "topup" if "topup" in args else "sweep" if "sweep" in args else "check"
+    verb = "drain" if "drain" in args else "errand" if "errand" in args else "seat" if "seat" in args else "fund" if "fund" in args else "serve" if "serve" in args else "topup" if "topup" in args else "sweep" if "sweep" in args else "check"
     now = time.time()
+    if verb == "drain":
+        fl = int(args[args.index("--floor") + 1]) if "--floor" in args and args.index("--floor") + 1 < len(args) else DRAIN_FLOOR
+        return drain(data, floor=fl, dry="--dry-run" in args)
     if verb == "errand":
         rest = [a for i, a in enumerate(args) if a != "errand" and a != "--data" and (i == 0 or args[i - 1] != "--data")]
         if not rest or "--show" in rest or rest[0] == "show":

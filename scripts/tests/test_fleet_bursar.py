@@ -302,5 +302,59 @@ class TestBursarItemSizes(unittest.TestCase):
         self.assertEqual(picks, [("lead_ore", 270)])
 
 
+
+class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
+    def test_flex_polymer_resort_buy_ask_ignores_passive_fleet_open_buys(self):
+        book = {"flex_polymer": {"best_buy": 60, "best_buy_qty": 100, "best_sell": 80, "best_sell_qty": 200}}
+        pol = {
+            "min_cash_keep": 20000,
+            "sell": {"enabled": False},
+            "buy": {"enabled": False, "min_treasury_cr": 500000},
+            "resort_restock": {
+                "enabled": True,
+                "base": "a2cee88abdcb31db229c04315f0ef6e1",
+                "min_treasury_cr": 120000,
+                "max_spend_per_pass_cr": 12000,
+                "max_unit_price_cr": 450,
+                "max_fair_mult": 1.35,
+                "target_stock_per_item": 24,
+                "priority_items": ["flex_polymer"],
+            },
+        }
+        acts = bursar.plan_bursar_actions(
+            book, {}, [], {}, set(), {"flex_polymer": 80}, 50000, pol,
+            fleet_open_buys={"flex_polymer": 200}, treasury_cr=600000,
+            resort_shortfalls=[("flex_polymer", 24)], base_id="confederacy_central_command",
+        )
+        self.assertIn(("resort_buy_ask", "flex_polymer", 24, 80), acts)
+
+    def test_ridgecrest_public_buy_walls_only_fire_at_ridgecrest(self):
+        book = {"iron_ore": {"best_buy": 10, "best_buy_qty": 50, "best_sell": 20, "best_sell_qty": 50}}
+        pol = {
+            "min_cash_keep": 20000,
+            "sell": {"enabled": False},
+            "buy": {"enabled": False},
+            "ridgecrest_public_buy_walls": {
+                "enabled": True,
+                "base": "a2cee88abdcb31db229c04315f0ef6e1",
+                "min_treasury_cr": 500000,
+                "max_escrow_cr": 20000,
+                "max_units_per_item": 100,
+                "price_ratio": 0.95,
+                "items": ["iron_ore"],
+            },
+        }
+        acts_other = bursar.plan_bursar_actions(
+            book, {}, [], {}, set(), {"iron_ore": 15}, 50000, pol,
+            treasury_cr=600000, base_id="central_nexus",
+        )
+        self.assertEqual(acts_other, [])
+        acts_rc = bursar.plan_bursar_actions(
+            book, {}, [], {}, set(), {"iron_ore": 15}, 50000, pol,
+            treasury_cr=600000, base_id="a2cee88abdcb31db229c04315f0ef6e1",
+        )
+        self.assertTrue(any(a[0] == "buy_create" and a[1] == "iron_ore" and a[2] == 100 for a in acts_rc), acts_rc)
+
+
 if __name__ == "__main__":
     unittest.main()

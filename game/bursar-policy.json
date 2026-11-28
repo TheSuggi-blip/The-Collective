@@ -168,5 +168,23 @@
       "radiant_tonic",
       "quantum_fizz"
     ]
+  },
+  "ridgecrest_public_buy_walls": {
+    "enabled": true,
+    "base": "a2cee88abdcb31db229c04315f0ef6e1",
+    "min_treasury_cr": 500000,
+    "max_escrow_cr": 20000,
+    "max_units_per_item": 100,
+    "price_ratio": 0.95,
+    "items": [
+      "iron_ore",
+      "copper_ore",
+      "water_ice",
+      "nitrogen_ice",
+      "silicon_ore",
+      "carbon_ore",
+      "raw_grazer_meat",
+      "grazer_hide"
+    ]
   }
 }

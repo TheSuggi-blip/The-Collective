@@ -1039,7 +1039,10 @@ def _load_resort_shortfalls(data_dir, policy):
     return out
 
 
-def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, live_market_vals, credits, policy, fleet_open_buys=None, order_first_seen=None, now_t=None, same_station_cltv_buys=None, fair_price_map=None, treasury_cr=None, resort_shortfalls=None):
+CRIT_INFRA_UPKEEP = frozenset(("flex_polymer", "copper_wiring", "steel_plate", "power_cell", "coolant", "catalytic_scrubber_cartridge"))
+
+
+def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, live_market_vals, credits, policy, fleet_open_buys=None, order_first_seen=None, now_t=None, same_station_cltv_buys=None, fair_price_map=None, treasury_cr=None, resort_shortfalls=None, base_id=""):
     actions = []
     sell_cfg = policy.get("sell") or {}
     buy_cfg = policy.get("buy") or {}
@@ -1263,9 +1266,9 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                 ask_q = int(row.get("best_sell_qty") or 0)
                 bid = float(row.get("best_buy") or 0)
                 gal_bid = float((live_market_vals or {}).get(iid) or 0)
-                ceil_rc = _mg_rc.safe_buy_ceiling(iid, bid, ask, gal_bid, max_ratio=0.95, max_fair_mult=_rc_mult)
+                ceil_rc = _mg_rc.safe_buy_ceiling(iid, bid, ask, gal_bid, max_ratio=1.0, max_fair_mult=_rc_mult)
                 p_lim = min(_rc_max_p, ceil_rc) if ceil_rc > 0 else _rc_max_p
-                rem_q = max(0, int(short_q) - int(_f_open_rc.get(iid) or 0))
+                rem_q = int(short_q) if iid in CRIT_INFRA_UPKEEP else max(0, int(short_q) - int(_f_open_rc.get(iid) or 0))
                 if rem_q <= 0:
                     continue
                 if ask > 0 and ask_q > 0 and int(ask) <= p_lim:
@@ -1283,6 +1286,44 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                         if bq > 0:
                             actions.append(("buy_create", iid, bq, bpr))
                             _rc_cap_cr -= bq * bpr
+    # Las Vegas Ridgecrest public standing buy-walls for starter ores/ice/loot (only at Ridgecrest!)
+    _rbw = policy.get("ridgecrest_public_buy_walls") if isinstance(policy, dict) and isinstance(policy.get("ridgecrest_public_buy_walls"), dict) else {}
+    if _rbw.get("enabled", False) and str(base_id or "") == str(_rbw.get("base") or "a2cee88abdcb31db229c04315f0ef6e1"):
+        _rbw_min_tr = int(_rbw.get("min_treasury_cr") or 500000)
+        if not (_rbw_min_tr > 0 and treasury_cr is not None and int(treasury_cr) < _rbw_min_tr):
+            _rbw_cap = min(int(_rbw.get("max_escrow_cr") or 20000), max(0, int(credits or 0) - min_keep))
+            _rbw_units = max(1, int(_rbw.get("max_units_per_item") or 100))
+            _rbw_ratio = float(_rbw.get("price_ratio") or 0.95)
+            already_acted = {a[1] for a in actions if len(a) > 1 and a[0] in ("buy_create", "buy_modify", "resort_buy_ask")}
+            for _wi in (_rbw.get("items") or []):
+                if _rbw_cap < 50:
+                    break
+                iid = str(_wi or "")
+                if not iid or iid in already_acted:
+                    continue
+                mine = own_buy.get(iid) or []
+                listed = sum(int(o.get("remaining") or 0) for o in mine)
+                need_q = max(0, _rbw_units - listed)
+                if need_q <= 0:
+                    continue
+                row = (book or {}).get(iid) if isinstance(book, dict) else None
+                ask = float(row.get("best_sell") or 0) if isinstance(row, dict) else 0.0
+                bid = float(row.get("best_buy") or 0) if isinstance(row, dict) else 0.0
+                ref_v = float((live_market_vals or {}).get(iid) or (fair_price_map or {}).get(iid) or 0)
+                if ref_v <= 0:
+                    continue
+                bpr = max(2, int(round(ref_v * _rbw_ratio)))
+                if bid > 0:
+                    bpr = min(max(bpr, int(bid) + 1), max(2, int(round(ref_v * 1.05))))
+                if ask > 1 and bpr >= int(ask):
+                    bpr = int(ask) - 1
+                if bpr < 2:
+                    continue
+                bq = min(need_q, int(_rbw_cap // bpr))
+                if bq > 0:
+                    actions.append(("buy_create", iid, bq, bpr))
+                    _rbw_cap -= bq * bpr
+                    already_acted.add(iid)
     return actions
 
 
@@ -1635,7 +1676,7 @@ def main(argv=None):
                 except Exception:
                     pass
                 _rc_shortfalls = _load_resort_shortfalls(DATA, eff_pol)
-                acts = plan_bursar_actions(book, stored, orders_resp, open_needs, reserved, catalog_vals, cr, eff_pol, fleet_open_buys=fleet_open_buys, order_first_seen=_order_fs, same_station_cltv_buys=_same_st_buys, fair_price_map=_fair_map_live, treasury_cr=_treasury_credits(DATA), resort_shortfalls=_rc_shortfalls)
+                acts = plan_bursar_actions(book, stored, orders_resp, open_needs, reserved, catalog_vals, cr, eff_pol, fleet_open_buys=fleet_open_buys, order_first_seen=_order_fs, same_station_cltv_buys=_same_st_buys, fair_price_map=_fair_map_live, treasury_cr=_treasury_credits(DATA), resort_shortfalls=_rc_shortfalls, base_id=str(base_id))
                 for act in acts:
                     if stop_requested() or time.time() >= until:
                         break
@@ -1696,8 +1737,11 @@ def main(argv=None):
                                 raw("deposit", {"item_id": iid, "quantity": int(qty), "target": "faction", "source": "cargo"}, group="spacemolt_storage")
                                 time.sleep(TICK)
                             else:
-                                raw("deposit", {"item_id": iid, "quantity": int(qty), "target": "self", "source": "cargo"}, group="spacemolt_storage")
+                                _dep_r = raw("deposit", {"item_id": iid, "quantity": int(qty), "target": "faction", "source": "cargo"}, group="spacemolt_storage")
                                 time.sleep(TICK)
+                                if isinstance(_dep_r, dict) and "error" in _dep_r:
+                                    raw("deposit", {"item_id": iid, "quantity": int(qty), "target": "self", "source": "cargo"}, group="spacemolt_storage")
+                                    time.sleep(TICK)
                         try:
                             _rr_p = DATA / "fleet" / "resort_restock.jsonl"
                             _rr_p.parent.mkdir(parents=True, exist_ok=True)
