@@ -20,7 +20,7 @@ they store, the members by name and the treasury's balance. They are live
 data of the unit (the tools `hive` with `verb=empire`, `stock`, `ship`;
 `game/fleet/empire.py show`).
 
-Facts as of 2026-11-28T19:49:44Z.
+Facts as of 2026-11-28T21:48:52Z.
 
 ## 1. The Faction
 
@@ -127,8 +127,8 @@ list of stations. Where a base is built is Suggi's decision.
 | `atria` | Atria | lawless | 7 | CLTV Outpost Atria (outpost, CLTV) | built | Unity | Outpost #2 (BUILT): far-west industrial anchor; 10 resources (gold, aluminum, argon, deuterium) |
 | `felis` | Felis | lawless | 7 | CLTV Outpost Felis (outpost, CLTV) | built | Suggi | Outpost #3 (BUILT): south-west anchor; 7 resources (energy_crystal, null_matter, deuterium) |
 | `ridgecrest` | Ridgecrest | lawless | 10 | Collective Resort Ridgecrest (station, CLTV) | built | Suggi | Station #1 BUILT (2026-11-27): Collective Resort Ridgecrest (a2cee88abdcb31db229c04315f0ef6e1, public_access=true) -- 1J off Solarian, deg 6, #1 galactic centrality (11.2J avg to 5 empires), 4J from GSC-0044 |
-| `acrux` | Acrux | lawless | 7 | none | chosen | Suggi | Station #2 [GRAND TRADE EXCHANGE & RECRUITMENT]: 1J off Solarian & 1J from GSC-0044, deg 5, 42 systems within 4J |
-| `lanternwick` | Lanternwick | lawless | 8 | none | chosen | Suggi | Station #3 [HEAVY INDUSTRIAL & STATION-CORE FOUNDRY]: 1J off Solarian, 2J from GSC-0044, 9 gas/industrial resources |
+| `acrux` | Acrux | lawless | 7 | none | candidate | Suggi | Demoted to candidate behind Lanternwick Fuel Giga-Refinery Twin (Station #2) and outer endgame corner resorts (Stations #3-#5). |
+| `lanternwick` | Lanternwick | lawless | 8 | none | chosen | Suggi | Station #2 [FUEL GIGA-REFINERY, T4 FORGE & RESORT TWIN]: #1 lawless fuel site near Ridgecrest (2J, 720.6 GU, deg 8) -- H2 R69 + water_ice R52 + plasma_gas R23 + nitrogen_ice R46 + Ar/Xe/Ne |
 | `yildun` | Yildun | lawless | 11 | none | chosen | Suggi | Station #4 [NAVAL SHIPYARD & FLEET DRYDOCK]: deep-west choke sanctuary between Atria and Outer Rim (zero rival clutter) |
 | `tarazed` | Tarazed | lawless | 15 | none | chosen | Suggi | Station #5 [LAST -- BATTLE STATION & JUMP-GATE BASTION]: below & west of Outer Rim, deg 5, 30 systems within 3J, deuterium/tritium/helium_ice |
 | `okab` | Okab | lawless | 4 | none | candidate | Trinity | Outpost #4 [SOUTH-WEST BRIDGE]: 3J west of Felis, 5J clear of ALL rivals, deg 5, 7 resources (energy_crystal, nebula_gas) |
