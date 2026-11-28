@@ -96,9 +96,9 @@
     "max_forming_packs": 14,
     "require_command_leader": false,
     "max_station_jumps": 7,
-    "min_loot_val": 750.0,
+    "min_loot_val": 1000.0,
     "standing_outpost_squads": true,
-    "min_loot_per_ship": 250.0,
+    "min_loot_per_ship": 350.0,
     "apex_max_jumps": 10,
     "apex_min_loot_val": 1800.0
   },
@@ -114,9 +114,9 @@
     "policed_alone_mode": "pirates",
     "lawless_alone_mode": "pirates",
     "max_station_jumps": 5,
-    "min_loot_val": 150.0,
+    "min_loot_val": 300.0,
     "tier_s_max_jumps": 8,
-    "tier_s_min_loot_val": 550.0,
+    "tier_s_min_loot_val": 750.0,
     "apex_max_jumps": 10,
     "apex_min_loot_val": 1800.0
   },
@@ -142,7 +142,7 @@
   "allow_command_solo": true,
   "_trinity_500_note": "2026-11-26: Tuned for 500-ship T0/T1 fast-P10 farming: packs min_member_power=350, pirates_enabled=true, sizes [3,5,7,8,10], 2B fast solo sweeps, 2A/1B heavy herds & packs, 1C farming + on-demand escort.",
   "_pirate_standdown_note": "2026-11-26 Suggi order: ALL pirate hunting & pirate escorts DISABLED fleet-wide (evade-only, wildlife-only) until T2/T3 hulls are ready.",
-  "lawless_bonus": 1.45,
-  "safe_zone_penalty": 0.65,
+  "lawless_bonus": 1.65,
+  "safe_zone_penalty": 0.55,
   "_trinity_opt_note": "2026-11-27: Soft lawless preference (1.45x lawless / 0.65x safe-zone; avoid safe zones, never forbid) + fuel-optimal tiered 6J/8J/10J solo and 8J/10J apex pack radii."
 }

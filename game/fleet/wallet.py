@@ -96,8 +96,8 @@ import dispatch                                   # noqa: E402  flagships, roles
 import division                                   # noqa: E402  who asks, which roles are whose
 
 FLOOR = 3000                   # rule F7: hard HALT line
-LOW = 25000                    # Suggi 2026-11-28: safe 50k fleet floor eliminates cash-starvation errors across all 500 ships
-TARGET = 50000                 # ... topped up to 50k (zero ping-pong with KEEP_WORK=50k / SWEEP_WORK=60k)
+LOW = 15000                    # Option A (Suggi 2026-11-28): 25k worker floor frees ~10.4M cr for Twin-Capital builds
+TARGET = 25000                 # ... topped up to 25k safe floor (zero ping-pong with KEEP_WORK=25k / SWEEP_WORK=35k)
 LOW_TRADER = 25000             # trader/command wallet under this is topped up
 TARGET_TRADER = 50000          # ... to 50k safe floor
 KEEP = 50000                   # a P2P donor never drops below its own 50k safe floor
@@ -112,10 +112,10 @@ MIN_GIFT = 1000                # a share smaller than this is not worth a call: 
 SWEEP_ENABLED = True    # on since 2026-11-17 20:20 UTC, after its dry run on live data
 SWEEP_AT = 60000               # a trader/command ship holding this much sweeps above KEEP_SHIP (50k)
 KEEP_SHIP = 50000              # universal 50k safe wallet floor (Suggi 2026-11-28)
-SWEEP_HAUL = 60000             # a hauler/liner holding this much sweeps above KEEP_HAUL (50k)
-KEEP_HAUL = 50000              # universal 50k safe wallet floor (Suggi 2026-11-28)
-SWEEP_WORK = 60000             # any working ship holding this much sweeps above KEEP_WORK (50k)
-KEEP_WORK = 50000              # universal 50k safe wallet floor (use `wallet.py drain --floor 25000` for instant liquidity)
+SWEEP_HAUL = 35000             # Option A: hauler/liner sweeps above 25k into Treasury until Twin Capital is funded
+KEEP_HAUL = 25000              # Option A: 25k safe working floor for haulers/liners (Traders stay 50k)
+SWEEP_WORK = 35000             # Option A: workers sweep above 25k into Treasury for fast Wave 1/2 & Lanternwick builds
+KEEP_WORK = 25000              # Option A: 25k safe working floor (Bursars/Traders stay 50k; zero dry-ship stalls)
 DRAIN_FLOOR = 25000            # default floor for emergency mass liquidity drain to Treasury
 DRAIN_MIN_FLOOR = 10000        # hard lower guardrail for emergency drain
 FULL_PURSE_ROLES = frozenset(("trader", "command"))
@@ -158,9 +158,9 @@ MAX_AUTO_OFFICERS = 500         # global cap on total auto-promoted Officers + l
 # ship at its line). The figures are the Fleet Admiral's (rule F7).
 TREASURY_TOPUP = True          # on since 2026-11-23 after its dry run on live data (Unity's turn of 02:30 CET)
 TREASURY_UNDER = LOW           # a stranded pilot under 25k is topped up from the treasury (poorest/scouts first)
-TREASURY_LINE = 50000          # full target when treasury >= TREASURY_FULL_FLOOR (5M); emergency triage fills <15k -> 25k first
-TREASURY_EMERGENCY_UNDER = 15000
-TREASURY_EMERGENCY_LINE = 25000
+TREASURY_LINE = 25000          # Option A: top up stranded workers to 25k safe floor (Traders/Bursars keep 50k)
+TREASURY_EMERGENCY_UNDER = 12000
+TREASURY_EMERGENCY_LINE = 20000
 TREASURY_FULL_FLOOR = 5000000  # above 5M treasury, top up every <25k ship straight to 50k; below 5M, rescue <15k -> 25k first
 TREASURY_DAY = 25000000        # 24h ceiling for 500-ship 50k safe-floor top-ups
 TREASURY_EVERY = 3600          # a pilot is topped up from the treasury at most once per hour (prevents 5 cr scout stalls!)

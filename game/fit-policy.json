@@ -4,7 +4,7 @@
   "enabled": true,
   "policed_only": true,
   "max_jumps": 10,
-  "min_wallet_keep_cr": 25000,
+  "min_wallet_keep_cr": 5000,
   "strip_off_role": true,
   "off_role_modules": {
     "Mining": [

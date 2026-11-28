@@ -1869,10 +1869,13 @@ def compute_fleet_kpis(repo_root=REPO_DEFAULT, data_dir=DATA_DEFAULT, accounting
     occ_bases = set()
     if isinstance(bclaims, dict):
         for bk, rec in bclaims.items():
-            if isinstance(rec, dict) and (now_t - float(rec.get("at") or 0)) < 7200.0:
-                occ_bases.add(str(bk))
+            if isinstance(rec, dict):
+                _ts = float(rec.get("claimed_at") or rec.get("at") or 0)
+                if _ts > 0 and (now_t - _ts) < 7200.0:
+                    occ_bases.add(str(bk))
     for s in ships_list:
-        if str(s.get("order") or "").startswith("bursar") and s.get("docked"):
+        _w_id = wing_id_of(s.get("wing"), s.get("division"))
+        if (_w_id in BURSAR_WING_IDS or str(s.get("order") or "").startswith("bursar")) and (s.get("docked") or s.get("base")):
             b = str(s.get("base") or s.get("docked") or "")
             if b:
                 occ_bases.add(b)
