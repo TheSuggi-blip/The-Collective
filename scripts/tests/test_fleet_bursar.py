@@ -362,5 +362,86 @@ class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
         self.assertEqual(acts_full, [])
 
 
+
+    def test_mm_spread_places_guarded_order_skews_on_inventory_and_pulls_at_qmax(self):
+        mm_cfg = {
+            "enabled": True, "min_treasury_cr": 0, "max_escrow_per_station": 12000,
+            "max_orders_per_station": 3, "max_units_per_order": 20, "max_inv_per_item": 20,
+            "max_item_value_cr": 8000, "min_stations": 3, "min_fair_price": 15,
+            "min_spread_pct": 0.40, "min_ask_qty": 5, "max_ask_qty": 5000,
+            "gap_fill_ratio": 0.45, "max_bid_fair_ratio": 0.60, "max_bid_ask_ratio": 0.60,
+            "max_ask_fair_mult": 2.0, "toxicity_ask_floor_ratio": 0.80,
+            "inv_skew_max_pct": 0.25, "outbid_cr": 1,
+        }
+        pol = {"min_cash_keep": 30000, "sell": {"enabled": False}, "buy": {"enabled": False}, "mm_spread": mm_cfg}
+        book = {"power_cell": {"best_buy": 0, "best_buy_qty": 0, "best_sell": 440, "best_sell_qty": 25}}
+        fmap = {"power_cell": {"fair_price": 450.0, "spoof_risk": "LOW", "stations": 6}}
+        # 1. Zero inventory: gap-fill bid at ~45% of min(450,440) = 198 cr, capped by max_item_value_cr
+        acts0 = bursar.plan_bursar_actions(book, {}, [], {}, set(), {"power_cell": 450}, 50000, pol, fair_price_map=fmap)
+        mm0 = [a for a in acts0 if a[0] == "mm_buy_create" and a[1] == "power_cell"]
+        self.assertEqual(len(mm0), 1, acts0)
+        p0 = mm0[0][3]
+        self.assertGreaterEqual(p0, 180)
+        self.assertLessEqual(p0, int(440 * 0.60))
+        # 2. Half inventory (10 / 20 units): Avellaneda-Stoikov skew lowers bid strictly below p0!
+        acts_half = bursar.plan_bursar_actions(book, {"power_cell": 10}, [], {}, set(), {"power_cell": 450}, 50000, pol, fair_price_map=fmap)
+        mm_h = [a for a in acts_half if a[0] == "mm_buy_create" and a[1] == "power_cell"]
+        self.assertEqual(len(mm_h), 1, acts_half)
+        self.assertLess(mm_h[0][3], p0)
+        # 3. Full inventory (20 / 20 units = Q_max): hard pull cancels existing MM buy order and places zero new bids!
+        open_ord = [{"order_id": "mm-ord-1", "item_id": "power_cell", "side": "buy", "remaining": 5, "price_each": p0}]
+        acts_full = bursar.plan_bursar_actions(book, {"power_cell": 20}, open_ord, {}, set(), {"power_cell": 450}, 50000, pol, fair_price_map=fmap)
+        self.assertTrue(any(a == ("buy_cancel", "power_cell", "mm-ord-1") for a in acts_full), acts_full)
+        self.assertFalse(any(a[0] == "mm_buy_create" for a in acts_full), acts_full)
+
+    def test_mm_spread_rejects_spoof_ask_quote_stuffing_glut_and_pulls_on_falling_knife(self):
+        mm_cfg = {
+            "enabled": True, "min_treasury_cr": 0, "max_escrow_per_station": 12000,
+            "max_orders_per_station": 3, "max_units_per_order": 20, "max_inv_per_item": 25,
+            "max_item_value_cr": 4000, "min_stations": 3, "min_fair_price": 15,
+            "min_spread_pct": 0.40, "min_ask_qty": 5, "max_ask_qty": 5000,
+            "gap_fill_ratio": 0.45, "max_bid_fair_ratio": 0.60, "max_bid_ask_ratio": 0.60,
+            "max_ask_fair_mult": 2.0, "toxicity_ask_floor_ratio": 0.80,
+            "inv_skew_max_pct": 0.25, "outbid_cr": 1,
+        }
+        pol = {"min_cash_keep": 30000, "sell": {"enabled": False}, "buy": {"enabled": True, "unwind_excess": True}, "mm_spread": mm_cfg}
+        book = {
+            "spoof_ask_item": {"best_buy": 20, "best_buy_qty": 10, "best_sell": 5000, "best_sell_qty": 10},
+            "stuffed_bid_item": {"best_buy": 400, "best_buy_qty": 50, "best_sell": 550, "best_sell_qty": 20},
+            "glut_item": {"best_buy": 0, "best_buy_qty": 0, "best_sell": 539, "best_sell_qty": 217191},
+            "thin_hub_item": {"best_buy": 0, "best_buy_qty": 0, "best_sell": 500, "best_sell_qty": 10},
+            "falling_knife": {"best_buy": 100, "best_buy_qty": 10, "best_sell": 350, "best_sell_qty": 20},
+        }
+        fmap = {
+            "spoof_ask_item": {"fair_price": 100.0, "spoof_risk": "LOW", "stations": 6},
+            "stuffed_bid_item": {"fair_price": 500.0, "spoof_risk": "LOW", "stations": 6},
+            "glut_item": {"fair_price": 600.0, "spoof_risk": "LOW", "stations": 6},
+            "thin_hub_item": {"fair_price": 500.0, "spoof_risk": "SINGLE_HUB", "stations": 1},
+            "falling_knife": {"fair_price": 500.0, "spoof_risk": "LOW", "stations": 6},
+        }
+        open_knife = [{"order_id": "fk-1", "item_id": "falling_knife", "side": "buy", "remaining": 5, "price_each": 225}]
+        acts = bursar.plan_bursar_actions(book, {}, open_knife, {}, set(), {}, 50000, pol, fair_price_map=fmap)
+        self.assertFalse(any(a[0] == "mm_buy_create" for a in acts), acts)
+        self.assertTrue(any(a == ("buy_cancel", "falling_knife", "fk-1") for a in acts), acts)
+
+    def test_resort_restock_honors_explicit_zero_min_treasury_cr(self):
+        pol = {
+            "min_cash_keep": 20000,
+            "sell": {"enabled": False},
+            "buy": {"enabled": False},
+            "resort_restock": {
+                "enabled": True, "base": "a2cee88abdcb31db229c04315f0ef6e1",
+                "min_treasury_cr": 0, "max_spend_per_pass_cr": 10000,
+                "max_unit_price_cr": 500, "max_fair_mult": 1.35,
+            },
+        }
+        book = {"coolant": {"best_buy": 80, "best_buy_qty": 5, "best_sell": 100, "best_sell_qty": 20}}
+        acts = bursar.plan_bursar_actions(
+            book, {}, [], {}, set(), {"coolant": 100}, 45000, pol,
+            treasury_cr=10000, resort_shortfalls=[("coolant", 10)],
+        )
+        self.assertTrue(any(a[0] == "resort_buy_ask" and a[1] == "coolant" for a in acts), acts)
+
+
 if __name__ == "__main__":
     unittest.main()

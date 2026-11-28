@@ -1042,6 +1042,104 @@ def _load_resort_shortfalls(data_dir, policy):
 CRIT_INFRA_UPKEEP = frozenset(("flex_polymer", "copper_wiring", "steel_plate", "power_cell", "coolant", "catalytic_scrubber_cartridge"))
 
 
+def _eval_mm_spread_item(iid, row, frec, stored_items, own_sell, own_buy, same_station_cltv_buys, mm_cfg, excl_mm):
+    """Evaluate a single item for guarded 2-sided passive market-making (mm_spread).
+
+    Implements:
+      - market_guard v2 qualification (spoof_risk == LOW, stations >= min_stations, fair >= min_fair_price)
+      - Spoof-ask rejection (ask > fair * max_ask_fair_mult) & producer-glut rejection (ask_qty > max_ask_qty)
+      - Falling-knife adverse-selection pull (ask < fair * toxicity_ask_floor_ratio)
+      - Avellaneda-Stoikov linear inventory skew + hard Q_max / max_item_value_cr quote pull
+      - Hard bid ceiling strictly below Sell Planner floor (no wash-trade / loss churn, no self-crossing)
+    Returns (ok, target_price, bid_cap, qty_room, fair_p, ask, stns, score).
+    """
+    _no = (False, 0, 0, 0, 0.0, 0.0, 0, (0, 0, 0.0))
+    if not iid or iid in excl_mm or not isinstance(row, dict) or not isinstance(frec, dict):
+        return _no
+    if str(frec.get("spoof_risk") or "") != "LOW":
+        return _no
+    min_stns = max(2, int(mm_cfg.get("min_stations") or 3))
+    stns = int(frec.get("stations") or 0)
+    if stns < min_stns:
+        return _no
+    fair_p = float(frec.get("fair_price") or 0.0)
+    min_fair = float(mm_cfg.get("min_fair_price") or 15.0)
+    if fair_p < min_fair:
+        return _no
+    ask = float(row.get("best_sell") or 0.0)
+    ask_q = int(row.get("best_sell_qty") or row.get("sell_quantity") or 0)
+    bid = float(row.get("best_buy") or 0.0)
+    min_ask_q = max(1, int(mm_cfg.get("min_ask_qty") or 5))
+    max_ask_q = int(mm_cfg.get("max_ask_qty") or 5000)
+    if ask <= 0.0 or ask_q < min_ask_q or (max_ask_q > 0 and ask_q > max_ask_q):
+        return _no
+    max_ask_mult = float(mm_cfg.get("max_ask_fair_mult") or 2.0)
+    tox_ratio = float(mm_cfg.get("toxicity_ask_floor_ratio") or 0.80)
+    if ask > fair_p * max_ask_mult or ask < fair_p * tox_ratio:
+        return _no
+
+    # Avellaneda-Stoikov inventory skew + hard Q_max / value cap
+    max_inv = max(1, int(mm_cfg.get("max_inv_per_item") or 25))
+    max_val = float(mm_cfg.get("max_item_value_cr") or 4000.0)
+    skew_max = min(0.50, max(0.0, float(mm_cfg.get("inv_skew_max_pct") or 0.25)))
+    inv_q = int((stored_items or {}).get(iid) or 0) + sum(int(o.get("remaining") or 0) for o in (own_sell.get(iid) or []))
+    qty_room_u = max(0, max_inv - inv_q)
+    val_room_u = max(0, int((max_val - inv_q * fair_p) // max(1.0, fair_p))) if max_val > 0 else qty_room_u
+    qty_room = min(qty_room_u, val_room_u)
+    if qty_room <= 0:
+        return _no
+    inv_frac = min(1.0, max(inv_q / float(max_inv), (inv_q * fair_p) / max(1.0, max_val)))
+    inv_factor = max(0.50, 1.0 - skew_max * inv_frac)
+
+    # Hard bid ceiling (strictly below Sell Planner floor and own open asks)
+    max_bf = float(mm_cfg.get("max_bid_fair_ratio") or 0.60)
+    max_ba = float(mm_cfg.get("max_bid_ask_ratio") or 0.60)
+    raw_cap = min(fair_p * max_bf, ask * max_ba) * inv_factor
+    my_sells = own_sell.get(iid) or []
+    my_min_sell = min((int(o.get("price_each") or 0) for o in my_sells if int(o.get("price_each") or 0) > 0), default=0)
+    if my_min_sell > 0:
+        raw_cap = min(raw_cap, my_min_sell * 0.70)
+    bid_cap = int(raw_cap)
+    if ask > 1 and bid_cap >= int(ask):
+        bid_cap = int(ask) - 1
+    if bid_cap < 10:
+        return _no
+
+    mine = own_buy.get(iid) or []
+    if not mine and same_station_cltv_buys and iid in same_station_cltv_buys:
+        return _no
+    outbid = max(1, int(mm_cfg.get("outbid_cr") or 1))
+    gap_ratio = float(mm_cfg.get("gap_fill_ratio") or 0.45)
+    min_spread = float(mm_cfg.get("min_spread_pct") or 0.40)
+
+    if mine:
+        my_max_buy = max((int(o.get("price_each") or 0) for o in mine if int(o.get("price_each") or 0) > 0), default=0)
+        if my_max_buy >= int(bid):
+            target = my_max_buy if my_max_buy <= bid_cap else bid_cap
+        else:
+            if int(bid) + outbid <= bid_cap:
+                target = int(bid) + outbid
+            else:
+                return _no
+    else:
+        if int(bid) >= bid_cap:
+            return _no
+        if bid >= fair_p * 0.25:
+            target = min(bid_cap, int(bid) + outbid)
+        else:
+            target = min(bid_cap, max(int(bid) + outbid, int(min(fair_p, ask) * gap_ratio * inv_factor)))
+
+    if target < 10 or (ask - target) / float(target) < min_spread:
+        return _no
+    max_units = max(1, int(mm_cfg.get("max_units_per_order") or 20))
+    val_units = int(max_val // target) if max_val > 0 else max_units
+    if not mine and val_units <= 0:
+        return _no
+    eff_u = min(max_units, qty_room, max(1, val_units))
+    score = (1 if stns >= 5 else 0, stns, round((ask - target) * eff_u, 2))
+    return (True, int(target), int(bid_cap), int(qty_room), fair_p, ask, stns, score)
+
+
 def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, live_market_vals, credits, policy, fleet_open_buys=None, order_first_seen=None, now_t=None, same_station_cltv_buys=None, fair_price_map=None, treasury_cr=None, resort_shortfalls=None, base_id=""):
     actions = []
     sell_cfg = policy.get("sell") or {}
@@ -1155,11 +1253,55 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
             if mine or more > 0:
                 used_sell_ords += 1
 
+    excl_buy = set(str(x) for x in (buy_cfg.get("exclude_buy_items") or []))
+    _rbw_pre = policy.get("ridgecrest_public_buy_walls") if isinstance(policy, dict) and isinstance(policy.get("ridgecrest_public_buy_walls"), dict) else {}
+    _rbw_min_tr_pre = int(_rbw_pre["min_treasury_cr"]) if _rbw_pre.get("min_treasury_cr") is not None else 500000
+    _rbw_keep_iids = set()
+    if (
+        _rbw_pre.get("enabled", False)
+        and str(base_id or "") == str(_rbw_pre.get("base") or "a2cee88abdcb31db229c04315f0ef6e1")
+        and not (_rbw_min_tr_pre > 0 and treasury_cr is not None and int(treasury_cr) < _rbw_min_tr_pre)
+    ):
+        _rbw_ms_pre = int(_rbw_pre.get("max_stock_per_item") or 500)
+        for _wi in (_rbw_pre.get("items") or []):
+            _ws = str(_wi or "")
+            if _ws and (_rbw_ms_pre <= 0 or int((stored_items or {}).get(_ws) or 0) < _rbw_ms_pre):
+                _rbw_keep_iids.add(_ws)
+
+    _mm_cfg = policy.get("mm_spread") if isinstance(policy, dict) and isinstance(policy.get("mm_spread"), dict) else {}
+    _mm_min_tr = int(_mm_cfg["min_treasury_cr"]) if _mm_cfg.get("min_treasury_cr") is not None else 0
+    _mm_tr_ok = bool(_mm_cfg.get("enabled", False)) and not (_mm_min_tr > 0 and treasury_cr is not None and int(treasury_cr) < _mm_min_tr)
+    _want_pre = {k: v for k, v in (open_needs or {}).items() if k not in excl_buy} if (buy_cfg.get("enabled", True) and buy_cfg.get("use_needs_tsv", True)) else {}
+    for _ex_i in (buy_cfg.get("extra_items") or []) if buy_cfg.get("enabled", True) else []:
+        if isinstance(_ex_i, str) and _ex_i not in excl_buy:
+            _want_pre.setdefault(_ex_i, int(buy_cfg.get("max_units_per_order") or 200))
+    _rc_pre = policy.get("resort_restock") if isinstance(policy, dict) and isinstance(policy.get("resort_restock"), dict) else {}
+    if _rc_pre.get("enabled", False) and resort_shortfalls:
+        for _ri, _rq in dict(resort_shortfalls or []).items():
+            if _ri not in excl_buy:
+                _want_pre[_ri] = max(int(_want_pre.get(_ri) or 0), int(_rq))
+    _excl_mm = set(PROTECTED_ITEMS) | set(reserved or ()) | excl_buy | set(_want_pre.keys()) | _rbw_keep_iids
+    _mm_keep_eval = {}
+    if _mm_tr_ok:
+        for _miid in sorted(own_buy.keys()):
+            if _miid in _excl_mm:
+                continue
+            _ev = _eval_mm_spread_item(
+                _miid, (book or {}).get(_miid), (fair_price_map or {}).get(_miid),
+                stored_items, own_sell, own_buy, same_station_cltv_buys, _mm_cfg, _excl_mm,
+            )
+            if _ev[0]:
+                _mm_keep_eval[_miid] = _ev
+    _protected_own_buys = _rbw_keep_iids | set(_mm_keep_eval.keys())
+
     if not buy_cfg.get("enabled", True) and buy_cfg.get("unwind_when_off", True):
         for iid, mine in sorted(own_buy.items()):
+            if iid in _protected_own_buys:
+                continue
             for o in mine:
                 if o.get("order_id"):
                     actions.append(("buy_cancel", iid, o["order_id"]))
+            own_buy[iid] = []
 
     _min_tr = int(buy_cfg.get("min_treasury_cr") or 0)
     _tr_ok = not (_min_tr > 0 and treasury_cr is not None and int(treasury_cr) < _min_tr)
@@ -1172,21 +1314,13 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
         outbid = max(1, int(buy_cfg.get("outbid_cr") or 1))
         free_cash = max(0, int(credits or 0) - min_keep)
         cash_avail = min(max_escrow, free_cash) if max_escrow > 0 else free_cash
-        excl_buy = set(str(x) for x in (buy_cfg.get("exclude_buy_items") or []))
-        want_items = {k: v for k, v in (open_needs or {}).items() if k not in excl_buy} if buy_cfg.get("use_needs_tsv", True) else {}
-        for extra in buy_cfg.get("extra_items") or []:
-            if isinstance(extra, str) and extra not in want_items and extra not in excl_buy:
-                want_items[extra] = max_units
-        _rc_cfg = policy.get("resort_restock") if isinstance(policy, dict) and isinstance(policy.get("resort_restock"), dict) else {}
-        _rc_items = dict(resort_shortfalls or [])
-        if _rc_cfg.get("enabled", False) and _rc_items:
-            for _ri, _rq in _rc_items.items():
-                if _ri not in excl_buy:
-                    want_items[_ri] = max(int(want_items.get(_ri) or 0), int(_rq))
+        want_items = dict(_want_pre)
         f_open = fleet_open_buys if isinstance(fleet_open_buys, dict) else {}
         cancelled_buy_iids = set()
         if buy_cfg.get("unwind_excess", True):
             for iid, mine in sorted(own_buy.items()):
+                if iid in _protected_own_buys:
+                    continue
                 tot_need = int(want_items.get(iid) or 0)
                 other_q = int(f_open.get(iid) or 0)
                 listed_here = sum(int(o.get("remaining") or 0) for o in mine)
@@ -1248,7 +1382,7 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
     # ROI-ordered Ridgecrest Hospitality Restock carve-out (hard-capped, active once Treasury >= resort_restock.min_treasury_cr)
     _rc_cfg = policy.get("resort_restock") if isinstance(policy, dict) and isinstance(policy.get("resort_restock"), dict) else {}
     if _rc_cfg.get("enabled", False) and resort_shortfalls:
-        _rc_min_tr = int(_rc_cfg.get("min_treasury_cr") or 120000)
+        _rc_min_tr = int(_rc_cfg["min_treasury_cr"]) if _rc_cfg.get("min_treasury_cr") is not None else 120000
         _rc_tr_ok = not (_rc_min_tr > 0 and treasury_cr is not None and int(treasury_cr) < _rc_min_tr)
         if _rc_tr_ok:
             _rc_cap_cr = min(int(_rc_cfg.get("max_spend_per_pass_cr") or 12000), max(0, int(credits or 0) - min_keep))
@@ -1289,7 +1423,7 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
     # Las Vegas Ridgecrest public standing buy-walls for starter ores/ice/loot (only at Ridgecrest!)
     _rbw = policy.get("ridgecrest_public_buy_walls") if isinstance(policy, dict) and isinstance(policy.get("ridgecrest_public_buy_walls"), dict) else {}
     if _rbw.get("enabled", False) and str(base_id or "") == str(_rbw.get("base") or "a2cee88abdcb31db229c04315f0ef6e1"):
-        _rbw_min_tr = int(_rbw.get("min_treasury_cr") or 500000)
+        _rbw_min_tr = int(_rbw["min_treasury_cr"]) if _rbw.get("min_treasury_cr") is not None else 500000
         if not (_rbw_min_tr > 0 and treasury_cr is not None and int(treasury_cr) < _rbw_min_tr):
             _rbw_cap = min(int(_rbw.get("max_escrow_cr") or 20000), max(0, int(credits or 0) - min_keep))
             _rbw_units = max(1, int(_rbw.get("max_units_per_item") or 100))
@@ -1329,6 +1463,58 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                     actions.append(("buy_create", iid, bq, bpr))
                     _rbw_cap -= bq * bpr
                     already_acted.add(iid)
+    # Guarded 2-sided passive Spread Market-Making (mm_spread): Avellaneda-Stoikov skew + market_guard v2
+    if _mm_tr_ok:
+        _mm_max_ords = max(1, int(_mm_cfg.get("max_orders_per_station") or 3))
+        _mm_max_units = max(1, int(_mm_cfg.get("max_units_per_order") or 20))
+        _mm_max_val = float(_mm_cfg.get("max_item_value_cr") or 4000.0)
+        _mm_max_esc = int(_mm_cfg.get("max_escrow_per_station") or 12000)
+        _already_spent = sum(int(a[2]) * int(a[3]) for a in actions if len(a) >= 4 and a[0] in ("buy_create", "resort_buy_ask"))
+        _mm_free_cash = max(0, int(credits or 0) - min_keep - _already_spent)
+        _open_mm_esc = 0
+        for _miid in _mm_keep_eval:
+            for _mo in (own_buy.get(_miid) or []):
+                _open_mm_esc += int(_mo.get("remaining") or 0) * int(_mo.get("price_each") or 0)
+        _mm_cash_avail = min(max(0, _mm_max_esc - _open_mm_esc), _mm_free_cash)
+        _used_mm_ords = 0
+        # 4a. Maintain existing valid mm_spread orders (hold / step-down on skew / step-up within bid_cap)
+        for _miid, _ev in sorted(_mm_keep_eval.items(), key=lambda kv: kv[1][7], reverse=True):
+            _ok, _target, _bcap, _qroom, _fp, _ask, _stns, _sc = _ev
+            _mine = own_buy.get(_miid) or []
+            if _used_mm_ords >= _mm_max_ords:
+                for _mo in _mine:
+                    if _mo.get("order_id"):
+                        actions.append(("buy_cancel", _miid, _mo["order_id"]))
+                continue
+            for _mo in _mine:
+                if int(_mo.get("price_each") or 0) != _target and _mo.get("order_id"):
+                    actions.append(("buy_modify", _miid, _mo["order_id"], _target))
+            _used_mm_ords += 1
+        # 4b. Open new guarded mm_spread orders ranked by station depth & expected spread profit
+        if _used_mm_ords < _mm_max_ords and _mm_cash_avail >= 50:
+            _acted_iids = {a[1] for a in actions if len(a) > 1 and a[0] in ("buy_create", "buy_modify", "resort_buy_ask", "mm_buy_create")} | set(_mm_keep_eval.keys())
+            _cands = []
+            for _ciid, _crow in (book or {}).items():
+                if _ciid in _acted_iids or _ciid in _excl_mm or (own_buy.get(_ciid) or []):
+                    continue
+                _cev = _eval_mm_spread_item(
+                    _ciid, _crow, (fair_price_map or {}).get(_ciid),
+                    stored_items, own_sell, own_buy, same_station_cltv_buys, _mm_cfg, _excl_mm,
+                )
+                if _cev[0]:
+                    _cands.append((_cev[7], _ciid, _cev))
+            _cands.sort(key=lambda x: (x[0], x[1]), reverse=True)
+            for _sc, _ciid, _cev in _cands:
+                if _used_mm_ords >= _mm_max_ords or _mm_cash_avail < 50:
+                    break
+                _, _target, _bcap, _qroom, _fp, _ask, _stns, _ = _cev
+                _val_cap_u = int(_mm_max_val // _target) if _mm_max_val > 0 else _mm_max_units
+                _qty = min(_mm_max_units, _qroom, _val_cap_u, int(_mm_cash_avail // _target))
+                if _qty <= 0:
+                    continue
+                actions.append(("mm_buy_create", _ciid, _qty, _target))
+                _mm_cash_avail -= _qty * _target
+                _used_mm_ords += 1
     return actions
 
 
@@ -1770,7 +1956,17 @@ def main(argv=None):
                             _book_escrow(DATA, pilot, "locked", -int(_grant) * int(np))
                         say("buy_create %d %s @ %d cr%s" % (_grant, iid, np, " ERR" if "error" in d else ""))
                         acted += 1
-                if any(a[0] in ("buy_create", "buy_cancel", "buy_modify", "sell_create", "sell_modify", "sell_bid") for a in acts):
+                    elif kind_a == "mm_buy_create":
+                        _, iid, qty, np = act
+                        if int(qty) <= 0 or int(np) <= 0:
+                            continue
+                        d = raw("create_buy_order", {"item_id": iid, "quantity": int(qty), "price_each": int(np)}, group="spacemolt_market")
+                        time.sleep(TICK)
+                        if "error" not in d:
+                            _book_escrow(DATA, pilot, "locked", -int(qty) * int(np))
+                        say("mm_buy_create %d %s @ %d cr%s" % (int(qty), iid, int(np), " ERR" if "error" in d else ""))
+                        acted += 1
+                if any(a[0] in ("buy_create", "mm_buy_create", "buy_cancel", "buy_modify", "sell_create", "sell_modify", "sell_bid") for a in acts):
                     try:
                         _ord_after = body(raw("view_orders", {}, group="spacemolt_market")).get("orders") or []
                         sync_fleet_buys(DATA, pilot, base_id, _ord_after, skip_fill_oids=cancelled_oids, book_fills=True)

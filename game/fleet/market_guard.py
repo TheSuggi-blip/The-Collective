@@ -83,33 +83,52 @@ def load_cltv_buy_qty(data_dir, now_t=None, ttl_s=21600):
     return by_qty
 
 
-def cash_weighted_median(pairs, cap_cash_per_station=500000.0):
+def cash_weighted_median(pairs, cap_cash_per_station=500000.0, ask_ref=0.0, ask_stns=0):
     """Compute Cash-Weighted Median from [(price, qty), ...] with per-station cash cap.
 
     Immune to BOTH directions of market manipulation:
-      - Pump spoofs (e.g. 701 cr x 6 = 4,206 cr vs 10 cr x 8,172 = 81,720 cr): thin top spike
-        winsorized when <= 5% of total cash (or qty <= 5) and > 2.5x next price.
-      - 2-cr trash scavenger walls (e.g. 2 cr x 50,000 = 100k cr vs 45 cr x 2,025 = 91k cr):
-        weighting by cash + dropping <=3 cr scavenger walls when real >=10 cr demand exists
-        prevents bottom-feeders from collapsing scarce ore fair prices to 2 cr.
+      - Pump spoofs (e.g. 701 cr x 6 = 4,206 cr vs 10 cr x 8,172 = 81,720 cr, or 1-hub fake bid+ask):
+        thin unconfirmed top spike winsorized unless confirmed by >=2 independent ask hubs + cash.
+      - Scavenger-bot walls (2-3 cr walls on ores AND 25-35 cr scavenger walls on 500-10,000 cr
+        T3/T4 components like power_core / capital_armor_plate): dynamically stripped whenever
+        real cash-backed demand (>=2,000 cr, confirmed by >=2 ask hubs or >=2 bid hubs) trades >=8x higher.
     """
     clean = [(float(p), int(q)) for p, q in (pairs or ()) if float(p or 0) > 0 and int(q or 0) > 0]
     if not clean:
         return 0.0
     clean.sort(key=lambda x: x[0])
-    # Drop <=3 cr trash-scavenger bids whenever meaningful >=10 cr external demand exists
+    ar = float(ask_ref or 0.0)
+    eff_ask_stns = int(ask_stns) if int(ask_stns or 0) > 0 else (2 if ar > 0.0 else 0)
+    # 1. Drop <=3 cr trash-scavenger bids whenever meaningful >=10 cr external demand exists
     real_hi = [(p, q) for p, q in clean if p >= 10.0]
     if real_hi:
         real_cash = sum(p * q for p, q in real_hi)
         real_qty = sum(q for _, q in real_hi)
         if (len(real_hi) >= 2 and real_qty >= 20) or (real_cash >= 15000.0 and real_qty >= 20):
             clean = [pq for pq in clean if pq[0] > 3.0] or clean
-    # Winsorize thin extreme top outlier on cash share or thin unit count
+    # 2. Drop 5-45 cr high-ticket scavenger-bot walls (e.g. 25-35 cr bots on 1,000-10,000 cr components)
+    #    ONLY when cash-backed real bids exist (>=2,000 cr cash) AND confirmed by >=2 independent hubs!
+    hi_comp = [
+        (p, q) for p, q in clean
+        if p >= 80.0 and (p * q) >= 1000.0 and (ar <= 0.0 or p <= ar * 2.0)
+    ]
+    if hi_comp:
+        hi_cash = sum(p * q for p, q in hi_comp)
+        max_hi = max(p for p, _ in hi_comp)
+        multi_ask_ok = (ar > 0.0 and eff_ask_stns >= 2 and ar * 0.35 <= max_hi <= ar * 1.60)
+        multi_bid_ok = (len(hi_comp) >= 2 and (ar <= 0.0 or max_hi <= ar * 2.0))
+        if hi_cash >= 2000.0 and (multi_ask_ok or multi_bid_ok):
+            scav_cut = min(45.0, max_hi * 0.12)
+            filtered = [pq for pq in clean if pq[0] > scav_cut]
+            if filtered:
+                clean = filtered
+    # 3. Winsorize thin extreme top outlier unless confirmed by >=2 independent ask hubs + cash
     while len(clean) >= 3:
         tot_c = sum(min(p * q, cap_cash_per_station) for p, q in clean)
         top_p, top_q = clean[-1]
         top_c = min(top_p * top_q, cap_cash_per_station)
-        if tot_c > 0 and (top_q <= 6 or top_c <= tot_c * 0.08) and top_p > clean[-2][0] * 2.5:
+        ask_ok = (ar > 0.0 and eff_ask_stns >= 2 and ar * 0.35 <= top_p <= ar * 1.50 and (top_p * top_q) >= 2000.0)
+        if not ask_ok and tot_c > 0 and (top_q <= 6 or top_c <= tot_c * 0.08) and top_p > clean[-2][0] * 2.5:
             clean = clean[:-1]
         else:
             break
@@ -119,7 +138,8 @@ def cash_weighted_median(pairs, cap_cash_per_station=500000.0):
         p1, q1 = clean[1]
         c0 = min(p0 * q0, cap_cash_per_station)
         c1 = min(p1 * q1, cap_cash_per_station)
-        if (q1 <= 6 or c1 < (c0 + c1) * 0.08) and p1 > p0 * 2.5:
+        ask_ok2 = (ar > 0.0 and eff_ask_stns >= 2 and ar * 0.35 <= p1 <= ar * 1.50 and (p1 * q1) >= 2000.0)
+        if not ask_ok2 and (q1 <= 6 or c1 < (c0 + c1) * 0.08) and p1 > p0 * 2.5:
             clean = [clean[0]]
     weights = [(p, min(p * q, cap_cash_per_station)) for p, q in clean]
     tot_w = sum(w for _, w in weights)
@@ -168,6 +188,7 @@ def compute_book_vwm_map(books_rows, cltv_buy_keys=None, min_bid=2.0, min_qty=5,
     cltv_qmap = dict(cltv_buy_qty) if isinstance(cltv_buy_qty, dict) else (dict(cltv_buy_keys) if isinstance(cltv_buy_keys, dict) else None)
     cltv_set = set(cltv_buy_keys or ()) if cltv_qmap is None else set()
     grouped = {}
+    asks_by_item = {}
     for r in books_rows or []:
         if not isinstance(r, dict):
             continue
@@ -178,13 +199,22 @@ def compute_book_vwm_map(books_rows, cltv_buy_keys=None, min_bid=2.0, min_qty=5,
         t = float(r.get("t") or 0)
         if t > 0 and (now_t - t) > max_age_s:
             continue
+        ap = float(r.get("ask") or 0)
+        aq = int(r.get("ask_qty") or 0)
+        if ap > 0 and aq >= 2:
+            prev_a = asks_by_item.setdefault(iid, {}).get(b_id)
+            if prev_a is None or ap < prev_a:
+                asks_by_item[iid][b_id] = ap
         bp = float(r.get("bid") or 0)
         bq = int(r.get("bid_qty") or 0)
         if cltv_qmap is not None and b_id:
             bq = max(0, bq - int(cltv_qmap.get((b_id, iid), 0)))
         elif b_id and (b_id, iid) in cltv_set:
             continue
-        if bp < min_bid or bq < min_qty:
+        if bp < min_bid:
+            continue
+        # Keep min_qty guard for low-unit items, while allowing high-ticket cash-backed buyers (e.g. 2x 9,736 cr power_core)
+        if bq < min_qty and (bq < 1 or (bp * bq) < 1000.0):
             continue
         grouped.setdefault(iid, []).append((b_id, bp, bq))
 
@@ -197,17 +227,36 @@ def compute_book_vwm_map(books_rows, cltv_buy_keys=None, min_bid=2.0, min_qty=5,
             if prev is None or bp > prev[0]:
                 by_st[b_id] = (bp, bq)
         pairs = list(by_st.values())
-        vwm = cash_weighted_median(pairs)
+        ask_map = asks_by_item.get(iid) or {}
+        ask_list = sorted(ask_map.values())
+        ask_stns = len(ask_list)
+        # Use 2nd-lowest ask when >=2 hubs exist (immune to 1 spoof low ask AND 15 dead-hub joke asks!)
+        if ask_stns >= 2:
+            ask_ref = float(ask_list[1])
+        elif ask_stns == 1:
+            # Allow a single deep ask hub ONLY if it is a different station from the top bid hub (blocks same-hub self-cross spoofs)
+            _a_base, _a_val = next(iter(ask_map.items()))
+            _top_bid_bases = {b for b, (bp, _) in by_st.items() if bp >= 80.0}
+            ask_ref = float(_a_val) if (_a_base not in _top_bid_bases) else 0.0
+            if ask_ref > 0.0:
+                ask_stns = 2
+        else:
+            ask_ref = 0.0
+        vwm = cash_weighted_median(pairs, ask_ref=ask_ref, ask_stns=ask_stns)
         prices = sorted(p for p, _ in pairs)
         st_med = prices[len(prices) // 2]
         fair_vwm = vwm
+        # Count ONLY real-tier stations (>=35% of vwm) so 2-cr scavenger bots never inflate station quorum!
+        real_pairs = [(p, q) for p, q in pairs if p >= vwm * 0.35] or pairs
         out[iid] = {
             "vwm": round(float(fair_vwm), 2),
             "raw_vwm": round(float(vwm), 2),
             "station_median": round(float(st_med), 2),
-            "stations": len(by_st),
-            "total_qty": sum(q for _, q in pairs),
-            "total_cash": round(sum(float(p) * float(q) for p, q in pairs), 2),
+            "ask_median": round(float(ask_ref), 2),
+            "ask_stations": ask_stns,
+            "stations": len(real_pairs),
+            "total_qty": sum(q for _, q in real_pairs),
+            "total_cash": round(sum(float(p) * float(q) for p, q in real_pairs), 2),
             "min_bid": round(prices[0], 2),
             "max_bid": round(prices[-1], 2),
         }
@@ -246,8 +295,15 @@ def update_price_oracle(data_dir, vwm_map, now_t=None, luld_pct_per_h=0.25, min_
                     if prev and float(prev.get("twap") or 0) > 0:
                         prev_p = float(prev["twap"])
                         dt_h = min(6.0, max(0.05, (now_t - float(prev.get("t") or now_t)) / 3600.0))
-                        # Escape hatch when recovering from a previously 2-cr trash-poisoned TWAP on confirmed multi-station/deep demand
-                        if (prev_p <= 4.0 and obs_p >= 12.0 and (st_n >= 2 or tot_q >= 200)) or (obs_p >= prev_p * 2.0 and st_n >= 4 and tot_q >= 500):
+                        obs_ask = float(obs.get("ask_median") or 0.0)
+                        obs_ask_stns = int(obs.get("ask_stations") or 0)
+                        obs_cash = float(obs.get("total_cash") or (obs_p * tot_q))
+                        # Escape hatch when recovering from a previously scavenger-poisoned TWAP (2-45 cr) on confirmed real demand
+                        _scav_heal = (
+                            prev_p <= 45.0 and obs_p >= prev_p * 3.0 and obs_cash >= 5000.0
+                            and (st_n >= 2 or (obs_ask > 0.0 and obs_ask_stns >= 2 and obs_ask * 0.35 <= obs_p <= obs_ask * 1.50))
+                        )
+                        if _scav_heal or (prev_p <= 4.0 and obs_p >= 12.0 and (st_n >= 2 or tot_q >= 200)) or (obs_p >= prev_p * 2.0 and st_n >= 4 and tot_q >= 500):
                             new_twap = obs_p
                         else:
                             # Require multi-station quorum OR deep liquidity (>=100 units) to move TWAP sharply upward
@@ -266,7 +322,12 @@ def update_price_oracle(data_dir, vwm_map, now_t=None, luld_pct_per_h=0.25, min_
                         else:
                             new_twap = obs_p
                     tot_cash = round(float(obs.get("total_cash") or (obs_p * tot_q)), 2)
-                    spoof_risk = "THIN" if tot_q < 10 else ("SINGLE_HUB" if (st_n <= 1 and tot_q < 50) else "LOW")
+                    if st_n <= 1:
+                        spoof_risk = "LOW" if tot_q >= 50 else ("SINGLE_HUB" if (tot_q >= 10 or tot_cash >= 5000.0) else "THIN")
+                    elif tot_q < 10 and tot_cash < 10000.0:
+                        spoof_risk = "THIN"
+                    else:
+                        spoof_risk = "LOW"
                     rec = {
                         "twap": round(new_twap, 2),
                         "vwm": round(obs_p, 2),
@@ -276,8 +337,9 @@ def update_price_oracle(data_dir, vwm_map, now_t=None, luld_pct_per_h=0.25, min_
                         "spoof_risk": spoof_risk,
                         "t": int(now_t),
                     }
-                    # Fair price: conservative min of current VWM and LULD-collared TWAP band (1.35x)
-                    fair_p = min(obs_p, new_twap * 1.35) if new_twap > 0 else obs_p
+                    # Fair price: symmetric two-sided LULD-collared band [0.70x, 1.35x] around TWAP
+                    # Prevents BOTH upward pump spikes AND downward 2-cr scavenger collapses when real bids momentarily clear!
+                    fair_p = max(new_twap * 0.70, min(obs_p, new_twap * 1.35)) if new_twap > 0 else obs_p
                     rec["fair_price"] = round(fair_p, 2)
                     items[iid] = rec
                     result[iid] = rec
@@ -316,9 +378,13 @@ def load_fair_price_map(data_dir, db_path=None, now_t=None):
                 t_sel = "COALESCE(t, 0)" if "t" in cols else "0"
                 t_where = " AND t >= ?" if "t" in cols else ""
                 params = (now_t - 6.0 * 3600.0,) if "t" in cols else ()
-                q = "SELECT %s, item, COALESCE(bid,0), COALESCE(bid_qty,0), %s FROM books WHERE bid >= 2 AND bid_qty >= 5%s" % (bcol, t_sel, t_where)
-                for b_id, iid, bp, bq, ts in con.execute(q, params):
-                    rows.append({"base": str(b_id or ""), "item": str(iid or ""), "bid": float(bp or 0), "bid_qty": int(bq or 0), "t": float(ts or 0)})
+                has_ask = "ask" in cols and "ask_qty" in cols
+                ask_sel = "COALESCE(ask,0), COALESCE(ask_qty,0)" if has_ask else "0, 0"
+                q = "SELECT %s, item, COALESCE(bid,0), COALESCE(bid_qty,0), %s, %s FROM books WHERE ((bid >= 2 AND (bid_qty >= 5 OR bid * bid_qty >= 1000)) OR (%s))%s" % (
+                    bcol, ask_sel, t_sel, "ask > 0 AND ask_qty >= 2" if has_ask else "0", t_where
+                )
+                for b_id, iid, bp, bq, ap, aq, ts in con.execute(q, params):
+                    rows.append({"base": str(b_id or ""), "item": str(iid or ""), "bid": float(bp or 0), "bid_qty": int(bq or 0), "ask": float(ap or 0), "ask_qty": int(aq or 0), "t": float(ts or 0)})
         except sqlite3.Error:
             pass
         finally:

@@ -494,5 +494,55 @@ class MarketGuardTests(unittest.TestCase):
         self.assertLessEqual(vwm["silicon_ore"]["vwm"], 10.5)
 
 
+
+    def test_v2_scavenger_bot_wall_stripped_on_ask_confirmed_high_ticket_component(self):
+        now_t = time.time()
+        # Real power_core book: 35-cr scavenger bots across 5 hubs + 9,736 x 1 real buyer + 2 ask hubs @ 10,655
+        books = [
+            {"base": "crimson_war_citadel", "item": "power_core", "bid": 9736, "bid_qty": 1, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "gold_run", "item": "power_core", "bid": 35, "bid_qty": 220000, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "confederacy", "item": "power_core", "bid": 35, "bid_qty": 1800, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "grand_exchange", "item": "power_core", "bid": 45, "bid_qty": 740, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "rival_a", "item": "power_core", "bid": 0, "bid_qty": 0, "ask": 10655, "ask_qty": 7, "t": now_t},
+            {"base": "rival_b", "item": "power_core", "bid": 0, "bid_qty": 0, "ask": 10655, "ask_qty": 24, "t": now_t},
+        ]
+        vwm = mg.compute_book_vwm_map(books, now_t=now_t)
+        self.assertEqual(vwm["power_core"]["vwm"], 9736.0)
+        # Real-tier station count must be 1 (NOT inflated to 4 by 35-cr scavenger hubs!)
+        self.assertEqual(vwm["power_core"]["stations"], 1)
+
+    def test_v2_single_hub_self_cross_spoof_and_joke_ask_rejected(self):
+        now_t = time.time()
+        books = [
+            # Attack 1: Rival posts BOTH fake bid=50,000x1 AND fake ask=55,000x5 at the SAME station on a 20-cr item
+            {"base": "spoof_hub", "item": "widget_a", "bid": 50000, "bid_qty": 1, "ask": 55000, "ask_qty": 5, "t": now_t},
+            {"base": "hub_b", "item": "widget_a", "bid": 20, "bid_qty": 500, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "hub_c", "item": "widget_a", "bid": 20, "bid_qty": 600, "ask": 0, "ask_qty": 0, "t": now_t},
+            # Attack 2: 10,022x1 bid paired with a 13,000,000 cr joke ask at 1 hub (like station_core)
+            {"base": "confederacy", "item": "station_core_x", "bid": 10022, "bid_qty": 1, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "gold_run", "item": "station_core_x", "bid": 2, "bid_qty": 250, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "exp_hub", "item": "station_core_x", "bid": 2, "bid_qty": 500, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "joke_hub", "item": "station_core_x", "bid": 0, "bid_qty": 0, "ask": 13000000, "ask_qty": 14, "t": now_t},
+        ]
+        vwm = mg.compute_book_vwm_map(books, now_t=now_t)
+        self.assertLessEqual(vwm["widget_a"]["vwm"], 20.5)
+        self.assertLessEqual(vwm["station_core_x"]["vwm"], 2.5)
+
+    def test_v2_symmetric_luld_collar_prevents_instant_2cr_collapse(self):
+        with tempfile.TemporaryDirectory() as td:
+            t0 = 1_700_000_000.0
+            # Seed healthy multi-hub TWAP at 1,000 cr
+            res0 = mg.update_price_oracle(td, {
+                "thermal_ceramic": {"vwm": 1000.0, "stations": 6, "total_qty": 40, "total_cash": 40000.0}
+            }, now_t=t0)
+            self.assertEqual(res0["thermal_ceramic"]["fair_price"], 1000.0)
+            # 10 minutes later, real bids clear and only 2-cr scavenger bids remain
+            res1 = mg.update_price_oracle(td, {
+                "thermal_ceramic": {"vwm": 2.0, "stations": 6, "total_qty": 500, "total_cash": 1000.0}
+            }, now_t=t0 + 600.0)
+            # Symmetric two-sided LULD collar must hold fair_price >= 0.70 * new_twap (never collapse to 2.0!)
+            self.assertGreaterEqual(res1["thermal_ceramic"]["fair_price"], 650.0)
+
+
 if __name__ == "__main__":
     unittest.main()
