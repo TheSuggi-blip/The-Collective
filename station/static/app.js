@@ -321,7 +321,7 @@ let rosterMode = 'all', rosterQuery = '', rosterSort = 'name', rosterDiv = 'all'
 const sys = new Map();
 const stationsBy = new Map();
 const shipsBy = new Map();                     // system id -> our ships there
-const layers = { Regions: true, 'Our space': true, 'Blocs & Empires': false, 'Fleet zones': false, Lanes: true, Traffic: true, Stations: true, 'Our bases': true, 'Pirate ops': true, Strongholds: true, Intel: true, Factions: true, Fleet: true, Names: true };
+const layers = { Regions: true, 'Our space': true, 'Blocs & Empires': false, 'Fleet zones': false, Lanes: true, Traffic: true, Stations: true, 'Our bases': true, 'Pirate ops': true, 'Farm regions': true, Strongholds: true, Intel: true, Factions: true, Fleet: true, Names: true };
 const layerBoxes = {};
 const sitesBy = new Map();                     // system id -> a site named for a base of ours (game/map/sites.tsv)
 const holdBy = new Map();                      // system id -> the buildings of ours there (what the faction owns, read from the game)
@@ -336,7 +336,14 @@ let selected = null, hover = null, route = [], tab = 'Selection', pilotCard = nu
 let selShip = null, shipCard = null, shipMark = '', docView = null, infraBuildingId = null, infraHubSys = null;
 const groupsBy = new Map();
 const battleSystems = new Set();                    // system id -> the larger groups of one foreign faction seen there
-let groupHits = [], infraHits = [];            // foreign tags and our own building/site pills as drawn
+let groupHits = [], infraHits = [], farmHits = [];   // foreign tags, own building pills, and endgame farm region icons
+let farmRegions = [], hoverFarm = null;
+const FARM_META = {
+  nuclear: { color: '#f59e0b', label: 'Nuclear Vein' },
+  exotic: { color: '#a855f7', label: 'Exotic Endgame' },
+  apex: { color: '#fb7185', label: 'Apex Hunt Zone' },
+  ranch_fuel: { color: '#14b8a6', label: 'Ranch & Fuel Biome' },
+};
 let pop = null, hoverBadge = null, badgeHits = [];   // the open fleet card {system, kind}; the marker under the pointer; the markers drawn
 let hoverPolity = null, lockPolity = null, polityLabelHits = [], polityZones = [], empActiveOnly = false;
 let tipTimer = 0, tipTargetKey = '', tipOpen = false, tipClosedAt = 0;
@@ -1067,7 +1074,7 @@ function paint(t) {
     ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, q, 0, 6.2832); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(x - q * 0.28, y - q * 0.28, q * 0.34, 0, 6.2832); ctx.fill();
   }
-  badgeHits = []; groupHits = []; infraHits = [];
+  badgeHits = []; groupHits = []; infraHits = []; farmHits = [];
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 9.5px system-ui, sans-serif';
   for (const tok of [...tokens.values()].sort((a, b) => Number(b.full) - Number(a.full))) {   // the markers with a number first, the small ones over them
     const { id, x, y, R, core, n, list } = tok, groups = fleetGroups(list), c = color(sys.get(id)), rim = core ? 1.9 : 1.5, ro = R - rim - (core ? 1.3 : 1.1);
@@ -1289,6 +1296,68 @@ function paint(t) {
       if (rank) labels.push({ name: s.name, x, y, q, bold: Boolean(s.home || ours), rank });
     }
   }
+  if (layers['Farm regions'] && farmRegions.length) {
+    for (const fr of farmRegions) {
+      const s = sys.get(fr.system);
+      if (!s) continue;
+      const [sx, sy] = toScreen(s);
+      if (sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) continue;
+      const meta = FARM_META[fr.category] || FARM_META.exotic;
+      const col = meta.color;
+      const tok = tokens.get(fr.system);
+      const off = tok ? tok.R + 7 : size(fr.system, s.home) + 9;
+      const fx = sx + off * 0.85, fy = sy - off * 0.85;
+      const isHot = hoverFarm && hoverFarm.system === fr.system;
+      const R = isHot ? 8.8 : 7.2;
+      ctx.save();
+      ctx.fillStyle = isHot ? 'rgba(18,24,38,0.98)' : 'rgba(11,15,24,0.92)';
+      ctx.beginPath(); ctx.arc(fx, fy, R, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = isHot ? '#ffffff' : col;
+      ctx.lineWidth = isHot ? 1.8 : 1.3;
+      ctx.beginPath(); ctx.arc(fx, fy, R - 0.5, 0, 6.2832); ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.strokeStyle = col;
+      if (fr.category === 'nuclear') {
+        ctx.beginPath(); ctx.arc(fx, fy, 1.8, 0, 6.2832); ctx.fill();
+        for (let a = 0; a < 3; a++) {
+          const ang = -1.5708 + a * 2.0944;
+          ctx.beginPath();
+          ctx.arc(fx, fy, R - 2.2, ang - 0.36, ang + 0.36);
+          ctx.lineTo(fx, fy);
+          ctx.closePath(); ctx.fill();
+        }
+      } else if (fr.category === 'exotic') {
+        const d = R - 2.3;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy - d); ctx.lineTo(fx + d * 0.8, fy);
+        ctx.lineTo(fx, fy + d); ctx.lineTo(fx - d * 0.8, fy);
+        ctx.closePath(); ctx.fill();
+      } else if (fr.category === 'apex') {
+        const d = R - 2.3;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(fx, fy, d * 0.65, 0, 6.2832); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(fx - d, fy); ctx.lineTo(fx - d * 0.35, fy);
+        ctx.moveTo(fx + d * 0.35, fy); ctx.lineTo(fx + d, fy);
+        ctx.moveTo(fx, fy - d); ctx.lineTo(fx, fy - d * 0.35);
+        ctx.moveTo(fx, fy + d * 0.35); ctx.lineTo(fx, fy + d);
+        ctx.stroke();
+      } else {
+        const d = R - 2.2;
+        ctx.beginPath();
+        for (let a = 0; a < 6; a++) {
+          const ang = -1.5708 + a * 1.0472;
+          const px = fx + Math.cos(ang) * d, py = fy + Math.sin(ang) * d;
+          if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(11,15,24,0.85)';
+        ctx.beginPath(); ctx.arc(fx, fy, 1.8, 0, 6.2832); ctx.fill();
+      }
+      ctx.restore();
+      farmHits.push({ x: fx - R - 2, y: fy - R - 2, w: 2 * R + 4, h: 2 * R + 4, region: fr });
+    }
+  }
   if (layers.Factions) {                                            // the larger groups of one foreign faction: a tag and a count under the system
     ctx.font = '600 10.5px system-ui, sans-serif'; ctx.textBaseline = 'middle';
     for (const [id, list] of groupsBy) {
@@ -1317,7 +1386,7 @@ function paint(t) {
     ctx.textBaseline = 'alphabetic';
   }
   labels.sort((a, b) => b.rank - a.rank);                           // names last: beside their system, right or left, where no marker and no other name stands
-  const taken = badgeHits.concat(groupHits, infraHits).map((b) => [b.x, b.y, b.x + b.w, b.y + b.h]);
+  const taken = badgeHits.concat(groupHits, infraHits, farmHits).map((b) => [b.x, b.y, b.x + b.w, b.y + b.h]);
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(9,12,18,0.85)'; ctx.lineJoin = 'round';
   for (const l of labels) {
     ctx.font = (l.bold ? '600 ' : '') + '11px system-ui, sans-serif';
@@ -1596,6 +1665,14 @@ function badgeAt(mx, my) {
   for (let i = badgeHits.length - 1; i >= 0; i--) {
     const b = badgeHits[i];
     if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) return b;
+  }
+  return null;
+}
+
+function farmAt(mx, my) {
+  for (let i = farmHits.length - 1; i >= 0; i--) {
+    const b = farmHits[i];
+    if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) return b.region;
   }
   return null;
 }
@@ -7238,6 +7315,12 @@ function renderLegend() {
   row(el('span', 'ltag', 'TAG 5'), 'foreign faction, its pilots in the last hour', true);
   const seen = el('i', 'seen');
   row(seen, 'traffic in the last hour', true);
+  head('Endgame Farm Regions');
+  const farmDot = (col, sym) => { const sp = el('span', 'lfarm', sym); sp.style.borderColor = col; sp.style.color = col; return sp; };
+  row(farmDot('#f59e0b', '*'), 'nuclear vein (U/Ra/Th/Po)');
+  row(farmDot('#a855f7', '<>'), 'exotic / rare crystal belt');
+  row(farmDot('#fb7185', '+'), 'apex / predator hunt zone');
+  row(farmDot('#14b8a6', 'H'), 'ranch biome / tritium fuel');
 }
 async function loadState() {
   S = await get('/api/state');
@@ -7259,6 +7342,7 @@ async function loadState() {
   (ps.sites || []).forEach((t) => { if (t && t.system) pirateSitesBy.set(t.system, t); });
   ((ps.holdings || {}).buildings || []).forEach((b) => { if (!pirateHoldBy.has(b.system)) pirateHoldBy.set(b.system, []); pirateHoldBy.get(b.system).push(b); });
   (ps.territory_systems || []).forEach((id) => { if (id) pirateTerrIds.add(id); });
+  farmRegions = Array.isArray(S.farm_regions) ? S.farm_regions : [];
   const spaces = new Map();
   for (const s of S.systems) { if (s.empire) { if (!spaces.has(s.empire)) spaces.set(s.empire, []); spaces.get(s.empire).push(s); } }
   realmNames = [...spaces].map(([name, list]) => ({ word: (name === 'outerrim' ? 'outer rim' : name).toUpperCase(), colour: color(list[0]), home: name === homeEmpire,
@@ -7364,22 +7448,57 @@ function init() {
     const infraAt = (px, py) => infraHits.find((h) => px >= h.x && px <= h.x + h.w && py >= h.y && py <= h.y + h.h);
     const badge = S && badgeAt(mx, my);
     const inf = !badge && S && infraAt(mx, my);
-    const grp = !badge && !inf && S && groupAt(mx, my);
-    const plab = !badge && !inf && !grp && S && polityLabelAt(mx, my);
-    const s = !badge && !inf && !grp && !plab && S && nearest(mx, my);
-    const pzone = !badge && !inf && !grp && !plab && !s && (layers['Fleet zones'] || layers['Blocs & Empires']) && S && polityZoneAt(mx, my);
-    hover = inf ? inf.system : s ? s.id : null;
+    const fr = !badge && !inf && S && farmAt(mx, my);
+    const grp = !badge && !inf && !fr && S && groupAt(mx, my);
+    const plab = !badge && !inf && !fr && !grp && S && polityLabelAt(mx, my);
+    const s = !badge && !inf && !fr && !grp && !plab && S && nearest(mx, my);
+    const pzone = !badge && !inf && !fr && !grp && !plab && !s && (layers['Fleet zones'] || layers['Blocs & Empires']) && S && polityZoneAt(mx, my);
+    hover = fr ? fr.system : inf ? inf.system : s ? s.id : null;
     hoverBadge = badge || null;
+    hoverFarm = fr || null;
     const nextPol = plab || (pzone ? pzone.primary : null);
     if ((hoverPolity ? hoverPolity.id : '') !== (nextPol ? nextPol.id : '')) {
       hoverPolity = nextPol;
       realmVer++;
     }
-    canvas.style.cursor = badge || inf || grp || plab || pzone ? 'pointer' : '';
+    canvas.style.cursor = badge || inf || fr || grp || plab || pzone ? 'pointer' : '';
     const placeName = (b) => { const o = sys.get(b.system); return o ? o.name : b.system; };
     const tipKV = (grid, k, v) => { const c = el('div', 'tip-cell'); c.append(el('span', null, k), el('b', null, String(v))); grid.append(c); };
 
-    if (badge) {
+    if (fr) {
+      const meta = FARM_META[fr.category] || FARM_META.exotic;
+      scheduleTip('farm:' + fr.system, mx, my, (tip) => {
+        tip.replaceChildren();
+        tip.classList.add('polity-tip');
+        tip.style.borderLeft = '3px solid ' + meta.color;
+        const hd = el('div', 'tip-head');
+        const tw = el('span', 'tip-ptitle');
+        const sw = el('i', 'tip-swatch'); sw.style.background = meta.color;
+        tw.append(sw, el('span', 'tip-title', fr.name));
+        const bd = el('span', 'tip-badges');
+        bd.append(el('span', 'pill ' + (fr.category === 'apex' ? 'bad' : fr.category === 'ranch_fuel' ? 'good' : 'warn'), fr.badge));
+        if (fr.buildable) bd.append(el('span', 'pill good', 'BUILDABLE'));
+        else if (fr.stronghold) bd.append(el('span', 'pill bad', 'STRONGHOLD'));
+        hd.append(tw, bd);
+        tip.append(hd);
+        tip.append(el('div', 'tip-farm-desc', fr.description));
+        const gr = el('div', 'tip-grid');
+        tipKV(gr, 'Space', fr.empire === 'lawless' ? 'Lawless (no police)' : fr.empire.toUpperCase());
+        tipKV(gr, 'From Ridgecrest', (fr.jumps_rc >= 0 ? fr.jumps_rc + 'J' : '?') + ' / ' + fmt(fr.dist_gu) + ' GU (' + fr.gate_pairs + 'g)');
+        if (fr.stations && fr.stations.length) tipKV(gr, 'Stations', fr.stations.join(', '));
+        else tipKV(gr, 'Station Slot', fr.buildable ? 'Open (station buildable)' : 'Occupied / policed');
+        tip.append(gr);
+        if (fr.resources && fr.resources.length) {
+          tip.append(el('div', 'tip-farm-list', 'Resources: ' + fr.resources.join(' | ')));
+        }
+        if (fr.wildlife && fr.wildlife.length) {
+          tip.append(el('div', 'tip-farm-list', 'Wildlife: ' + fr.wildlife.join(' | ')));
+        }
+        const ft = el('div', 'tip-foot');
+        ft.append(el('span', null, 'Click icon to open System Selection'));
+        tip.append(ft);
+      });
+    } else if (badge) {
       const at = sys.get(badge.system) || {};
       const key = 'badge:' + badge.system + ':' + badge.kind;
       scheduleTip(key, mx, my, (tip) => {
@@ -7477,13 +7596,15 @@ function init() {
     }
     draw();
   });
-  canvas.addEventListener('mouseleave', () => { hideTipNow(); hover = null; hoverBadge = null; if (hoverPolity) { hoverPolity = null; realmVer++; } draw(); });
+  canvas.addEventListener('mouseleave', () => { hideTipNow(); hover = null; hoverBadge = null; hoverFarm = null; if (hoverPolity) { hoverPolity = null; realmVer++; } draw(); });
   canvas.addEventListener('click', (e) => {
     if (moved || !S) return;
     const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, badge = badgeAt(mx, my);
     if (badge) { hideTipNow(); select(badge.system, false); openPop(badge.system, badge.kind); return; }   // our ships stand in the system's own place: the system is picked and their card opens
     const inf = infraHits.find((h) => mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h);
     if (inf) { hideTipNow(); if (pop) closePop(); select(inf.system, false); return; }
+    const frClick = farmAt(mx, my);
+    if (frClick) { hideTipNow(); if (pop) closePop(); select(frClick.system, false); return; }
     const grp = groupAt(mx, my);
     if (grp) { hideTipNow(); openGroup(grp.system, grp.group); return; }
     const plab = polityLabelAt(mx, my);

@@ -1565,6 +1565,222 @@ def load_pirates_fleet():
     return val
 
 
+
+FARM_REGIONS = {"at": 0.0, "value": []}
+
+_NUCLEAR_RES = frozenset(("uranium_ore", "radium_ore", "thorium_ore", "polonium_ore"))
+_EXOTIC_TIER_S = frozenset(("dark_matter_residue", "void_essence", "prismatic_nebulite", "fury_crystal", "legacy_ore", "osmium_ore", "rhodium_ore"))
+_EXOTIC_HIGH = frozenset(("darksteel_ore", "trade_crystal", "energy_crystal", "platinum_ore", "palladium_ore", "iridium_ore", "null_matter", "antimatter_containment_cell", "silver_ore"))
+_APEX_SPECIES = frozenset(("pilot_whale", "cloudwhale", "glintfin", "cauldronback", "bullionaut", "molt_leviathan"))
+
+
+def load_farm_regions():
+    """Dynamically identify endgame resource, predator/apex, and ranch/fuel hotspots from live read.db."""
+    import math
+    now = time.time()
+    if now - FARM_REGIONS["at"] < 60 and FARM_REGIONS["value"]:
+        return FARM_REGIONS["value"]
+    unit_data = DATA.parent if DATA.name == "station" else DATA
+    db_path = unit_data / "store" / "read.db"
+    if not db_path.exists():
+        return FARM_REGIONS["value"]
+    conn = None
+    try:
+        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2.0)
+        cur = conn.cursor()
+        sys_rows = cur.execute("SELECT id, name, x, y, empire, stronghold FROM systems").fetchall()
+        sys_map = {str(r[0]): (clean_ascii(r[1], 48) or str(r[0]), float(r[2] or 0.0), float(r[3] or 0.0), clean_ascii(r[4], 24).lower(), bool(r[5])) for r in sys_rows}
+        if not sys_map:
+            return []
+        anchor = "ridgecrest" if "ridgecrest" in sys_map else (HOME if HOME in sys_map else next(iter(sys_map)))
+        ax, ay = sys_map[anchor][1], sys_map[anchor][2]
+
+        adj = {}
+        for a, b in cur.execute("SELECT a, b FROM lanes").fetchall():
+            sa, sb = str(a), str(b)
+            adj.setdefault(sa, []).append(sb)
+            adj.setdefault(sb, []).append(sa)
+        dist_j = {anchor: 0}
+        q = collections.deque([anchor])
+        while q:
+            u = q.popleft()
+            du = dist_j[u]
+            for v in adj.get(u, ()):
+                if v not in dist_j:
+                    dist_j[v] = du + 1
+                    q.append(v)
+
+        fp_map = {}
+        try:
+            for it, fp in cur.execute("SELECT item, fair_price FROM fair_prices").fetchall():
+                fp_map[str(it)] = float(fp or 0.0)
+        except sqlite3.Error:
+            pass
+        item_names = {}
+        try:
+            for iid, inm in cur.execute("SELECT id, name FROM items").fetchall():
+                item_names[str(iid)] = clean_ascii(inm, 40) or str(iid)
+        except sqlite3.Error:
+            pass
+
+        st_by_sys = {}
+        fixed_sys = set()
+        try:
+            for nm, kind, sid, tag in cur.execute("SELECT name, kind, system, tag FROM stations WHERE system IS NOT NULL").fetchall():
+                s_id = str(sid)
+                lbl = (f"[{clean_ascii(tag, 8)}] " if tag else "") + clean_ascii(nm, 40)
+                st_by_sys.setdefault(s_id, []).append(lbl)
+                if str(kind or "").lower() == "station":
+                    fixed_sys.add(s_id)
+        except sqlite3.Error:
+            pass
+
+        fields_by_sys = {}
+        try:
+            for sid, res, rich, rem in cur.execute("SELECT system, resource, richness, remaining FROM fields").fetchall():
+                fields_by_sys.setdefault(str(sid), []).append((str(res), int(rich or 0), int(rem or 0)))
+        except sqlite3.Error:
+            pass
+
+        herds_by_sys = {}
+        try:
+            for sid, role, cr, nm, cnt in cur.execute("SELECT system, role, creature, name, count FROM herds").fetchall():
+                herds_by_sys.setdefault(str(sid), []).append((str(role or ""), str(cr or ""), clean_ascii(nm, 36) or str(cr or ""), int(cnt or 0)))
+        except sqlite3.Error:
+            pass
+
+        def pretty_res(rid):
+            return item_names.get(rid) or rid.replace("_", " ").title()
+
+        buckets = {"nuclear": [], "exotic": [], "apex": [], "ranch_fuel": []}
+        for sid, (sname, sx, sy, emp, sh) in sys_map.items():
+            f_list = fields_by_sys.get(sid) or []
+            h_list = herds_by_sys.get(sid) or []
+            res_best = {}
+            for res, rich, rem in f_list:
+                prev = res_best.get(res)
+                if not prev or rich > prev[0]:
+                    res_best[res] = (rich, rem)
+
+            nuc = sorted([r for r in res_best if r in _NUCLEAR_RES], key=lambda r: -fp_map.get(r, 0))
+            exo_s = sorted([r for r in res_best if r in _EXOTIC_TIER_S], key=lambda r: -res_best[r][0])
+            exo_h = sorted([r for r in res_best if r in _EXOTIC_HIGH], key=lambda r: (-fp_map.get(r, 0), -res_best[r][0]))
+            trit = "tritium_ice" in res_best
+
+            preds = [(nm, cnt) for role, cr, nm, cnt in h_list if role == "predator" or cr == "molt_leviathan"]
+            apex_h = [(nm, cnt) for role, cr, nm, cnt in h_list if cr in _APEX_SPECIES and role != "predator"]
+            grazers = {}
+            for role, cr, nm, cnt in h_list:
+                if role == "grazer":
+                    grazers[nm] = grazers.get(nm, 0) + cnt
+            grazer_sp = len(grazers)
+            grazer_tot = sum(grazers.values())
+            apex_tot = sum(cnt for _, cnt in apex_h)
+
+            cat = None
+            score = 0.0
+            if nuc:
+                cat = "nuclear"
+                score = len(nuc) * 1000.0 + sum(fp_map.get(r, 10) * max(1, res_best[r][0]) for r in nuc)
+            elif exo_s or len(exo_h) >= 2 or any(r in ("trade_crystal", "darksteel_ore", "energy_crystal") and res_best[r][0] >= 18 for r in exo_h):
+                cat = "exotic"
+                score = len(exo_s) * 900.0 + len(exo_h) * 260.0 + sum(fp_map.get(r, 5) * max(1, res_best[r][0]) for r in exo_s + exo_h)
+            elif preds or apex_tot >= 12:
+                cat = "apex"
+                score = len(preds) * 800.0 + apex_tot * 18.0
+            elif (not emp and not sh and grazer_sp >= 6) or trit:
+                cat = "ranch_fuel"
+                score = (700.0 if trit else 0.0) + grazer_sp * 90.0 + grazer_tot * 2.0
+
+            if not cat:
+                continue
+
+            gu = math.hypot(sx - ax, sy - ay)
+            j_rc = dist_j.get(sid, -1)
+            gate_pairs = max(1, int(math.ceil(gu / 1235.0))) if gu > 1.0 else 0
+            buildable = (not emp) and (not sh) and (sid not in fixed_sys)
+            sts = st_by_sys.get(sid) or []
+
+            rare_keys = nuc + exo_s + exo_h + (["tritium_ice"] if trit else [])
+            if not rare_keys:
+                rare_keys = sorted(res_best.keys(), key=lambda r: -fp_map.get(r, 0))[:4]
+            res_tags = []
+            for rk in rare_keys[:5]:
+                rich, _rem = res_best[rk]
+                fp = int(round(fp_map.get(rk, 0)))
+                res_tags.append(f"{pretty_res(rk)} (R{rich}" + (f", ~{fp}cr" if fp > 0 else "") + ")")
+
+            wild_tags = []
+            for nm, cnt in preds[:4]:
+                wild_tags.append(f"{nm} x{cnt} [PRED]")
+            for nm, cnt in apex_h[:3]:
+                wild_tags.append(f"{nm} x{cnt} [APEX]")
+            if grazer_sp >= 4:
+                wild_tags.append(f"{grazer_sp} grazer spp ({grazer_tot} head)")
+
+            if cat == "nuclear":
+                badge = "NUCLEAR VEIN"
+                desc = (
+                    f"Endgame nuclear isotope belt ({', '.join(pretty_res(r) for r in nuc[:3])}). "
+                    "Feeds T4/T5 station reactors, plutonium breeder chains, and capital power cores. "
+                    + ("Open lawless system -- eligible for sovereign hub or jumpgate." if buildable else f"Located in {emp.title() if emp else 'occupied'} space.")
+                )
+            elif cat == "exotic":
+                badge = "EXOTIC ENDGAME"
+                top_n = ', '.join(pretty_res(r) for r in (exo_s + exo_h)[:3])
+                desc = (
+                    f"Rare exotic/precious extraction cluster ({top_n}). "
+                    "Key bottleneck inputs for T3-T5 hulls, quantum jumpgate entanglers, and high-margin industrial crafting. "
+                    + ("Lawless open slot -- strong candidate for future endgame resort or forge." if buildable else ("Pirate stronghold -- high danger, stealth/pack ops only." if sh else f"Inside {emp.title() if emp else 'claimed'} territory."))
+                )
+            elif cat == "apex":
+                badge = "APEX HUNT ZONE"
+                top_w = ', '.join(nm for nm, _ in (preds + apex_h)[:3])
+                desc = (
+                    f"High-yield combat & wildlife hunting ground ({top_w}). "
+                    "Ideal for fast Military XP, pack hunts, rare apex drops, and prestige Leviathan/gourmet resort cuisine. "
+                    + ("Un-ranched frontier hunting zone." if not any("[CLTV]" in x for x in sts) else "Near CLTV presence -- verify ranch protection.")
+                )
+            else:
+                badge = "RANCH & FUEL" if (trit and grazer_sp >= 6) else ("TRITIUM FUEL" if trit else "PRIME RANCH BIOME")
+                if trit and grazer_sp >= 6:
+                    desc = f"Dual-purpose Tritium fusion-fuel belt + {grazer_sp}-species lawless ranch biome ({grazer_tot} grazers). Ideal for Peroxide/Tritium fuel scaling and passive Resort food ranches."
+                elif trit:
+                    desc = "Rare Tritium Ice belt for endgame fusion/Peroxide fuel production. " + ("Lawless open slot right on our frontier." if buildable else f"Located in {emp.title() if emp else 'occupied'} space.")
+                else:
+                    desc = f"Lawless {grazer_sp}-species wildlife reserve ({grazer_tot} grazers). Prime site for passive Ranch Complexes feeding all 5 Las Vegas resorts with zero combat risk."
+
+            buckets[cat].append((score, {
+                "system": sid,
+                "name": sname,
+                "category": cat,
+                "badge": badge,
+                "empire": emp or "lawless",
+                "stronghold": sh,
+                "buildable": buildable,
+                "jumps_rc": j_rc,
+                "dist_gu": int(round(gu)),
+                "gate_pairs": gate_pairs,
+                "resources": res_tags[:5],
+                "wildlife": wild_tags[:4],
+                "stations": sts[:4],
+                "description": clean_ascii(desc, 320),
+            }))
+
+        caps = {"nuclear": 16, "exotic": 20, "apex": 16, "ranch_fuel": 14}
+        out = []
+        for cat in ("nuclear", "exotic", "apex", "ranch_fuel"):
+            items_sorted = sorted(buckets[cat], key=lambda t: -t[0])[:caps[cat]]
+            out.extend(item for _, item in items_sorted)
+        FARM_REGIONS["at"], FARM_REGIONS["value"] = now, out
+        return out
+    except sqlite3.Error:
+        return FARM_REGIONS["value"]
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def api_state():
     with LOCK:
         m = VALUE.get("map") or {"systems": [], "empires": {}}
@@ -1578,6 +1794,7 @@ def api_state():
     out["holdings"] = load_holdings()
     out["sites"] = sites_with_bases(load_sites(), out["holdings"])
     out["pirates"] = load_pirates_state()
+    out["farm_regions"] = load_farm_regions()
     out["token"] = TOKEN
     now = time.time()
     out["sources"] = {n: {"age": int(now - s["ok_at"]) if s["ok_at"] else -1, "error": s["error"]} for n, s in STATUS.items()}
