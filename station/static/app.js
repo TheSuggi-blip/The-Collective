@@ -4886,8 +4886,8 @@ function renderFinancialStatements(panel, ops, w, t) {
   panel.append(el('h3', null, '1. Condensed Consolidated Statement of Operations (Income Statement -- Strict IFRS 15 / GAAP Realized)'));
   const pnlRows = [
     { cls: 'fs-sec', sec: 'Realized Operating Revenue (IFRS 15 / ASC 606 -- Ordered by Division & Source)' },
-    row5(fsLbl('Bursars & Station Refining -- Active Exchange & Craft (4C/5A/5B, 65)', ['Trade']), bursarActiveOf, 'fs-ind'),
-    row5(fsLbl('Bursars -- Passive Limit-Order Fills & Escrow Unwind (Net Inflow)', ['Trade']), passiveRevOf, 'fs-ind'),
+    row5(fsLbl('Bursars & Station Refining -- Exchange, Limit Fills & Craft (4C/5A/5B, 65)', ['Trade']), bursarActiveOf, 'fs-ind'),
+    row5(fsLbl('Bursars -- Off-Cycle Passive Limit Fills & Escrow Unwind (Net Inflow)', ['Trade']), passiveRevOf, 'fs-ind'),
     row5(fsLbl('Mobile Trade -- Express & Bulk Arbitrage (4A/4B, 20)', ['Trade']), mobileTradeOf, 'fs-ind'),
     row5(fsLbl('Core Logistics -- Supply, Fuel & Salvage Contracts (6A/6C, 62)', ['Logistics']), logCoreOf, 'fs-ind'),
     row5(fsLbl('Passenger & Resort Liners (6B, 28)', ['Logistics']), paxLinersOf, 'fs-ind'),
@@ -4898,7 +4898,14 @@ function renderFinancialStatements(panel, ops, w, t) {
     ...([a1, a6, a24].some((x) => x && revbOf(x) && Number(revbOf(x).other_unexplained_h || 0) !== 0)
       ? [row5('Other Unattributed Wallet Adjustments (Non-Trade Reconciling)', (a) => (a && revbOf(a) ? Number(revbOf(a).other_unexplained_h || 0) : 0), 'fs-ind')]
       : []),
-    row5(fsLbl('Owned Stations & Resorts -- Tourism, Market & Refuel Fees', ['Resort']), (a) => (a && a.station_ops ? Number(a.station_ops.station_revenue_h || 0) : 0), 'fs-ind'),
+    row5(fsLbl('Owned Stations -- Tourism & Hospitality Amenities (Passive)', ['Resort']), (a) => (a && a.station_ops ? Number(a.station_ops.tourism_revenue_h || 0) : 0), 'fs-ind'),
+    row5(fsLbl('Owned Stations -- Refueling & Repair Services (Passive)', ['Resort']), (a) => (a && a.station_ops ? Number(a.station_ops.refuel_revenue_h || 0) : 0), 'fs-ind'),
+    row5(fsLbl('Owned Stations -- Market Taxes, Facility Rent & Gate Tolls (Passive)', ['Resort']), (a) => {
+      if (!a || !a.station_ops) return 0;
+      const so = a.station_ops;
+      if (so.tax_rent_revenue_h !== undefined && so.tax_rent_revenue_h !== null) return Number(so.tax_rent_revenue_h);
+      return Math.max(0, Number(so.station_revenue_h || 0) - Number(so.tourism_revenue_h || 0) - Number(so.refuel_revenue_h || 0));
+    }, 'fs-ind'),
     row5('Total Realized Operating Revenue & Exchange Inflows', realizedRevOf, 'fs-sub'),
     { cls: 'fs-sec', sec: 'Matched Direct Operating Costs (Zero-Plug OpEx Breakdown)' },
     row5('Fuel Burn (Paid Station Refuels -- Excludes Free Bunkers)', fuelSumOf, 'fs-ind'),

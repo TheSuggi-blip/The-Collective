@@ -348,7 +348,7 @@ def collect_station_revenue(data, pilot, see, faction_id):
         except OSError:
             pass
     new_rows = []
-    for et in ("faction.tourism_revenue", "faction.station_revenue"):
+    for et in ("faction.tourism_revenue", "faction.station_revenue", "faction.facility_rent", "faction.market_tax", "faction.gate_toll", "faction.tax_revenue"):
         cur_id = int(cursors.get(et) or 0)
         if cur_id > 0:
             params = {"faction_id": faction_id, "event_type": et, "since_id": cur_id, "page_size": 100}
@@ -390,7 +390,15 @@ def collect_station_revenue(data, pilot, see, faction_id):
                     "amount": int(d.get("amount") or 0),
                     "payer": ascii_text(d.get("payer") or "", 60),
                     "citizen": ascii_text(d.get("citizen") or "", 60),
-                    "reason": ascii_text(d.get("reason") or ("layover" if "layover" in str(e.get("summary") or "").lower() else "tourism"), 32),
+                    "reason": ascii_text(
+                        d.get("reason")
+                        or ("layover" if "layover" in str(e.get("summary") or "").lower()
+                            else ("rent" if "rent" in et or "rent" in str(e.get("summary") or "").lower()
+                            else ("toll" if "toll" in et or "toll" in str(e.get("summary") or "").lower()
+                            else ("tax" if "tax" in et or "tax" in str(e.get("summary") or "").lower()
+                            else ("refuel" if "refuel" in str(e.get("summary") or "").lower()
+                            else ("repair" if "repair" in str(e.get("summary") or "").lower()
+                            else "tourism")))))), 32),
                     "summary": ascii_text(e.get("summary") or "", 180),
                 })
             ns = resp.get("next_since_id")

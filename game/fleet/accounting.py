@@ -1501,8 +1501,10 @@ def compute_pnl(conn, repo_root=REPO_DEFAULT, data_dir=DATA_DEFAULT, fleet_json=
     _tr_exp_i = _npc_rent_i + _st_lab_i
     _exact_tour_cr = 0
     _exact_ref_cr = 0
+    _exact_tax_rent_cr = 0
     _exact_visits = 0
     _exact_refuels = 0
+    _exact_tax_rent_n = 0
     _sr_jsonl = data_p / "empire" / "station_revenue.jsonl"
     _has_exact_sr = _sr_jsonl.is_file()
     if _has_exact_sr:
@@ -1520,16 +1522,23 @@ def compute_pnl(conn, repo_root=REPO_DEFAULT, data_dir=DATA_DEFAULT, fleet_json=
                     continue
                 _amt = int(_num(_r.get("amount")))
                 _et = str(_r.get("event_type") or "")
+                _rsn = str(_r.get("reason") or "").lower()
+                _sum = str(_r.get("summary") or "").lower()
                 if _et == "faction.tourism_revenue":
                     _exact_tour_cr += _amt
                     _exact_visits += 1
+                elif _et in ("faction.facility_rent", "faction.market_tax", "faction.gate_toll", "faction.tax_revenue") or (
+                    _et == "faction.station_revenue" and any(k in _rsn or k in _sum for k in ("tax", "rent", "lease", "toll", "gate", "market", "storage", "billboard"))
+                ):
+                    _exact_tax_rent_cr += _amt
+                    _exact_tax_rent_n += 1
                 elif _et == "faction.station_revenue":
                     _exact_ref_cr += _amt
                     _exact_refuels += 1
         except OSError:
             _has_exact_sr = False
     if _has_exact_sr:
-        station_revenue_h = float(_exact_tour_cr + _exact_ref_cr) / max(0.25, float(span_h))
+        station_revenue_h = float(_exact_tour_cr + _exact_ref_cr + _exact_tax_rent_cr) / max(0.25, float(span_h))
     elif station_count_live > 0 and (own_station_fac_count > 0 or station_tourism_rev_total > 0):
         station_revenue_h = float(max(0, _tr_ops_i - _tr_exp_i))
     else:
@@ -1727,8 +1736,10 @@ def compute_pnl(conn, repo_root=REPO_DEFAULT, data_dir=DATA_DEFAULT, fleet_json=
             "station_revenue_exact": bool(_has_exact_sr),
             "tourism_revenue_h": int(round(_exact_tour_cr / max(0.25, float(span_h)))) if _has_exact_sr else 0,
             "refuel_revenue_h": int(round(_exact_ref_cr / max(0.25, float(span_h)))) if _has_exact_sr else 0,
+            "tax_rent_revenue_h": int(round(_exact_tax_rent_cr / max(0.25, float(span_h)))) if _has_exact_sr else 0,
             "tourism_visits": int(_exact_visits),
             "ext_refuels": int(_exact_refuels),
+            "tax_rent_events": int(_exact_tax_rent_n),
             "tourism_rev_total": int(station_tourism_rev_total),
             "npc_rent_h": int(round(npc_rent_h)),
             "npc_rent_per_day": int(round(npc_rent_per_day)),

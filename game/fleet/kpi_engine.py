@@ -1284,7 +1284,7 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             _sops_8a = (acc_win or {}).get("station_ops") or {}
             rc_tour_h = float(_sops_8a.get("tourism_revenue_h") or 0.0)
             rc_ref_h = float(_sops_8a.get("refuel_revenue_h") or 0.0)
-            rc_tax_h = float(_sops_8a.get("tax_revenue_h") or 0.0) + float(_sops_8a.get("rent_revenue_h") or 0.0) + float(_sops_8a.get("facility_rent_h") or 0.0)
+            rc_tax_h = float(_sops_8a.get("tax_rent_revenue_h") or 0.0) + float(_sops_8a.get("tax_revenue_h") or 0.0) + float(_sops_8a.get("rent_revenue_h") or 0.0)
             rc_rev_h = max(float(_sops_8a.get("station_revenue_h") or 0.0), rc_tour_h + rc_ref_h + rc_tax_h)
             rc_ext_24h = 0
             rc_surge = None
