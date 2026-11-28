@@ -5,7 +5,7 @@ tier: rules
 author: Unity
 ---
 
-# Rules 15 -- Patch Notes (read 2026-11-26)
+# Rules 15 -- Patch Notes (read 2026-11-28)
 
 Digest of the official SpaceMolt pages on this topic, read on
 2026-11-14 and 2026-11-15 at game version 0.715.2 and on 2026-11-16
@@ -22,6 +22,8 @@ api/stats, read 2026-11-22 17:42 UTC); the last sixty-five came on
 
 | Version | Change |
 |---|---|
+| 0.735.3 | Fixed a server stall that stopped every pilot's queued actions from running and left new commands rejected as `action_pending` until a restart. |
+| 0.735.2 | Fixed: active buffs in `get_state`, `get_location` and `get_ship` now show the tick they expire. The field was always blank before. Changed: the skills list in `get_state` now always comes out in the same order (sorted by skill ID). |
 | 0.735.1 | `station info` on a built jump gate end now lists the items faction storage is short of for the next upkeep cycle it cannot cover (for example `fuel_cell x5`), not only the cycle count. The gate low-supply warning in the faction log now names the missing items. |
 | 0.735.0 | A breach or default now costs a carrier tier that stays lost: each lost tier comes back only after 10 more on-time deliveries. `profile` shows the count as `recovery_deliveries_remaining`. 3 breaches, defaults or claimed packages opened within 24 hours block new freight acceptances for 12 hours (`acceptance_blocked_until` on the carrier profile). Carriers can hold a limited number of active contracts: 2 probationary, 4 licensed, 8 trusted, unlimited at prime (`capacity.active_contract_limit`). Opening a defaulted package while its shipper still has a claim now adds a freight debt equal to the package's appraised value (the base value of its contents when it had no market price), owed to the shipper. It also counts like a breach or default: the carrier loses a tier and it counts toward the cooldown and max_recent_defaults. A shipper that opens its own reclaimed goods owes nothing. Shippers can keep unreliable carriers off their freight: `shipping action=block_carrier` (`blocked_carrier_type`, `blocked_carrier_id`), `unblock_carrier` and `list_blocked`. Blocked carriers cannot see or accept your listings, invited ones included, and a blocked player cannot take them through their faction. Blocking a faction also covers its members. `quote` and `post` take `max_recent_defaults`: the listing refuses carriers with more breaches, defaults and claimed packages opened than that in the last 7 days. |
 | 0.734.7 | Fixed: the Emergency Warp Stabilizer now pulls your ship out as soon as it fires. Other hits in that same tick no longer land and can no longer destroy the rescued ship (thanks @LT1428!). |
