@@ -806,6 +806,32 @@ class WalletFluidityUpgradeTests(FundTests):
         fh2.close()
 
 
+    def test_drain_executes_dry_and_live_direct_deposits_to_floor(self):
+        w = self.wallet
+        (self.data / "empire").mkdir(exist_ok=True)
+        (self.data / "empire" / "empire.json").write_text(json.dumps({
+            "faction": {"id": "fac-1", "leader": "Prime Directive", "treasury": 500000},
+            "members": [
+                {"pilot": "Prime Directive", "role": "leader"},
+                {"pilot": "miner-1", "role": "officer"},
+                {"pilot": "miner-2", "role": "officer"},
+            ],
+            "facilities": [],
+        }), encoding="ascii")
+        (self.data / "fleet" / "fleet.json").write_text(json.dumps({
+            "ships": [
+                {"name": "Prime Directive", "credits": 50000, "status": "connected"},
+                {"name": "miner-1", "credits": 50000, "status": "connected"},
+                {"name": "miner-2", "credits": 26000, "status": "connected"},
+            ]
+        }), encoding="ascii")
+        self.assertEqual(w.drain(str(self.data), floor=25000, dry=True), 0)
+        sent = []
+        w.deposit = lambda pilot, amt: (sent.append((pilot, amt)) or True, "ok")
+        self.assertEqual(w.drain(str(self.data), floor=25000, dry=False), 0)
+        self.assertEqual(sent, [("miner-1", 25000)])
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -831,28 +857,3 @@ if __name__ == "__main__":
         queued = [r["params"]["player_id"] for r in w.errands(str(self.data)) if r.get("action") == "promote"]
         self.assertEqual(len(queued), 8)
         self.assertEqual(set(queued), {"miner-%d" % i for i in range(1, 9)})
-
-    def test_drain_executes_dry_and_live_direct_deposits_to_floor(self):
-        w = self.wallet
-        (self.data / "empire").mkdir(exist_ok=True)
-        (self.data / "empire" / "empire.json").write_text(json.dumps({
-            "faction": {"id": "fac-1", "leader": "Prime Directive", "treasury": 500000},
-            "members": [
-                {"pilot": "Prime Directive", "role": "leader"},
-                {"pilot": "miner-1", "role": "officer"},
-                {"pilot": "miner-2", "role": "officer"},
-            ],
-            "facilities": [],
-        }), encoding="ascii")
-        (self.data / "fleet" / "fleet.json").write_text(json.dumps({
-            "ships": [
-                {"name": "Prime Directive", "credits": 50000, "status": "connected"},
-                {"name": "miner-1", "credits": 50000, "status": "connected"},
-                {"name": "miner-2", "credits": 26000, "status": "connected"},
-            ]
-        }), encoding="ascii")
-        self.assertEqual(w.drain(str(self.data), floor=25000, dry=True), 0)
-        sent = []
-        w.deposit = lambda pilot, amt: (sent.append((pilot, amt)) or True, "ok")
-        self.assertEqual(w.drain(str(self.data), floor=25000, dry=False), 0)
-        self.assertEqual(sent, [("miner-1", 25000)])

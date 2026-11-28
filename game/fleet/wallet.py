@@ -729,8 +729,18 @@ def drain(data, floor=DRAIN_FLOOR, dry=False):
     fleet = ships(data)
     leader = leader_of(data)
     seated = seated_members(data)
-    sweep_log = Path(data) / "fleet" / "sweep.jsonl"
-    skip = set(recent_direct_deposits(sweep_log, now)) | set(funded(data, now)) | set(owed(data))
+    s_rows = []
+    try:
+        for _ln in (Path(data) / "fleet" / "sweep.jsonl").read_text(encoding="utf-8").splitlines():
+            try:
+                _obj = json.loads(_ln)
+                if isinstance(_obj, dict):
+                    s_rows.append(_obj)
+            except ValueError:
+                pass
+    except OSError:
+        pass
+    skip = set(recent_direct_deposits(s_rows, now)) | set(funded(data, now)) | set(owed(data))
     plan = [(p, amt) for p, amt in plan_drain(fleet, leader, skip, floor=fl) if p in seated]
     total = sum(amt for _, amt in plan)
     print("DRAIN | floor %s cr | %d seated ship(s) can inject %s cr into treasury%s"
