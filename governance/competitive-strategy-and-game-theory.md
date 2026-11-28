@@ -223,3 +223,11 @@ The Collective measures 13 concrete, hard-to-achieve late-game Standing Goals:
   `70%+` Elite)**, and **Trade & Procurement Execution Edge (TCA)** -- all
   unbounded above par with persistent HWM ratcheting.
 
+## Platform Monopoly & Two-Sided Open-Market Economics (Staged Activation)
+
+Grounded in peer-reviewed platform economics (Rochet & Tirole 2003/2006, Armstrong 2006, Farrell & Klemperer 2007, Eisenmann/Parker/Van Alstyne 2011, Khan 2017) and EVE Online's Jita IV-4 market microstructure, `[CLTV]`'s late-game monetization layers onto our `1 cr/u` Fuel-Service Twin Capital without raising user friction:
+1. **Cross-Subsidy Loss Leader:** `1 cr/u` Peroxide fuel + `1 cr/HP` repair + `1%` market fee + `0` contraband tips galaxy traffic into our hubs while monetizing inelastic NPC citizen pools (`~54%` galaxy leisure share across 5 maxed resorts + `+50%` two-layover bonus) and high-velocity turnover.
+2. **Platform Envelopment & AWS-Style Industry-as-a-Service:** Open T3/T4 factories (`set_access="public"`) and T4 `Grand Shipworks` at `Lanternwick` to collect per-run crafting tolls and shipyard commissions; offer `build_access="public"` tenant rent only atop dedicated surplus `Dark Matter Reactors` and `Atmospheric Recyclers`.
+3. **Billboard & Open-to-All Mission Procurement (`post_mission`):** Rotate live buy-walls and public factory ads on the 500-char billboard; post `open_to_all` delivery contracts at `0.75x-0.82x` fair price for scarce T3-T5 bottlenecks and escrowable `bounty`/`kill_pirate` deterrence contracts.
+4. **Two-Sided Liquidity & FBA Convenience Packaging:** Once volume tips, run automated Bid (`0.82x-0.90x`) / Ask (`1.05x-1.15x`) market-making ladders across the top 50 high-velocity items (strictly capping stock on non-scarce commodities) and sell sealed one-click ship/fitting/provision `packages` at a `15%-30%` convenience markup.
+5. **Defensive Posture & Consequence-Free Combat Benchmarking:** `[CLTV]` maintains a strictly peaceful, defensive route-guard posture (never waging offensive war) while benchmarking defensive fitting, EWAR counterplay, and remote-repair fleet ratios via SpaceMolt Arena matches (`spacemolt_arena`) before committing T2-T5 hulls to contested frontier belts.

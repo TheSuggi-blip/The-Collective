@@ -272,3 +272,12 @@ automatically (`status = OK`) the instant the gap closes.
 - **Dynamic Module Auto-Fitter (`fit-network` / `game/fit-policy.json`):** Zero-waste open gate (`0ms` skip for fitted ships) strips off-role starters and fills open/lower-tier slots matching each ship's deterministic specialty (`ore`/`ice`/`gas`, `brawler`/`ewar`/`escort`, `freight`/`passenger`, `bursar`/`mobile`, `recon`) at safe policed asks `<= max_price`.
 - **4-Tier Demand-Linked Flywheel (`game/craft-demand.json` + `craft-network` + `mine-network` + `hunt-network`):** `mine_net.py` scores **Tier 1 (`12x` `needs.tsv` deficits) -> Tier 2 (`6x` commercial/industrial `craft-demand.json` inputs) -> Tier 3 (`2x` direct market) -> Tier 4 (`0.25x` XP)**; `hunt_net.py` boosts herds dropping needed manufacturing/kit inputs (`4x`/`2x`); `craft-network` (`game/craft-policy.json`) runs zero-fuel docked commercial crafting (Trade) and industrial crafting (Logistics) under strict `P5` separation.
 - **Dormant `Lane 0: War Wing` (`hunt_net.py` + `game/hunt-policy.json`):** 100% dormant in peacetime (rule `F2` defensive RoE preserved); activates base-defense fleets (`<=10` ships/owned base) and war escorts strictly when `empire.json` declares active war or `data/fleet/war-posture-on` is set.
+
+## 2026-11-28 Eternal Standing KPIs Expansion (15 Goals)
+
+`game/fleet/kpi_engine.py` tracks **15 Eternal Standing Goals**, updated with three platform-flywheel targets:
+- **`SG-INTEL` (2-Tier Intel Galaxy Freshness Reward Ladder, mirroring Core Op Margin `50% / 70%+`):**
+  - **Medium Reward (`OUTPERFORM`, score >= 100):** `50%` of the galaxy surveyed `<= 20 min` (`median_min <= 20.0`, `fresh_20m_pct >= 50%`).
+  - **High Reward (`APEX` Breakout, score >= 120):** `50%` of the galaxy surveyed `<= 10 min` (`median_min <= 10.0`, `fresh_10m_pct >= 50%`).
+- **`SG-FUEL-ENGINE` (Minimum Cost / Maximum Fuel Output):** Tracks hourly fuel-equivalent feedstock and synthesized output alongside effective `cr` spent per fuel unit (`<= 1.00 cr/u` target, `<= 0.50 cr/u` Peroxide elite).
+- **`SG-NET-UPSELL` (Fuel-to-Upsell Network Flywheel):** Tracks total network ecosystem revenue per hour (tourism, layovers, `1%` market fees, public T3/T4 crafting tolls, shipyard fees, repair/refuel fees, and tenant rent) alongside its Upsell Multiple against fleet fuel spend (`+100k/h` par, `2x+ -> 5x+` flywheel multiple).
