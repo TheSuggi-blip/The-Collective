@@ -175,14 +175,14 @@
     "min_treasury_cr": 500000,
     "max_escrow_cr": 20000,
     "max_units_per_item": 100,
-    "price_ratio": 0.95,
+    "max_stock_per_item": 500,
+    "price_ratio": 0.8,
     "items": [
-      "iron_ore",
-      "copper_ore",
-      "water_ice",
-      "nitrogen_ice",
       "silicon_ore",
-      "carbon_ore",
+      "titanium_ore",
+      "nickel_ore",
+      "energy_crystal",
+      "darksteel_ore",
       "raw_grazer_meat",
       "grazer_hide"
     ]

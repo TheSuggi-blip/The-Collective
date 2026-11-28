@@ -354,6 +354,12 @@ class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
             treasury_cr=600000, base_id="a2cee88abdcb31db229c04315f0ef6e1",
         )
         self.assertTrue(any(a[0] == "buy_create" and a[1] == "iron_ore" and a[2] == 100 for a in acts_rc), acts_rc)
+        pol["ridgecrest_public_buy_walls"]["max_stock_per_item"] = 500
+        acts_full = bursar.plan_bursar_actions(
+            book, {"iron_ore": 600}, [], {}, set(), {"iron_ore": 15}, 50000, pol,
+            treasury_cr=600000, base_id="a2cee88abdcb31db229c04315f0ef6e1",
+        )
+        self.assertEqual(acts_full, [])
 
 
 if __name__ == "__main__":

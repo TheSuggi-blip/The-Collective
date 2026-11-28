@@ -1293,7 +1293,8 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
         if not (_rbw_min_tr > 0 and treasury_cr is not None and int(treasury_cr) < _rbw_min_tr):
             _rbw_cap = min(int(_rbw.get("max_escrow_cr") or 20000), max(0, int(credits or 0) - min_keep))
             _rbw_units = max(1, int(_rbw.get("max_units_per_item") or 100))
-            _rbw_ratio = float(_rbw.get("price_ratio") or 0.95)
+            _rbw_max_stock = int(_rbw.get("max_stock_per_item") or 500)
+            _rbw_ratio = float(_rbw.get("price_ratio") or 0.80)
             already_acted = {a[1] for a in actions if len(a) > 1 and a[0] in ("buy_create", "buy_modify", "resort_buy_ask")}
             for _wi in (_rbw.get("items") or []):
                 if _rbw_cap < 50:
@@ -1301,9 +1302,13 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                 iid = str(_wi or "")
                 if not iid or iid in already_acted:
                     continue
+                have_q = int((stored_items or {}).get(iid) or 0)
+                if _rbw_max_stock > 0 and have_q >= _rbw_max_stock:
+                    continue
                 mine = own_buy.get(iid) or []
                 listed = sum(int(o.get("remaining") or 0) for o in mine)
-                need_q = max(0, _rbw_units - listed)
+                room_stock = max(0, _rbw_max_stock - have_q) if _rbw_max_stock > 0 else _rbw_units
+                need_q = max(0, min(_rbw_units, room_stock) - listed)
                 if need_q <= 0:
                     continue
                 row = (book or {}).get(iid) if isinstance(book, dict) else None
