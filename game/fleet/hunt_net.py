@@ -683,6 +683,16 @@ def _load_combat_world_uncached(data_dir, repo_root, policy, now_t):
                     foreign_docks.add((str(sys_id), str(nm or "")))
                 if tg in p_tags:
                     ranch_systems.add(str(sys_id))
+            # Also structurally protect CLTV's own ranched systems (hunting branded/wild herds there harms ranch domestication & gives 0 mission credit)
+            _tbls = {r[0] for r in _rows("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "faction_facilities" in _tbls and "bases" in _tbls:
+                for (rsys,) in _rows(
+                    "SELECT DISTINCT b.system FROM faction_facilities ff "
+                    "JOIN bases b ON b.base = ff.base "
+                    "WHERE ff.type IN ('wildlife_corral','range_station','ranch_complex') AND b.system IS NOT NULL"
+                ):
+                    if rsys:
+                        ranch_systems.add(str(rsys))
             # An outpost of ours (table bases, kind outpost) is no dock: it has no storage for the loot and its
             # fuel bunker is a supply chain (requests.log ENT-513).
             outposts = {str(b) for (b,) in _rows("SELECT base FROM bases WHERE kind = 'outpost'") if b}

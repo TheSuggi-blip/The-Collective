@@ -10,7 +10,11 @@
   "pirate_avoid_hours": 6.0,
   "policed_only": false,
   "allow_lawless_min_power": 350.0,
-  "exclude_systems": [],
+  "exclude_systems": [
+    "atria",
+    "felis",
+    "ridgecrest"
+  ],
   "exclude_pois": [],
   "exclude_species": [],
   "partner_factions": [
