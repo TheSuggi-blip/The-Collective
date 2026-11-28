@@ -727,9 +727,10 @@ def drain(data, floor=DRAIN_FLOOR, dry=False):
     fl = max(DRAIN_MIN_FLOOR, int(floor))
     now = time.time()
     fleet = ships(data)
-    leader = faction_leader(data)
+    leader = leader_of(data)
     seated = seated_members(data)
-    skip = set(recent_sweep(data, now)) | set(held_funds(data, now)) | set(owed(data))
+    sweep_log = Path(data) / "fleet" / "sweep.jsonl"
+    skip = set(recent_direct_deposits(sweep_log, now)) | set(funded(data, now)) | set(owed(data))
     plan = [(p, amt) for p, amt in plan_drain(fleet, leader, skip, floor=fl) if p in seated]
     total = sum(amt for _, amt in plan)
     print("DRAIN | floor %s cr | %d seated ship(s) can inject %s cr into treasury%s"
@@ -740,7 +741,7 @@ def drain(data, floor=DRAIN_FLOOR, dry=False):
         return 0
     done, moved, failed = 0, 0, 0
     with ThreadPoolExecutor(max_workers=SWEEP_WORKERS) as pool:
-        futs = {pool.submit(deposit_direct, p, amt): (p, amt) for p, amt in plan}
+        futs = {pool.submit(deposit, p, amt): (p, amt) for p, amt in plan}
         for fut in as_completed(futs):
             p, amt = futs[fut]
             try:
