@@ -242,8 +242,11 @@ def scanner_fitted(ship):
     mods = ship.get('modules') if isinstance(ship, dict) else None
     if not isinstance(mods, list):
         return False
-    return any(isinstance(m, dict) and 'survey_scanner' in str(m.get('type') or m.get('name') or '').lower().replace(' ', '_')
-               for m in mods)
+    return any(
+        isinstance(m, dict) and any(k in str(m.get('type') or m.get('id') or m.get('name') or '').lower().replace(' ', '_')
+                                    for k in ('survey_scanner', 'anomaly_detector'))
+        for m in mods
+    )
 
 
 def cloak_fitted(ship):

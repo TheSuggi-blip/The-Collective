@@ -154,7 +154,8 @@
     "heavy_pulse_laser": 30000,
     "void_torpedo_launcher": 65000,
     "plasma_cannon_i": 3000,
-    "first_class_passenger_suite": 48000
+    "first_class_passenger_suite": 48000,
+    "anomaly_detector": 12000
   },
   "specialties": {
     "Mining": {
@@ -1737,6 +1738,7 @@
             "deep_core_survey_scanner",
             "survey_scanner_ii",
             "survey_scanner_i",
+            "anomaly_detector",
             "fuel_optimizer",
             "ship_scanner_iii",
             "ship_scanner_ii",
@@ -1748,7 +1750,8 @@
           "defense": [],
           "utility": [
             "cloaking_device_i",
-            "fuel_optimizer"
+            "fuel_optimizer",
+            "anomaly_detector"
           ]
         },
         "intel_recon_t1": {
@@ -1792,6 +1795,7 @@
             "deep_core_survey_scanner",
             "survey_scanner_ii",
             "survey_scanner_i",
+            "anomaly_detector",
             "fuel_optimizer",
             "ship_scanner_iii",
             "ship_scanner_ii",

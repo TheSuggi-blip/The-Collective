@@ -412,6 +412,55 @@ def _gate_key(a, b):
     return "%s|%s" % (sa, sb) if sa <= sb else "%s|%s" % (sb, sa)
 
 
+
+def load_wormholes(data):
+    """Return {(sys_a, sys_b): 0, (sys_b, sys_a): 0} for active non-collapsed charted wormhole pairs.
+
+    Reads live `places` from `data/store/read.db` (strictly read-only): pairs `wh_entrance_<pair>`
+    with `wh_exit_<pair>` (excluding `wormhole_collapsed`) so toll-aware routing automatically uses
+    discovered 0-toll wormhole hyper-lanes the instant Intel scouts chart them with survey_system.
+    """
+    out = {}
+    if not data:
+        return out
+    db_path = Path(data) / "store" / "read.db"
+    if not db_path.is_file():
+        return out
+    import sqlite3
+    conn = None
+    try:
+        conn = sqlite3.connect("file:%s?mode=ro" % db_path, uri=True, timeout=1.5)
+        rows = conn.execute(
+            "SELECT system, poi, kind FROM places WHERE LOWER(COALESCE(kind, '')) LIKE '%wormhole%' "
+            "AND LOWER(COALESCE(kind, '')) NOT LIKE '%collapsed%'"
+        ).fetchall()
+        pairs = {}
+        for sys_id, poi_id, _kind in rows:
+            sid = str(sys_id or "").strip()
+            pid = str(poi_id or "").strip()
+            if not sid or not pid:
+                continue
+            m = re.match(r"^wh_(?:entrance|exit)_([A-Za-z0-9_-]+)$", pid)
+            if not m:
+                continue
+            key = m.group(1)
+            pairs.setdefault(key, set()).add(sid)
+        for syss in pairs.values():
+            slist = sorted(syss)
+            if len(slist) == 2 and slist[0] != slist[1]:
+                out[(slist[0], slist[1])] = 0
+                out[(slist[1], slist[0])] = 0
+    except Exception:
+        return {}
+    finally:
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+    return out
+
+
 def load_gates(data, max_toll=DEFAULT_MAX_GATE_TOLL, now=None):
     """Return {(u, v): toll_cr, (v, u): toll_cr} for online, non-blocked jumpgates with toll <= max_toll.
 
@@ -478,6 +527,10 @@ def load_gates(data, max_toll=DEFAULT_MAX_GATE_TOLL, now=None):
         if 0 <= toll <= cap:
             out[(fa, tb)] = toll
             out[(tb, fa)] = toll
+    # Merge live 0-toll active charted wormhole hyper-lanes (discovered by Intel survey_system)
+    for edge, wtoll in load_wormholes(data).items():
+        if edge not in out or wtoll < out[edge]:
+            out[edge] = wtoll
     return out
 
 
