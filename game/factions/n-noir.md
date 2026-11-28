@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 4.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 88 | Public event stream |
+| Pilots carrying the tag on the public event stream | 83 | Public event stream |
 
 ## Bases
 
@@ -38,10 +38,10 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Arbiter71 | Synchrony (`synchrony`) | 0 | syndicate |
-| Arbiter79 | Node Alpha (`node_alpha`) | 0 | syndicate |
-| Cook | The Experiment (`the_experiment`) | 0 | futures |
-| Speke | Nexus Prime (`nexus_prime`) | 0 | futures |
+| Arbiter53 | Synchrony (`synchrony`) | 0 | syndicate |
+| Arbiter59 | Node Beta (`node_beta`) | 0 | syndicate |
+| Cook | Node Alpha (`node_alpha`) | 0 | futures |
+| Speke | Node Gamma (`node_gamma`) | 0 | futures |
 
 ## Standing History
 
