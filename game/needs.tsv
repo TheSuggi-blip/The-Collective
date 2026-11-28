@@ -6,6 +6,7 @@
 # Tab-separated; `#` starts a comment. kind: facility (a facility id, units = how many) | hull (a ship class id) |
 # item (an item id, units on hand). priority 1 high to 3. status open | done | dropped (closed rows leave after 14 days).
 id	project	division	kind	ref	units	priority	place	due	status	note	added	added_by	changed	changed_by
+felis-wildlife-corral	Wildlife Reserves Phase-1	command	facility	wildlife_corral	1	1	f6a4892fcde19d504f93398b4eec9269		open	L1 Wildlife Corral at CLTV Outpost Felis (8 grazer species, members-only anti-rustle reserve feeding 5 resorts).	2026-11-28T20:27Z	Trinity	2026-11-28T20:27Z	Trinity
 ridgecrest-golden-table	Collective Resort Ridgecrest Phase-2	command	facility	the_golden_table	1	1	a2cee88abdcb31db229c04315f0ef6e1		open	L3 Fine Dining (+7 Appeal -> 54 max #1 galaxy + L3 First-Class 6x dining; 700k cr, 250 steel, 100 flex, 60 circuits).	2026-11-28T08:16Z	Unity	2026-11-28T08:16Z	Unity
 ridgecrest-leviathan-table	Collective Resort Ridgecrest Phase-2	command	facility	the_leviathan_table	1	2	a2cee88abdcb31db229c04315f0ef6e1		open	L4 Fine Dining (+10 Appeal, First-Class 6x Vegas centerpiece; 1.5M cr, 400 steel_plate, 200 flex_polymer, 150 circuit_board).	2026-11-28T19:38Z	Trinity	2026-11-28T19:38Z	Trinity
 core-foundry	station of our own: Yildun (orders P3)	command	facility	station_core_foundry	1	3			open	the facility that makes the station core; P3 (2026-11-23, requests ENT-423): fee 38M cr out of reach, Atria first; stock serves the near needs	2026-11-21T20:47Z	Unity	2026-11-23T07:45Z	Unity
