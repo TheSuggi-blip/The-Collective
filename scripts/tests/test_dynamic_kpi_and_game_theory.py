@@ -198,11 +198,18 @@ class TestDynamicKPIAndGameTheory(unittest.TestCase):
         # unit_cost = 2100 -> 12,000 // 2100 = 5 units (NOT 10+ units / 32k blowup!)
         self.assertLessEqual(res["P1"]["qty"], 5)
 
-        # Verify all 13 Eternal Standing Goals compute cleanly
-        sgs = kpi_engine.compute_standing_goals(None, {"ships": []}, {}, {}, {}, {}, Path("."), Path("/srv/collective/data"))
-        self.assertEqual(len(sgs), 13)
+        # Verify all 15 Eternal Standing Goals compute cleanly (incl. Intel 20m/10m, Fuel Engine, Network Upsell)
+        sgs = kpi_engine.compute_standing_goals(None, {"ships": []}, {}, {}, {"median_min": 18.0, "fresh_20m_pct": 55.0, "fresh_10m_pct": 22.0}, {}, Path("."), Path("/srv/collective/data"))
+        self.assertEqual(len(sgs), 15)
         ids = {g["id"] for g in sgs}
-        self.assertTrue({"SG-WEALTH", "SG-MILITARY", "SG-TOURISM", "SG-EBIT", "SG-MARGIN", "SG-TCA", "SG-SEATING", "SG-HULLS", "SG-MODULES"} <= ids)
+        self.assertTrue({"SG-WEALTH", "SG-MILITARY", "SG-TOURISM", "SG-EBIT", "SG-MARGIN", "SG-TCA", "SG-FUEL-ENGINE", "SG-NET-UPSELL", "SG-INTEL", "SG-SEATING", "SG-HULLS", "SG-MODULES"} <= ids)
+        # Verify Suggi 2-tier Intel Freshness ladder: <=20m = Medium Reward (>=100), <=10m = High Reward (>=120 APEX)
+        sc_med, br_med = kpi_engine._score_freshness_2tier(19.0)
+        sc_high, br_high = kpi_engine._score_freshness_2tier(9.5)
+        self.assertGreaterEqual(sc_med, 100.0)
+        self.assertFalse(br_med)
+        self.assertGreaterEqual(sc_high, 120.0)
+        self.assertTrue(br_high)
 
 
 

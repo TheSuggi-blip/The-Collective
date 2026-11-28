@@ -5265,11 +5265,12 @@ async function renderMetrics(panel, live) {
 
     mkCard(
       flGrid,
-      'Galaxy Freshness & Supply SLA',
-      fl.galaxy_median_min.toFixed(1) + 'm median (' + fl.fresh_20m_pct.toFixed(0) + '% <20m)',
+      'Galaxy Freshness (Med <=20m / High <=10m)',
+      fl.galaxy_median_min.toFixed(1) + 'm med (' + fl.fresh_20m_pct.toFixed(0) + '% <=20m | ' + Number(fl.fresh_10m_pct || 0).toFixed(0) + '% <=10m)',
       'avg ' + Math.round(fl.galaxy_avg_min) + 'm | Bunkers ' + fl.bunker_avg_pct.toFixed(0) + '% | P1/P2 SLA ' + fl.supply_sla_pct.toFixed(0) + '% | '
         + fmt(fl.bursar_stations_occupied || 0) + '/' + fmt(fl.bursar_stations_target || 55) + ' Bursar hubs',
-      fl.galaxy_median_min <= 20.0 && fl.bunker_avg_pct >= 85.0 ? 'pos' : 'warn'
+      fl.galaxy_median_min <= 10.0 ? 'pos' : (fl.galaxy_median_min <= 20.0 ? 'pos' : 'warn'),
+      Math.max(0, Math.min(100, (20.0 / Math.max(1.0, fl.galaxy_median_min)) * 100.0))
     );
   } else {
     mkCard(flGrid, 'Fleet KPIs', 'warming up...', 'recomputing snapshot', 'warn');

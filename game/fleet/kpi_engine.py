@@ -130,6 +130,38 @@ def _score_band(val, good, warn, higher_better=True):
     return max(0.0, 70.0 * max(0.0, 1.0 - (v - warn) / (span * 2.0)))
 
 
+def _freshness_tier(median_min):
+    """Suggi 2-tier Intel Galaxy Freshness reward ladder (50% surveyed <=20m Med / <=10m High)."""
+    if median_min is None:
+        return "UNKNOWN"
+    v = float(median_min)
+    if v <= 10.0:
+        return "HIGH"
+    if v <= 20.0:
+        return "MEDIUM"
+    if v <= 35.0:
+        return "WARN"
+    return "ALARM"
+
+
+def _score_freshness_2tier(median_min):
+    """Smooth 2-tier score mirroring Core Margin: <=20m = Medium Reward (100+), <=10m = High Reward (120+ APEX)."""
+    if median_min is None:
+        return (0.0, False)
+    v = max(0.5, float(median_min))
+    if v <= 10.0:
+        sc = 120.0 + min(30.0, 25.0 * math.log(10.0 / v))
+        return (round(sc, 1), True)
+    if v <= 20.0:
+        sc = 100.0 + 20.0 * (20.0 - v) / 10.0
+        return (round(sc, 1), False)
+    if v <= 35.0:
+        sc = 70.0 + 30.0 * (35.0 - v) / 15.0
+        return (round(sc, 1), False)
+    sc = max(0.0, 70.0 * max(0.0, 1.0 - (v - 35.0) / 70.0))
+    return (round(sc, 1), False)
+
+
 HWM_FILE = "kpi_hwm.json"
 HWM_EWMA_ALPHA = 0.30
 HWM_BREAKOUT_MARGIN = 1.02
@@ -279,6 +311,7 @@ def _compute_scouting_freshness(data_dir, repo_root, now):
     all_ages = []
     rival_ages = []
     scanned_count = 0
+    fresh_10m = 0
     fresh_20m = 0
     fresh_60m = 0
     fresh_6h = 0
@@ -299,6 +332,8 @@ def _compute_scouting_freshness(data_dir, repo_root, now):
         if age_m is None:
             age_m = 720.0
         all_ages.append(age_m)
+        if age_m <= 10.0:
+            fresh_10m += 1
         if age_m <= 20.0:
             fresh_20m += 1
         if age_m <= 60.0:
@@ -324,8 +359,11 @@ def _compute_scouting_freshness(data_dir, repo_root, now):
         "median_min": round(med_all, 1),
         "avg_min": round(avg_all, 1),
         "p90_min": round(p90_all, 1),
+        "fresh_10m": fresh_10m,
+        "fresh_10m_pct": round(100.0 * fresh_10m / max(1, tot), 1),
         "fresh_20m": fresh_20m,
         "fresh_20m_pct": round(100.0 * fresh_20m / max(1, tot), 1),
+        "freshness_tier": _freshness_tier(med_all),
         "fresh_60m": fresh_60m,
         "fresh_60m_pct": round(100.0 * fresh_60m / max(1, tot), 1),
         "fresh_6h": fresh_6h,
@@ -1199,13 +1237,13 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             g_avg = float(freshness["avg_min"])
             scans_h = round(wr["scans"] / span_h, 1)
             sc_per_1k = round((scans_h * 1000.0) / fuel_h, 1) if fuel_h >= 50.0 else None
-            par_med = 18.0
+            par_med = 20.0
             par_sc = round(220.0 * cm, 0)
             par_ef = 10.0
             hwm_med = _hwm_get(wid, "g_med")
             hwm_sc = _hwm_get(wid, "scans_h")
             hwm_ef = _hwm_get(wid, "sc_per_1k")
-            s_fr, br_fr = _score_open_ended_low(g_med, par_med, warn=42.0, hwm_low=hwm_med)
+            s_fr, br_fr = _score_freshness_2tier(g_med)
             s_sc, br_sc = _score_open_ended(scans_h, par_sc, warn_ratio=0.45, hwm=hwm_sc)
             s_ef, br_ef = _score_open_ended(sc_per_1k, par_ef, warn_ratio=0.45, hwm=hwm_ef) if sc_per_1k is not None else (80.0, False)
             _hwm_mark(wid, "g_med", g_med, lower=True)
@@ -1213,8 +1251,10 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             if sc_per_1k is not None:
                 _hwm_mark(wid, "sc_per_1k", sc_per_1k)
             scores.extend([(s_fr, 0.35), (s_sc, 0.25), (s_ef, 0.20)])
+            f10_p = float(freshness.get("fresh_10m_pct") or 0.0)
+            f20_p = float(freshness.get("fresh_20m_pct") or 0.0)
             kpis = [
-                {"k": "Galaxy Freshness", "v": "%.1fm med" % g_med, "sub": "%.0f%% <20m | %s" % (freshness["fresh_20m_pct"], _fmt_frontier("%.0fm" % par_med, hwm_med, br_fr, "m")), "score": round(s_fr), "breakout": br_fr},
+                {"k": "Galaxy Fresh (20m/10m)", "v": "%.1fm med" % g_med, "sub": "%.0f%% <=20m (Med) | %.0f%% <=10m (High)" % (f20_p, f10_p), "score": round(s_fr), "breakout": br_fr},
                 {"k": "Surveys & Scans / h", "v": "%.1f/h" % scans_h, "sub": "%d scans | %s" % (wr["scans"], _fmt_frontier("%.0f/h" % par_sc, hwm_sc, br_sc, "/h")), "score": round(s_sc), "breakout": br_sc},
                 {"k": "Scans / 1k Fuel", "v": ("%.1f" % sc_per_1k) if sc_per_1k is not None else "--", "sub": "%s fuel | %s" % (format(int(fuel_h), ","), _fmt_frontier("%.0f" % par_ef, hwm_ef, br_ef)), "score": round(s_ef), "breakout": br_ef},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},
@@ -1400,7 +1440,22 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
         "host_threads": host_running_count,
         "galaxy_median_min": freshness["median_min"],
         "galaxy_avg_min": freshness["avg_min"],
+        "fresh_10m_pct": float(freshness.get("fresh_10m_pct") or 0.0),
         "fresh_20m_pct": freshness["fresh_20m_pct"],
+        "freshness_tier": freshness.get("freshness_tier") or _freshness_tier(freshness["median_min"]),
+        "fuel_feedstock_h": round(
+            max(w_runs["3E"]["ore_units"] / span_h, float((mining_seg.get("3E") or {}).get("units_h") or 0.0))
+            + max(w_runs["3D"]["ore_units"] / span_h, float((mining_seg.get("3D") or {}).get("units_h") or 0.0)),
+            1,
+        ),
+        "network_rev_h": round(
+            float(st_ops.get("tourism_revenue_h") or 0.0)
+            + float(st_ops.get("refuel_revenue_h") or 0.0)
+            + float(st_ops.get("station_revenue_h") or 0.0)
+            if (float(st_ops.get("station_revenue_h") or 0.0) <= 0.0)
+            else float(st_ops.get("station_revenue_h") or 0.0),
+            1,
+        ),
         "bunker_avg_pct": infra["bunker_avg_pct"],
         "supply_sla_pct": infra["supply_sla_pct"],
         "bursar_stations_occupied": bursar_occ,
@@ -1644,8 +1699,47 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
     seat_pct_1k = round(100.0 * seated_n / 1000.0, 1)
     emp_pct = round(100.0 * (own_stations + own_outposts) / 13.0, 1)
     g_med = float((freshness or {}).get("median_min") or 99.0)
+    g_f20 = float((freshness or {}).get("fresh_20m_pct") or 0.0)
+    g_f10 = float((freshness or {}).get("fresh_10m_pct") or 0.0)
     r_med = float((freshness or {}).get("rival_frontier_median_min") or 99.0)
-    intel_sc, intel_br = _score_open_ended_low(g_med, 10.0, warn=35.0)
+    intel_sc, intel_br = _score_freshness_2tier(g_med)
+
+    # Fuel Engine (min cost / max fuel output) & Network Upsell Flywheel (tax/rent/tourism/fees per fuel)
+    fuel_feed_h = float(fl_ref.get("fuel_feedstock_h") or 0.0)
+    paid_fuel_ref = float(fl_ref.get("paid_fuel_h") or 0.0)
+    # 1 unit of water_ice/H2/plasma feedstock yields ~25-100 station fuel units via peroxide/catalytic/plasma chains;
+    # use conservative 10x fuel-equivalent conversion for harvested feedstock until direct peroxide synthesis logs ramp.
+    fuel_eq_h = fuel_feed_h * 10.0
+    fuel_unit_cr = round(paid_fuel_ref / fuel_eq_h, 2) if fuel_eq_h >= 100.0 else (round(paid_fuel_ref / max(1.0, paid_fuel_ref / 4.0), 2) if paid_fuel_ref > 0 else 0.0)
+    # Score: <=1.0 cr/u = 100 (Target), <=0.50 cr/u = 120+ APEX (Peroxide mastery!)
+    if fuel_eq_h >= 100.0 and fuel_unit_cr > 0.0:
+        if fuel_unit_cr <= 0.50:
+            fuel_eng_sc = round(120.0 + min(30.0, 20.0 * math.log(0.50 / max(0.05, fuel_unit_cr))), 1)
+            fuel_eng_br = True
+        elif fuel_unit_cr <= 1.00:
+            fuel_eng_sc = round(100.0 + 20.0 * (1.00 - fuel_unit_cr) / 0.50, 1)
+            fuel_eng_br = False
+        else:
+            fuel_eng_sc = round(_score_band(fuel_unit_cr, good=1.0, warn=4.0, higher_better=False) or 0.0, 1)
+            fuel_eng_br = False
+    else:
+        fuel_eng_sc, fuel_eng_br = 0.0, False
+
+    net_rev_h = float(fl_ref.get("network_rev_h") or 0.0)
+    if net_rev_h <= 0.0 and conn is not None:
+        try:
+            _tbls_nu = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "station_revenue_log" in _tbls_nu:
+                _s24 = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM station_revenue_log WHERE t >= ?", (int(time.time() - 86400),)).fetchone()[0] or 0
+                net_rev_h = round(float(_s24) / 24.0, 1)
+        except Exception:
+            pass
+    # Upsell yield: network revenue / h vs fleet fuel spend / h (target 1.0x self-funding -> 5.0x+ monopoly flywheel)
+    upsell_mult = round(net_rev_h / max(1.0, paid_fuel_ref), 2) if paid_fuel_ref >= 100.0 else 0.0
+    upsell_par_h = 100000.0
+    upsell_sc, upsell_br = _score_open_ended(net_rev_h, upsell_par_h, warn_ratio=0.15)
+    if upsell_mult >= 2.0:
+        upsell_sc = round(max(upsell_sc, 100.0 + min(45.0, 25.0 * math.log(upsell_mult / 2.0))), 1)
     ebit_sc = float(fl_ref.get("core_ebit_score") or 0.0)
     ebit_h = float(fl_ref.get("core_ebit_h") or 0.0)
     ebit_par = float(fl_ref.get("core_ebit_par_h") or 150000.0)
@@ -1692,6 +1786,24 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
             "score": round(tca_sc, 1), "status": _status_from_score(tca_sc),
         },
         {
+            "id": "SG-FUEL-ENGINE", "sg": "SG4", "title": "Fuel Engine", "group": "economics",
+            "value": ("%.2f cr/u" % fuel_unit_cr) if fuel_eq_h >= 100.0 else "--",
+            "target": "<=1.0 / <=0.5 cr/u",
+            "sub": "%s fuel-eq/h | spend %s/h" % (_fmt_m(fuel_eq_h), _fmt_m(paid_fuel_ref)),
+            "pct": round(min(100.0, 100.0 * 1.0 / max(0.25, fuel_unit_cr)), 1) if fuel_eq_h >= 100.0 and fuel_unit_cr > 0 else 0.0,
+            "score": round(fuel_eng_sc, 1), "status": _status_from_score(fuel_eng_sc),
+            "breakout": bool(fuel_eng_br),
+        },
+        {
+            "id": "SG-NET-UPSELL", "sg": "SG1", "title": "Network Upsell", "group": "economics",
+            "value": "+%s/h (%.2fx)" % (_fmt_m(net_rev_h), upsell_mult),
+            "target": "+100k/h | 2x+ fuel",
+            "sub": "Tourism + Tax + Rent + Fees",
+            "pct": round(min(100.0, 100.0 * net_rev_h / upsell_par_h), 1),
+            "score": round(upsell_sc, 1), "status": _status_from_score(upsell_sc),
+            "breakout": bool(upsell_br),
+        },
+        {
             "id": "SG-SEATING", "sg": "SG2", "title": "Seats", "group": "infrastructure",
             "value": "%d / 1k" % seated_n,
             "target": "500 / 1,000",
@@ -1720,11 +1832,11 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
             "pct": emp_pct, "score": emp_pct, "status": _status_from_score(emp_pct),
         },
         {
-            "id": "SG-INTEL", "sg": "SG5", "title": "Intel", "group": "infrastructure",
-            "value": "%.1fm" % g_med,
-            "target": "<=10m med",
-            "sub": "rivals %.1fm" % r_med,
-            "pct": round(min(100.0, 100.0 * 10.0 / max(1.0, g_med)), 1),
+            "id": "SG-INTEL", "sg": "SG5", "title": "Intel Fresh", "group": "infrastructure",
+            "value": "%.1fm (%.0f%%<20m)" % (g_med, g_f20),
+            "target": "50% <=20m / <=10m",
+            "sub": "<10m %.0f%% | rivals %.1fm" % (g_f10, r_med),
+            "pct": round(min(100.0, 100.0 * 20.0 / max(1.0, g_med)), 1),
             "score": round(intel_sc or 0.0, 1), "status": _status_from_score(intel_sc),
             "breakout": bool(intel_br),
         },
