@@ -9,5 +9,14 @@
  "max_ships": 1,
  "min_left": {
   "energy_crystal": 750
+ },
+ "measured": {
+  "date": "2026-11-29",
+  "runs": 1,
+  "minutes": 33,
+  "credits_per_run": -710,
+  "cph_per_ship": -1290,
+  "hours": 12,
+  "last_run": "2026-11-29T04:11:38Z"
  }
 }
