@@ -48,8 +48,9 @@
     "instant_hit_bid_ratio": 0.8,
     "respect_reserve": true,
     "sell_faction_storage": true,
-    "stale_step_minutes": 2,
-    "stale_step_pct": 0.1
+    "stale_step_minutes": 5,
+    "stale_step_pct": 0.08,
+    "max_sell_fair_mult": 2.0
   },
   "exclude_stations": [
     "428b353757ef4100317abd39cbdb79bf"

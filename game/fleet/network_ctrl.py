@@ -145,7 +145,7 @@ def cmd_network(data_dir=DATA_DEFAULT, repo_root=REPO_DEFAULT, include_rivals=Tr
     fuel_eq_h = feed_h * 10.0
     paid_f = float(fl24.get("paid_fuel_h") or 0.0)
     unit_cr = round(paid_f / fuel_eq_h, 2) if fuel_eq_h >= 100.0 else None
-    bnk_pct = float(infra.get("bunker_avg_pct") or 0.0)
+    bnk_pct = float(fl24.get("bunker_avg_pct") or infra.get("bunker_avg_pct") or 0.0)
     dry_n = int(fl24.get("stranded_zero_fuel") or 0)
     own_st_prices = [r["refuel_price_each"] for r in own_rows if r["kind"] == "station" and r["refuel_price_each"] is not None]
     min_pub = min(own_st_prices) if own_st_prices else None
@@ -222,7 +222,7 @@ def cmd_network(data_dir=DATA_DEFAULT, repo_root=REPO_DEFAULT, include_rivals=Tr
 
     wh_cnt = 0
     if conn is not None and "places" in tbls:
-        wh_cnt = conn.execute("SELECT COUNT(*) FROM places WHERE kind='wormhole' OR poi LIKE 'wh_%'").fetchone()[0]
+        wh_cnt = conn.execute("SELECT COUNT(*) FROM places WHERE kind='wormhole' OR poi LIKE 'wh\\_entrance\\_%' ESCAPE '\\' OR poi LIKE 'wh\\_exit\\_%' ESCAPE '\\'").fetchone()[0]
     lines.append("  Charted Wormholes in read.db: %d" % int(wh_cnt or 0))
 
     # 5. Competitor Station Pricing & Tourism Benchmark

@@ -3,13 +3,13 @@
   "exclude_strongholds": true,
   "max_jumps_pickup": 16,
   "max_jumps_delivery": 32,
-  "min_cr_per_jump": 80,
-  "min_total_profit": 400,
+  "min_cr_per_jump": 250,
+  "min_total_profit": 1800,
   "max_collateral": 25000,
   "fuel_reserve_cr": 3000,
-  "max_book_age_minutes": 30,
+  "max_book_age_minutes": 20,
   "max_buy_spend_cr": 25000,
-  "min_margin_pct": 0.15,
+  "min_margin_pct": 0.3,
   "partners_first": true,
   "lanes": [
     "active_freight",
@@ -34,7 +34,7 @@
   "enabled": true,
   "arb_bid_depth_cap": 0.5,
   "min_arb_bid_qty": 15,
-  "liquidate_min_revenue_cr": 300,
+  "liquidate_min_revenue_cr": 1200,
   "allow_faction_surplus_liquidation": true,
   "allow_calm_buywall_dest": true,
   "buywall_min_bid": 15,
@@ -142,7 +142,9 @@
       "raw_xeno_meat": 240,
       "whale_blubber": 240,
       "nitrogen_bladder": 80,
-      "liquid_hydrogen": 400
+      "liquid_hydrogen": 400,
+      "coolant": 120,
+      "catalytic_scrubber_cartridge": 120
     }
   },
   "hub_upkeep_max_unit_price": {
@@ -151,9 +153,9 @@
     "circuit_board": 0,
     "hull_patch": 350,
     "repair_kit": 400,
-    "flex_polymer": 0,
+    "flex_polymer": 280,
     "copper_wiring": 250,
-    "power_cell": 0,
+    "power_cell": 450,
     "superconductor": 450,
     "reinforced_glass": 0,
     "armor_plate": 350,
@@ -238,7 +240,9 @@
     "raw_xeno_meat": 50,
     "whale_blubber": 80,
     "nitrogen_bladder": 80,
-    "liquid_hydrogen": 100
+    "liquid_hydrogen": 100,
+    "coolant": 350,
+    "catalytic_scrubber_cartridge": 450
   },
   "hub_bunker_fuel_targets": {
     "outpost": 50000,
@@ -347,5 +351,7 @@
     "water_ice",
     "hydrogen_gas",
     "plasma_gas"
-  ]
+  ],
+  "hub_upkeep_max_fair_mult": 1.05,
+  "hub_upkeep_crit_fair_mult": 1.25
 }

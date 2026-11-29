@@ -58,7 +58,9 @@ import fcntl
 import json
 import os
 import pathlib
+import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -100,9 +102,76 @@ def say(text):
         pass
 
 
+def ship_file_name(pilot_name):
+    return (re.sub(r'[^A-Za-z0-9_.-]', '_', str(pilot_name or ''))[:60] or 'pilot') + '.json'
+
+
+def load_ship_doc(data_dir, pilot_name):
+    sdir = Path(data_dir) / 'fleet' / 'ships'
+    for fname in (ship_file_name(pilot_name), f'{pilot_name}.json'):
+        fp = sdir / fname
+        if fp.is_file():
+            try:
+                doc = json.loads(fp.read_text(encoding='utf-8'))
+                if isinstance(doc, dict):
+                    return doc
+            except (OSError, ValueError):
+                pass
+    return None
+
+
+def is_station_denied(data_dir, base_id, now_t=None, ttl_s=43200.0):
+    if not base_id:
+        return False
+    now_t = time.time() if now_t is None else float(now_t)
+    dp = Path(data_dir) / 'fleet' / 'denied_stations.json'
+    if not dp.is_file():
+        return False
+    try:
+        doc = json.loads(dp.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(doc, dict):
+        return False
+    rec = doc.get(str(base_id))
+    if isinstance(rec, (int, float)):
+        return (now_t - float(rec)) < ttl_s
+    if isinstance(rec, dict):
+        return (now_t - float(rec.get('at') or 0.0)) < ttl_s
+    return False
+
+
+def mark_station_denied(data_dir, base_id, reason='access_denied', now_t=None, ttl_s=43200.0):
+    if not base_id:
+        return
+    now_t = time.time() if now_t is None else float(now_t)
+    fdir = Path(data_dir) / 'fleet'
+    fdir.mkdir(parents=True, exist_ok=True)
+    dp = fdir / 'denied_stations.json'
+    lp = fdir / 'denied_stations.lock'
+    with open(lp, 'w', encoding='ascii') as lfh:
+        fcntl.flock(lfh, fcntl.LOCK_EX)
+        try:
+            try:
+                doc = json.loads(dp.read_text(encoding='utf-8')) if dp.is_file() else {}
+            except (OSError, ValueError):
+                doc = {}
+            if not isinstance(doc, dict):
+                doc = {}
+            cleaned = {}
+            for k, v in doc.items():
+                at_t = float(v.get('at') or 0.0) if isinstance(v, dict) else (float(v) if isinstance(v, (int, float)) else 0.0)
+                if (now_t - at_t) < ttl_s:
+                    cleaned[str(k)] = v
+            cleaned[str(base_id)] = {'at': int(now_t), 'reason': str(reason)[:80]}
+            write_json(dp, cleaned)
+        finally:
+            fcntl.flock(lfh, fcntl.LOCK_UN)
+
+
 def write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+    tmp = path.with_name(f'{path.name}.{os.getpid()}.{threading.get_ident()}.tmp')
     tmp.write_text(json.dumps(value, separators=(',', ':')), encoding='utf-8')
     os.replace(tmp, path)
 
@@ -147,16 +216,25 @@ def free_from_battle():
     return False
 
 
+LAST_GOAL_ERR = ''
+
+
 def goal(kind, options):
+    global LAST_GOAL_ERR
+    LAST_GOAL_ERR = ''
     d = {}
     for _attempt in range(4):
         status, d = call(f'/accounts/{P}/goal', {'type': kind, 'options': options})
         if status == 200 and d.get('success'):
             return True
         _err = str(d.get('message') or d.get('error') or '').lower()
+        LAST_GOAL_ERR = _err
         if 'in_battle' in _err.replace(' ', '_'):
             free_from_battle()                                               # then the next try
-        elif 'already pending' in _err or 'already being processed' in _err:
+            continue
+        if any(k in _err for k in ('access denied', 'insufficient fuel', 'forbidden', 'unauthorized', 'cannot dock', 'not docked')):
+            break                                                            # permanent failure: do not waste 2+ min retrying
+        if 'already pending' in _err or 'already being processed' in _err:
             time.sleep(11.0)
             continue
         time.sleep(12.0)
@@ -459,13 +537,25 @@ def refuel_hops(lanes, here, target, onward, stations, tank, max_fuel, ship, fp,
 def station_dock_needed(data, base_id, ship_doc, cur_fuel, now_t=None, bursar_claims=None):
     """Return True only if the scout actually needs fuel OR the station's market/mission cache is stale."""
     now_t = time.time() if now_t is None else float(now_t)
+    _dp = Path(data) / 'fleet' / 'denied_stations.json'
+    if base_id and _dp.is_file():
+        try:
+            _dd = json.loads(_dp.read_text(encoding='utf-8'))
+            _rec = _dd.get(str(base_id)) if isinstance(_dd, dict) else None
+            _at = float(_rec.get('at') or 0.0) if isinstance(_rec, dict) else (float(_rec) if isinstance(_rec, (int, float)) else 0.0)
+            if _at > 0.0 and (now_t - _at) < 43200.0:
+                return False
+        except (OSError, ValueError):
+            pass
     max_f = (ship_doc or {}).get('max_fuel') if isinstance(ship_doc, dict) else None
-    if cur_fuel is None or not isinstance(max_f, (int, float)) or max_f <= 0 or float(cur_fuel) < 0.55 * float(max_f):
+    if cur_fuel is None or not isinstance(max_f, (int, float)) or max_f <= 0 or float(cur_fuel) < 0.45 * float(max_f):
         return True
     mkt_p = Path(data) / 'market' / f'{base_id}.json'
     mis_p = Path(data) / 'missions' / f'{base_id}.json'
     mkt_age = (now_t - mkt_p.stat().st_mtime) if mkt_p.is_file() else 1e9
     mis_age = (now_t - mis_p.stat().st_mtime) if mis_p.is_file() else 1e9
+    _b_lo = str(base_id or '').strip().lower()
+    is_player = len(_b_lo) == 32 and all(ch in '0123456789abcdef' for ch in _b_lo)
     if bursar_claims is None:
         try:
             bc_p = Path(data) / 'fleet' / 'bursar_claims.json'
@@ -473,9 +563,16 @@ def station_dock_needed(data, base_id, ship_doc, cur_fuel, now_t=None, bursar_cl
         except (OSError, ValueError):
             bursar_claims = {}
     has_bursar = isinstance(bursar_claims, dict) and str(base_id) in bursar_claims
-    if has_bursar and mkt_age < 300.0 and mis_age < 3600.0:
+    if is_player:
+        # Player stations carry 0 NPC missions; never dock redundantly for mission board or fresh market
+        if has_bursar and mkt_age < 600.0:
+            return False
+        if mkt_age < 1800.0:
+            return False
+        return True
+    if has_bursar and mkt_age < 600.0 and mis_age < 7200.0:
         return False
-    if mkt_age < 1200.0 and mis_age < 3600.0:
+    if mkt_age < 1800.0 and mis_age < 7200.0:
         return False
     return True
 
@@ -576,10 +673,10 @@ def strongholds():
 
 def ship_system():
     """The system the pilot's live file (data/fleet/ships/<pilot>.json) places it in, or None."""
-    try:
-        return str(json.loads((DATA / 'fleet' / 'ships' / f'{pilot}.json').read_text(encoding='utf-8')).get('system') or '') or None
-    except (OSError, ValueError, AttributeError):
-        return None
+    doc = load_ship_doc(DATA, pilot)
+    if isinstance(doc, dict) and doc.get('system'):
+        return str(doc.get('system'))
+    return None
 
 
 def chart():
@@ -705,6 +802,9 @@ def read_system(sid):
                 far = save_remote_books(_bid)
                 if far:
                     say(f'from {_bid}: {far} books of other stations read from afar (view_market base_id)')
+            elif any(k in LAST_GOAL_ERR for k in ('access denied', 'forbidden', 'unauthorized')):
+                mark_station_denied(DATA, _bid, reason=LAST_GOAL_ERR)
+                say(f'cached denied station {_bid} for 12h (skipping future dock attempts)')
     write_json(DATA / 'scouting' / f'{sid}.json', scouting)
     write_json(DATA / 'wildlife' / f'{sid}.json', wildlife)
     with open(DATA / 'wildlife' / 'history.jsonl', 'a', encoding='utf-8') as fh:      # herds and deposits over time: what regrows, and how fast
@@ -743,13 +843,9 @@ if ROUTE_ID:
         ROUTE = {}
 CHAIN = int(ROUTE.get('chain') or 0) if ROUTE.get('kind') == 'census' and isinstance(ROUTE.get('chain'), int) else 0
 REACH = int(ROUTE.get('chain_jumps') or 2) if isinstance(ROUTE.get('chain_jumps', 2), int) else 2
-try:                                                           # a survey scanner aboard: survey each system read
-    _ship_f = json.loads((DATA / 'fleet' / 'ships' / f'{pilot}.json').read_text(encoding='utf-8'))
-    SCANNER = scanner_fitted(_ship_f)
-    CLOAK = cloak_fitted(_ship_f)
-except (OSError, ValueError):
-    SCANNER = False
-    CLOAK = False
+_ship_f = load_ship_doc(DATA, pilot)                           # a survey scanner aboard: survey each system read
+SCANNER = scanner_fitted(_ship_f) if _ship_f else False
+CLOAK = cloak_fitted(_ship_f) if _ship_f else False
 
 places = creatures_total = 0
 last_station = None
@@ -764,12 +860,9 @@ try:
 except Exception:
     OWNED_FUEL_BASES = set()
 import fuelplan as _fp
-SHIP_DOC = None
-try:                                                           # home: the pilot's own capital, not ours for all
-    SHIP_DOC = json.loads((DATA / 'fleet' / 'ships' / f'{pilot}.json').read_text(encoding='utf-8'))
+SHIP_DOC = _ship_f or load_ship_doc(DATA, pilot)
+if isinstance(SHIP_DOC, dict):                                 # home: the pilot's own capital, not ours for all
     HOME = home_of(SHIP_DOC, STATIONS, HOME)
-except (OSError, ValueError):
-    SHIP_DOC = None
 if HOME['systemId'] != 'nexus_prime':                          # the way home counts to that capital
     HOME_JUMPS = jumps(LANES, HOME['systemId'], 99)
 _PJ = _fp.ship_jump_cost(SHIP_DOC)
@@ -797,7 +890,7 @@ if _fp.fuel_short(TANK, WAY, ship=SHIP_DOC):                     # never fly out
         HERE = ship_system() or HERE
         WAY2 = jumps(LANES, HERE, 99).get(system_id) if HERE else None
         WAY = None if WAY2 is None else WAY2 + ON
-    if not STOPS or _fp.fuel_short(TANK, WAY, ship=SHIP_DOC):
+    if not STOPS or _fp.fuel_short(TANK, WAY, ship=SHIP_DOC) or (TANK is not None and TANK <= 2):
         write_row(system_id, STARTED, WALLET_BEFORE, wallet(), 0, 0, [f'fuel {TANK} short for {system_id}: not flown'])
         print(f'RESULT {pilot}: {system_id}: not flown, fuel {TANK} short of the way there and on to fuel', flush=True)
         sys.exit(0)

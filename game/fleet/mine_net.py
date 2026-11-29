@@ -913,7 +913,13 @@ def score_belt_candidates(pilot_info, world, policy, claims, cooldowns, now_t=No
         _def_ov_u = int(policy.get("deficit_skip_overstock_units") or 0)
         _def_ov_b = float(policy.get("deficit_skip_overstock_max_bid") or 12.0)
         _held_def_chk = int((world.get("held") or {}).get(res, 0))
-        _overstocked_cheap = bool(_def_ov_u > 0 and _held_def_chk >= _def_ov_u and _mkt_bid_chk < _def_ov_b)
+        _def_min_depth = int(policy.get("deficit_min_bid_depth") or 0)
+        _mkt_real_depth = int(mkt[3]) if (mkt and len(mkt) > 3) else 0
+        _thin_fake_bid = bool(_def_min_depth > 0 and _held_def_chk >= 10000 and _mkt_real_depth < _def_min_depth)
+        _overstocked_cheap = bool(
+            (_def_ov_u > 0 and _held_def_chk >= _def_ov_u and _mkt_bid_chk < _def_ov_b)
+            or _thin_fake_bid
+        )
         is_deficit = bool(
             policy.get("prioritize_needs", True)
             and res in shortages
@@ -943,7 +949,7 @@ def score_belt_candidates(pilot_info, world, policy, claims, cooldowns, now_t=No
             policy.get("craft_demand_tier", True)
             and _craft_need > 0
             and not is_deficit
-            and _held_chk < max(1500, int(_real_mkt_q * 0.85) + min(_craft_need, 3000))
+            and _held_chk < max(1500, int(_real_mkt_q * 0.85) + min(_craft_need, 10000))
         )
         _hv_mkt_ok = bool(mkt and float(mkt[0] or 0) >= float(policy.get("high_value_market_min_bid") or 25.0) and int(mkt[1] or 0) > 0)
         is_full = bool(skip_full and res in full_items and not is_deficit and not is_craft and not _hv_mkt_ok)
@@ -1023,7 +1029,10 @@ def score_belt_candidates(pilot_info, world, policy, claims, cooldowns, now_t=No
             uval = max(1.0, _live_b) if _live_b > 0 else 1.0
             _held_u = int((world.get("held") or {}).get(res, 0))
             _bloated = (_held_u >= 25000 and uval < 12.0) or (res in full_items)
-            _hard_glut = (_held_u >= int(policy.get("hard_glut_skip_units") or 200000) and uval < 10.0)
+            _hg_units = int(policy.get("hard_glut_skip_units") or 200000)
+            _hg_max_b = float(policy.get("hard_glut_max_bid") or 10.0)
+            _hg_no_depth = bool(mkt is None or int(mkt[1] or 0) <= 0)
+            _hard_glut = (_held_u >= _hg_units and (uval <= _hg_max_b or _hg_no_depth))
             tier_mult = 0.005 if _hard_glut else (0.05 if _bloated else 0.35)
         if tier == "market" and not policy.get("market_tier", True):
             continue

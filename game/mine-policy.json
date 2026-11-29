@@ -23,7 +23,7 @@
   "prioritize_needs": true,
   "skip_full_reserves": true,
   "allow_xp_fallback": true,
-  "xp_fallback_max_jumps": 4,
+  "xp_fallback_max_jumps": 6,
   "deposit_mode": "faction",
   "gift_surplus_to_trader": true,
   "priority_resources": [],
@@ -74,7 +74,7 @@
   "scarce_min_real_cash": 150000,
   "allow_adaptive_relocate": true,
   "relocate_max_jumps": 40,
-  "scarce_max_jumps": 8,
+  "scarce_max_jumps": 9,
   "scarce_max_station_jumps": 7,
   "pirate_battle_avoid_hours": 2.0,
   "_trinity_500_note": "2026-11-26: Enabled 5-wing specialization (3A Precision, 3B Bulk, 3C Deep-Core/Rad, 3D Gas, 3E Ice), allow_xp_fallback=true for fast P10, 5-empire deposit hubs, and automatic Target-system-not-found cooldown.",
@@ -94,5 +94,7 @@
   "bulk_deficit_min_bid": 20.0,
   "deficit_skip_overstock_units": 100000,
   "deficit_skip_overstock_max_bid": 12.0,
-  "_3b_bulk_opt_note": "2026-11-28 (Trinity, Suggi approved): Pivoted 3B Ore Bulk off 1 cr overstocked iron/copper/carbon_ore (376k+ held; rivals dump @ 1-5 cr) onto titanium/silicon/nickel/lead/aluminum_ore via bulk_deficit_min_bid=20, overstock guard (>=100k & <12 cr), 7J/6J standard reach, 8J/7J scarce, 10J/8J mega, 5% standard / 0.2% scarce floor."
+  "_3b_bulk_opt_note": "2026-11-28 (Trinity, Suggi approved): Pivoted 3B Ore Bulk off 1 cr overstocked iron/copper/carbon_ore (376k+ held; rivals dump @ 1-5 cr) onto titanium/silicon/nickel/lead/aluminum_ore via bulk_deficit_min_bid=20, overstock guard (>=100k & <12 cr), 7J/6J standard reach, 8J/7J scarce, 10J/8J mega, 5% standard / 0.2% scarce floor.",
+  "hard_glut_max_bid": 12.0,
+  "deficit_min_bid_depth": 20
 }

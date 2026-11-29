@@ -323,5 +323,21 @@ class TestSmartStationDockSkip(unittest.TestCase):
             self.assertTrue(sdn(td, "b1", {"max_fuel": 100}, 40, now_t=now_t, bursar_claims={}))
             self.assertTrue(sdn(td, "b_missing", {"max_fuel": 100}, 90, now_t=now_t, bursar_claims={}))
 
+
+    def test_denied_station_and_player_station_skip(self):
+        (sdn,) = load("station_dock_needed")
+        now_t = time.time()
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "fleet").mkdir(parents=True)
+            (Path(td) / "market").mkdir(parents=True)
+            (Path(td) / "fleet" / "denied_stations.json").write_text(
+                json.dumps({"locked_priv": {"at": int(now_t)}}), encoding="ascii"
+            )
+            self.assertFalse(sdn(td, "locked_priv", {"max_fuel": 100}, 20, now_t=now_t, bursar_claims={}))
+            pbase = "a" * 32
+            (Path(td) / "market" / f"{pbase}.json").write_text("{}", encoding="ascii")
+            self.assertFalse(sdn(td, pbase, {"max_fuel": 100}, 70, now_t=now_t, bursar_claims={}))
+
+
 if __name__ == "__main__":
     unittest.main()

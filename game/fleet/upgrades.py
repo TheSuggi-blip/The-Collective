@@ -760,7 +760,10 @@ def _gate_dock(gate_mod, pilot, sys_id, poi_id, base_id, timeout=65, data_dir=No
         return _gate_dock_once(gate_mod, pilot, sys_id, poi_id, base_id, timeout=timeout)
     if not isinstance(ship, dict) or not ship.get("modules"):
         try:
-            _sf = Path(data_dir) / "fleet" / "ships" / (pilot + ".json")
+            _sfn = (re.sub(r"[^A-Za-z0-9_.-]", "_", str(pilot or ""))[:60] or "pilot") + ".json"
+            _sf = Path(data_dir) / "fleet" / "ships" / _sfn
+            if not _sf.is_file():
+                _sf = Path(data_dir) / "fleet" / "ships" / (pilot + ".json")
             if _sf.is_file():
                 _sdoc = json.loads(_sf.read_text(encoding="utf-8"))
                 if isinstance(_sdoc, dict):

@@ -233,9 +233,13 @@ def fuel_first(game, data):
     way = None if there is None or leg is None else there + leg
     ship_doc = None
     try:
-        sp = os.path.join(data, 'fleet', 'ships', f'{pilot}.json')
-        if os.path.isfile(sp):
-            ship_doc = json.load(open(sp, encoding='utf-8'))
+        import re as _re_h
+        _sfn = (_re_h.sub(r'[^A-Za-z0-9_.-]', '_', str(pilot or ''))[:60] or 'pilot') + '.json'
+        for _cand_fn in (_sfn, f'{pilot}.json'):
+            sp = os.path.join(data, 'fleet', 'ships', _cand_fn)
+            if os.path.isfile(sp):
+                ship_doc = json.load(open(sp, encoding='utf-8'))
+                break
     except Exception:
         ship_doc = None
     fuel, size = tank()
@@ -603,6 +607,13 @@ if not SHORT and not REPAIR_FIRST and goal('navigate-to-system', {'targetSystemI
             prey = [c for c in near.get('creatures') or [] if isinstance(c, dict) and c.get('role') == 'grazer' and not c.get('in_combat')
                     and not foreign_ranched(c)
                     and (species is None or c.get('species') in species) and (c.get('max_hull') or c.get('hull') or 0) <= max_prey_hull]
+            if not prey and species is not None:
+                # Fallback: if target species is already in combat/wiped, hunt another safe free grazer at this same POI (0 extra fuel)
+                alt_prey = [c for c in near.get('creatures') or [] if isinstance(c, dict) and c.get('role') == 'grazer' and not c.get('in_combat')
+                            and not foreign_ranched(c) and (c.get('max_hull') or c.get('hull') or 0) <= max_prey_hull]
+                if len(alt_prey) > max(0, KEEP_HERD):
+                    prey = alt_prey
+                    say(f'target species busy/gone; switching to fallback grazer at same POI ({len(prey)} safe targets)')
             if not prey:
                 say(f'no free grazer here (creatures listed: {near.get("creature_count")}; another faction ranches {len(ranched)})')
                 if ranched and 'foreign ranch left alone' not in notes:

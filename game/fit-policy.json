@@ -76,7 +76,7 @@
     "shipboard_sickbay": 11000,
     "remote_armor_repairer_i": 3500,
     "repair_arm": 2000,
-    "refueling_pump": 3500,
+    "refueling_pump": 5000,
     "ship_maintenance_bay": 30000,
     "target_painter_i": 4000,
     "target_painter_ii": 8500,
@@ -1493,7 +1493,7 @@
           ]
         },
         "fuel_tanker": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -1543,7 +1543,13 @@
           "ship_scanner_ii",
           "cargo_expander_i",
           "cargo_expander_ii",
-          "cargo_expander_iii"
+          "cargo_expander_iii",
+          "expanded_fuel_tank"
+        ],
+        "fuel_tanker": [
+          "cargo_expander_i",
+          "mining_laser_i",
+          "ship_scanner_i"
         ]
       }
     },
@@ -1749,9 +1755,9 @@
           "min_tier": 0,
           "defense": [],
           "utility": [
+            "anomaly_detector",
             "cloaking_device_i",
-            "fuel_optimizer",
-            "anomaly_detector"
+            "fuel_optimizer"
           ]
         },
         "intel_recon_t1": {
@@ -1789,14 +1795,14 @@
             "damage_control_system"
           ],
           "utility": [
-            "phase_cloaking_device",
-            "cloaking_device_ii",
-            "cloaking_device_i",
             "deep_core_survey_scanner",
             "survey_scanner_ii",
             "survey_scanner_i",
             "anomaly_detector",
             "fuel_optimizer",
+            "phase_cloaking_device",
+            "cloaking_device_ii",
+            "cloaking_device_i",
             "ship_scanner_iii",
             "ship_scanner_ii",
             "expanded_fuel_tank"

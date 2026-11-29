@@ -707,6 +707,18 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
             _buy_allowed = (iid == "fuel_cell") or (_tr_floor <= 0) or (not isinstance(_tr_now, (int, float))) or (float(_tr_now) >= _tr_floor)
             if chosen is None and max_spend >= 200 and _buy_allowed:
                 cap_p = float(max_prices.get(iid) or 0)
+                _upk_fair_mult = float(policy.get("hub_upkeep_max_fair_mult") or 0.0)
+                if cap_p > 0 and _upk_fair_mult > 0.0:
+                    try:
+                        import market_guard as _mg_upk
+                        _upk_fp_rec = (_mg_upk.load_fair_prices(data) or {}).get(iid)
+                        _upk_fv = float(_upk_fp_rec.get("fair_price") if isinstance(_upk_fp_rec, dict) else (_upk_fp_rec or 0.0))
+                        if _upk_fv >= 10.0:
+                            _is_crit_upk = iid in ("fuel_cell", "coolant", "catalytic_scrubber_cartridge", "flex_polymer", "copper_wiring", "power_cell", "steel_plate", "circuit_board", "hull_patch", "repair_kit")
+                            _mult_eff = float(policy.get("hub_upkeep_crit_fair_mult") or max(_upk_fair_mult, 1.25)) if _is_crit_upk else _upk_fair_mult
+                            cap_p = min(cap_p, _upk_fv * _mult_eff)
+                    except Exception:
+                        pass
                 if cap_p > 0:
                     for ask_p, ask_q, oloc in sorted(asks_by_item.get(iid) or [], key=lambda x: x[0]):
                         if ask_p > cap_p:

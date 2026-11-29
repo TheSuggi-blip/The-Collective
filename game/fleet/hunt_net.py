@@ -1324,12 +1324,17 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
         try:
             import kpi_engine as _ke_h
             _hsig = _ke_h.read_kpi_signals(DATA)
-            _hwid = _ke_h.wing_id_of(str(ship_doc.get("wing") or ""), "Military")
+            _hwid = _ke_h.wing_id_of(str(pilot_info.get("wing") or ""), "Military")
             if _hwid in (_hsig.get("tighten_fuel_wings") or []):
-                _h_kpi_m = 1.30
+                _h_kpi_m = 1.45
         except Exception:
             pass
-        fuel_est = 90.0 * _h_kpi_m * (hops + st_hops) * (1.0 + 0.5 * ship_power["tier"])
+        _free_refuel = st_tup[2] in (world.get("owned_bases") or set())
+        _fuel_unit = 45.0 if _free_refuel else 90.0
+        fuel_est = _fuel_unit * _h_kpi_m * (hops + st_hops) * (1.0 + 0.5 * ship_power["tier"])
+        min_roi = float(scfg.get("min_loot_to_fuel_ratio") or 0.0)
+        if min_roi > 0.0 and (hops + st_hops) >= 4 and fuel_est > 0.0 and (loot_est / fuel_est) < min_roi:
+            continue
         score = ((loot_est * fit_mult) - fuel_est) / (1.0 + 0.7 * _h_kpi_m * hops + 0.8 * _h_kpi_m * st_hops)
         if score <= 0.0:
             continue

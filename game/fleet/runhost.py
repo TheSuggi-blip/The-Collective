@@ -403,10 +403,15 @@ class Host:
         ts = time.time() if now is None else float(now)
         watched = {os.path.realpath(__file__)}
         prefix = str(self.fleet) + os.sep
+        _non_runner = frozenset((
+            "kpi_engine.py", "network_ctrl.py", "accounting.py", "collective_mcp.py",
+            "station_pnl.py", "watchdog.py", "scorecard.py", "hive.py",
+        ))
         for module in list(sys.modules.values()):
             path = getattr(module, "__file__", None)
             if isinstance(path, str) and path.startswith(prefix) and os.sep not in path[len(prefix):]:
-                watched.add(path)
+                if os.path.basename(path) not in _non_runner:
+                    watched.add(path)
         changed_name = ""
         for path in sorted(watched):
             try:
@@ -796,6 +801,8 @@ def _run_parent(args, say):
                         except OSError:
                             pass
                         say("retiring worker %d ignored SIGTERM -- sent SIGKILL and unlinked retiring file" % proc.pid)
+                        for _rline in Host(args.fleet, args.data, say=say).recover(skip_live=True):
+                            say(_rline)
                     else:
                         still.append(entry)
                 else:

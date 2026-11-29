@@ -28,6 +28,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -48,11 +49,15 @@ import worldcache as _wc
 _SURVEY_FLAG_CACHE = {}
 
 
+def _ship_file_name(pilot):
+    return (re.sub(r"[^A-Za-z0-9_.-]", "_", str(pilot or ""))[:60] or "pilot") + ".json"
+
+
 def _has_survey_scanner(ship_doc):
     mods = (ship_doc or {}).get("modules") or []
     for m in mods:
-        tid = str((m.get("type") or m.get("type_id") or m.get("name") or "") if isinstance(m, dict) else m).lower().replace(" ", "_")
-        if "survey_scanner" in tid:
+        tid = str((m.get("type") or m.get("type_id") or m.get("id") or m.get("name") or "") if isinstance(m, dict) else m).lower().replace(" ", "_")
+        if "survey_scanner" in tid or "anomaly_detector" in tid:
             return True
     return False
 
@@ -374,10 +379,11 @@ def plan_enroute_path(adj, cur_sys, target_sys, waypoint_scores, avoid=None, max
 
 
 def _load_pilot_ship(data_dir, pilot):
-    sp = Path(data_dir) / "fleet" / "ships" / ("%s.json" % pilot)
-    doc = read_json(sp, None)
-    if isinstance(doc, dict) and doc.get("system"):
-        return doc
+    sdir = Path(data_dir) / "fleet" / "ships"
+    for fname in (_ship_file_name(pilot), "%s.json" % pilot):
+        doc = read_json(sdir / fname, None)
+        if isinstance(doc, dict) and doc.get("system"):
+            return doc
     fl = read_json(Path(data_dir) / "fleet" / "fleet.json", {})
     for s in (fl.get("ships") or []):
         if isinstance(s, dict) and s.get("name") == pilot:
@@ -495,7 +501,13 @@ def pick_and_claim_target(data_dir, pilot, policy, cur_sys=None, done=None, max_
                 lt = last_t.get(sid, 0.0)
                 age_s = (now_t - lt) if lt > 0.0 else 1e9
                 needs_survey = bool(is_surveyor and has_scanner and survey_t.get(sid, 0.0) <= 0.0)
-                eff_min_s = float(policy.get("unsurveyed_7b_min_rescan_minutes") or 15.0) * 60.0 if needs_survey else min_rescan_s
+                is_riv_priority = bool(is_recon and sid in rival_hubs)
+                if needs_survey:
+                    eff_min_s = float(policy.get("unsurveyed_7b_min_rescan_minutes") or 15.0) * 60.0
+                elif is_riv_priority:
+                    eff_min_s = float(policy.get("rival_hub_min_rescan_minutes") or 8.0) * 60.0
+                else:
+                    eff_min_s = min_rescan_s
                 if lt > 0.0 and age_s < eff_min_s:
                     continue
 
@@ -699,9 +711,15 @@ def run_pilot(pilot, minutes=35, policy_path=None, route_id="census-network", da
                 if _fnow <= 5 and _cnow < 200:
                     print("RESULT %s: census_net: stranded/broke (fuel=%s, cr=%s); waiting for wallet/tug rescue" % (pilot, _fnow, _cnow), flush=True)
                     break
-                if _fnow <= 2 and not _dk:
-                    print("RESULT %s: census_net: stranded dry in space (fuel=%s, sys=%s); releasing for tug rescue" % (pilot, _fnow, _sdoc.get("system")), flush=True)
-                    break
+                if _fnow <= 2:
+                    if not _dk:
+                        print("RESULT %s: census_net: stranded dry in space (fuel=%s, sys=%s); releasing for tug rescue" % (pilot, _fnow, _sdoc.get("system")), flush=True)
+                        break
+                    _w_ref = _load_census_world(data, pol).get("refuel_sys") or set()
+                    _cur_s = str(_sdoc.get("system") or "")
+                    if _cur_s and _cur_s not in _w_ref:
+                        print("RESULT %s: census_net: stranded dry at non-refuelable station (fuel=%s, sys=%s); releasing early" % (pilot, _fnow, _cur_s), flush=True)
+                        break
             hop_lim = (chain_j * 2) if legs == 0 else chain_j
             pick = pick_and_claim_target(data, pilot, pol, cur_sys=cur_sys, done=done, max_hops=hop_lim, dry=dry_run)
             if not pick:

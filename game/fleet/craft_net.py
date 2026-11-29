@@ -340,12 +340,14 @@ def pick_craft_job(division, base_id, stored_items, credits, world, policy, skip
     stock_map = world.get("stock_by_item") or {}
     stored = {str(k): int(v or 0) for k, v in (stored_items or {}).items() if int(v or 0) > 0}
     reserve = set(world.get("reserve_items") or ()) if is_trade else set()
-    if reserve:  # rule F24: the Trade lane spends no stored good an open need takes
-        stored = {k: v for k, v in stored.items() if k not in reserve}
+    if reserve:  # rule F24: the Trade lane spends no stored good an open need takes (unless >100k raw glut!)
+        stored = {k: v for k, v in stored.items() if (k not in reserve or int(stock_map.get(k, 0)) >= 100000)}
     allow_buy = bool(sub.get("allow_buy_inputs_docked", policy.get("allow_buy_inputs_docked", True)))
+    _mbs_p = policy.get("max_buy_spend_per_cycle_cr")
+    _mbs_cap = int(_mbs_p) if _mbs_p is not None else 25000
     budget = min(
         max(0, int(credits or 0) - int(policy.get("min_wallet_keep_cr") or 15000)),
-        int(policy.get("max_buy_spend_per_cycle_cr") or 25000),
+        max(0, _mbs_cap),
     )
     max_runs = max(1, int(policy.get("max_runs_per_cycle") or 10))
     est_fee = 0.0  # Realistic hand-craft fee calculated dynamically as 3% of revenue below
@@ -459,7 +461,10 @@ def pick_craft_job(division, base_id, stored_items, credits, world, policy, skip
             _real_demand_q = max(local_bq, gb_q)
             if _real_demand_q > 0 and int(stock_map.get(out_item) or 0) >= max(50, int(_real_demand_q * 0.85)):
                 continue
-            bid, bq = local_bid, local_bq
+            # Ignore scavenger 1-2 cr local bids when galactic verified bid proves >=2.2x value (prevents 1 cr bids from killing 848 cr crafts!)
+            _scav_floor = max(5.0, gb_p * 0.45) if gb_p >= 15.0 else 0.0
+            _usable_local_bid = local_bid if (local_bid >= _scav_floor and local_bq >= min_bq) else 0.0
+            bid, bq = _usable_local_bid, (local_bq if _usable_local_bid > 0 else 0)
             sell_via_ask = False
             # When spending cash on market inputs, REQUIRE a live LOCAL real buyer bid so cash converts back to profit immediately!
             if bid <= 0 or bq < min_bq:

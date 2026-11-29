@@ -81,11 +81,15 @@ def stored(pilot, base):
 
 
 def ship(pilot):
-    try:
-        with open(os.path.join(division.DATA, "fleet", "ships", pilot + ".json"), encoding="utf-8") as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
-        return {}
+    import re as _re_pl
+    _sfn = (_re_pl.sub(r"[^A-Za-z0-9_.-]", "_", str(pilot or ""))[:60] or "pilot") + ".json"
+    for _fn in (_sfn, str(pilot or "") + ".json"):
+        try:
+            with open(os.path.join(division.DATA, "fleet", "ships", _fn), encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            continue
+    return {}
 
 
 def wallet(pilot):

@@ -1236,6 +1236,9 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
             _now = time.time() if now_t is None else float(now_t)
             _stale_m = float(sell_cfg.get("stale_step_minutes") or 25.0)
             _stale_pct = float(sell_cfg.get("stale_step_pct") or 0.06)
+            _max_sf_mult = float(sell_cfg.get("max_sell_fair_mult") or 0.0)
+            _fair_anchor = max(_oracle_fv, gal_bid) if (_oracle_fv >= 10.0) else 0.0
+            _sell_cap = max(floor_p + 1, int(round(_fair_anchor * _max_sf_mult))) if (_max_sf_mult > 0.0 and _fair_anchor >= 10.0) else 0
             if my_min_sell > 0 and (ask <= 0 or my_min_sell <= int(ask)):
                 # Adaptive inventory turnover: if our top ask sits unsold > stale_step_minutes, step down toward clearing!
                 oldest_fs = min((int((order_first_seen or {}).get(str(o.get("order_id") or ""), _now)) for o in mine), default=int(_now))
@@ -1249,6 +1252,8 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                     target_p = max(floor_p, my_min_sell)
             else:
                 target_p = max(floor_p, int(ask) - undercut) if ask > 0 else max(floor_p, int(round(ref_p * 1.02)))
+            if _sell_cap > 0 and target_p > _sell_cap:
+                target_p = max(floor_p, _sell_cap)
             if bid > 0 and target_p <= int(bid):
                 if bid_q > 0 and bid >= max(5, _hard_floor):
                     actions.append(("sell_bid", iid, min(qty, bid_q), int(bid)))
@@ -2123,6 +2128,7 @@ def main(argv=None):
                 # Zero-fuel docked commercial crafting + IMMEDIATE live-bid cash conversion (Suggi directive)
                 craft_cfg = policy.get("craft") or {}
                 _max_c_cycles = max(1, int(craft_cfg.get("cycles_per_poll") or 3))
+                _skip_craft_recipes = set()
                 for _c_iter in range(_max_c_cycles):
                     if not (craft_cfg.get("enabled", False) and (until - time.time()) > 45 and not stop_requested()):
                         break
@@ -2133,7 +2139,8 @@ def main(argv=None):
                             import craft_net as _cn
                             _cpol = dict(_cn.read_json(REPO / "game" / "craft-policy.json", {}) or {})
                             _cpol["max_runs_per_cycle"] = int(craft_cfg.get("max_runs_per_poll") or 20)
-                            _cpol["max_buy_spend_per_cycle_cr"] = int(craft_cfg.get("max_buy_spend_cr") or 50000)
+                            _mbs_raw = craft_cfg.get("max_buy_spend_cr")
+                            _cpol["max_buy_spend_per_cycle_cr"] = int(_mbs_raw) if _mbs_raw is not None else 50000
                             _cpol["min_wallet_keep_cr"] = _min_k
                             _tc = dict(_cpol.get("trade") or {})
                             _tc["min_margin_pct"] = float(craft_cfg.get("min_margin_pct") or _tc.get("min_margin_pct") or 0.15)
@@ -2153,7 +2160,7 @@ def main(argv=None):
                             _combined_st = dict(_st_now)
                             for _fi, _fq in _fac_in_map.items():
                                 _combined_st[_fi] = _combined_st.get(_fi, 0) + _fq
-                            _job = _cn.pick_craft_job("Trade", base_id, _combined_st, _cr_now, _cw, _cpol)
+                            _job = _cn.pick_craft_job("Trade", base_id, _combined_st, _cr_now, _cw, _cpol, skip_recipes=_skip_craft_recipes)
                             if not _job:
                                 break
                             if _job:
@@ -2165,7 +2172,9 @@ def main(argv=None):
                                 _dry_res = raw("craft", _dry_req, group="spacemolt")
                                 _dry_err = str(_dry_res.get("error") or "") if isinstance(_dry_res, dict) else ""
                                 _skill_blk = any(w in _dry_err.lower() for w in ("skill", "facility", "unlock", "unknown recipe", "not found"))
-                                if not _skill_blk:
+                                if _skill_blk:
+                                    _skip_craft_recipes.add(_rec_id)
+                                else:
                                     # 1. Pull any needed inputs that sit in Faction Lockbox into self storage first
                                     _rec_def = (_cw.get("recipes") or {}).get(_rec_id) or {}
                                     for _in_i, _in_u in (_rec_def.get("inputs") or ()):
@@ -2219,6 +2228,7 @@ def main(argv=None):
                                                     raw("create_sell_order", {"item_id": _out_id, "quantity": _craft_qty, "price_each": _sell_p}, group="spacemolt_market")
                                                     time.sleep(TICK)
                                         else:
+                                            _skip_craft_recipes.add(_rec_id)
                                             say("bursar_craft skip %s: %s" % (_rec_id, str(_rc.get("error") or "")[:80]))
                     except Exception as _ce:
                         say("bursar_craft err: %s: %s" % (type(_ce).__name__, str(_ce)[:100]))
