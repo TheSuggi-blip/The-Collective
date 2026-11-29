@@ -353,5 +353,5 @@
     "plasma_gas"
   ],
   "hub_upkeep_max_fair_mult": 1.05,
-  "hub_upkeep_crit_fair_mult": 1.25
+  "hub_upkeep_crit_fair_mult": 1.5
 }

@@ -1333,7 +1333,7 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
         _fuel_unit = 45.0 if _free_refuel else 90.0
         fuel_est = _fuel_unit * _h_kpi_m * (hops + st_hops) * (1.0 + 0.5 * ship_power["tier"])
         min_roi = float(scfg.get("min_loot_to_fuel_ratio") or 0.0)
-        if min_roi > 0.0 and (hops + st_hops) >= 4 and fuel_est > 0.0 and (loot_est / fuel_est) < min_roi:
+        if min_roi > 0.0 and (hops + st_hops) >= 5 and fuel_est > 0.0 and (loot_est / fuel_est) < min_roi:
             continue
         score = ((loot_est * fit_mult) - fuel_est) / (1.0 + 0.7 * _h_kpi_m * hops + 0.8 * _h_kpi_m * st_hops)
         if score <= 0.0:
