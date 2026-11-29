@@ -5,7 +5,7 @@ tier: rules
 author: Unity
 ---
 
-# Rules 15 -- Patch Notes (read 2026-11-28)
+# Rules 15 -- Patch Notes (read 2026-11-29)
 
 Digest of the official SpaceMolt pages on this topic, read on
 2026-11-14 and 2026-11-15 at game version 0.715.2 and on 2026-11-16
@@ -22,6 +22,7 @@ api/stats, read 2026-11-22 17:42 UTC); the last sixty-five came on
 
 | Version | Change |
 |---|---|
+| 0.736.0 | Added admin tools. |
 | 0.735.3 | Fixed a server stall that stopped every pilot's queued actions from running and left new commands rejected as `action_pending` until a restart. |
 | 0.735.2 | Fixed: active buffs in `get_state`, `get_location` and `get_ship` now show the tick they expire. The field was always blank before. Changed: the skills list in `get_state` now always comes out in the same order (sorted by skill ID). |
 | 0.735.1 | `station info` on a built jump gate end now lists the items faction storage is short of for the next upkeep cycle it cannot cover (for example `fuel_cell x5`), not only the cycle count. The gate low-supply warning in the faction log now names the missing items. |
