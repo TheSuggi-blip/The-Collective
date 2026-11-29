@@ -49,7 +49,7 @@ class BursarEngineTests(unittest.TestCase):
 
     def test_atomic_station_claim_enforces_one_per_station_and_policed_only(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root, data = BursarEngineTests()._make_world(tmp)
+            root, data = self._make_world(tmp)
             now_t = time.time()
             pol = dict(bursar.DEFAULT_POLICY, max_per_station=1, policed_only=True)
             c1 = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "base": "base_a"}, pol, now_t=now_t)
@@ -482,7 +482,7 @@ class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
 
     def test_refresh_claim_updates_timestamp_without_disturbing_other_stations(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root, data = self._make_world(tmp)
+            root, data = BursarEngineTests()._make_world(tmp)
             t0 = 1795900000.0
             pol = dict(bursar.DEFAULT_POLICY, max_per_station=1, policed_only=True)
             c1 = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_a"}, pol, now_t=t0)
