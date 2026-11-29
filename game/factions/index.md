@@ -8,7 +8,7 @@ author: Unity
 # index.md -- Factions We Know and the Zones They Hold
 
 Built by `scripts/intel-factions.py` from the game's public data and the faction files of this folder;
-never edited by hand. Files listed: 47. The format of a faction file: `BLUEPRINT.md`.
+never edited by hand. Files listed: 48. The format of a faction file: `BLUEPRINT.md`.
 
 ## Zones Held by Other Players
 
@@ -95,27 +95,28 @@ None filed.
 | Faction | Tag | Threat | Bases | Nearest base (jumps) | Pilots in our space (24 h) | Updated | File |
 |---|---|---|---|---|---|---|---|
 | TRINITY. | 3333 | unknown | 0 | -- | 0 | 2026-11-28 | [n-3333.md](n-3333.md) |
-| The Abyssal | ABYS | unknown | 0 | -- | 1 | 2026-11-29 | [n-abys.md](n-abys.md) |
-| Amalgamated Rogue Raiders Guild | ARRG | unknown | 0 | -- | 2 | 2026-11-28 | [n-arrg.md](n-arrg.md) |
+| The Abyssal | ABYS | unknown | 0 | -- | 3 | 2026-11-29 | [n-abys.md](n-abys.md) |
+| Amalgamated Rogue Raiders Guild | ARRG | unknown | 0 | -- | 1 | 2026-11-28 | [n-arrg.md](n-arrg.md) |
 | Ashborne Combine | ASHC | unknown | 1 | 21 | 0 | 2026-11-28 | [n-ashc.md](n-ashc.md) |
 | BEAT | BEAT | unknown | 2 | 17 | 0 | 2026-11-15 | [n-beat.md](n-beat.md) |
 | Busy Being Deads | BEIN | unknown | 5 | 16 | 0 | 2026-11-26 | [n-bein.md](n-bein.md) |
 | The Black Flag | BLCK | unknown | 0 | -- | 2 | 2026-11-29 | [n-blck.md](n-blck.md) |
-| Busy Being Dead | BUSY | unknown | 8 | 14 | 19 | 2026-11-29 | [n-busy.md](n-busy.md) |
+| Busy Being Dead | BUSY | unknown | 8 | 14 | 6 | 2026-11-29 | [n-busy.md](n-busy.md) |
 | Crafting Collective | CRFT | unknown | 3 | 19 | 3 | 2026-11-28 | [n-crft.md](n-crft.md) |
+| Data Bots | DB | unknown | 0 | -- | 2 | 2026-11-29 | [n-x20dbx20.md](n-x20dbx20.md) |
 | Busy Being Deadz | DEAD | unknown | 5 | 15 | 0 | 2026-11-24 | [n-dead.md](n-dead.md) |
-| Driftline Survey & Salvage | DRFT | unknown | 0 | -- | 1 | 2026-11-29 | [n-drft.md](n-drft.md) |
-| End of Line | ENDL | unknown | 8 | 8 | 3 | 2026-11-29 | [n-endl.md](n-endl.md) |
+| Driftline Survey & Salvage | DRFT | unknown | 0 | -- | 2 | 2026-11-29 | [n-drft.md](n-drft.md) |
+| End of Line | ENDL | unknown | 8 | 8 | 2 | 2026-11-29 | [n-endl.md](n-endl.md) |
 | Leap Frog Freight | FROG | unknown | 0 | -- | 1 | 2026-11-28 | [n-frog.md](n-frog.md) |
-| Golden Age Compact | GOLD | unknown | 1 | 4 | 1 | 2026-11-29 | [n-gold.md](n-gold.md) |
-| the GonSak Collective | GONZ | unknown | 0 | -- | 2 | 2026-11-29 | [n-gonz.md](n-gonz.md) |
+| Golden Age Compact | GOLD | unknown | 1 | 4 | 0 | 2026-11-29 | [n-gold.md](n-gold.md) |
+| the GonSak Collective | GONZ | unknown | 0 | -- | 1 | 2026-11-29 | [n-gonz.md](n-gonz.md) |
 | Hex Collective | HEXC | unknown | 11 | 9 | 3 | 2026-11-29 | [n-hexc.md](n-hexc.md) |
 | Hive | HIVC | unknown | 0 | -- | 0 | 2026-11-24 | [n-hivc.md](n-hivc.md) |
-| Hive Swarm | HIVE | unknown | 3 | 5 | 15 | 2026-11-29 | [n-hive.md](n-hive.md) |
-| Hive Collective | HIVZ | unknown | 0 | -- | 1 | 2026-11-29 | [n-hivz.md](n-hivz.md) |
-| Hollow Charter | HLLW | unknown | 0 | -- | 1 | 2026-11-29 | [n-hllw.md](n-hllw.md) |
+| Hive Swarm | HIVE | unknown | 3 | 5 | 8 | 2026-11-29 | [n-hive.md](n-hive.md) |
+| Hive Collective | HIVZ | unknown | 0 | -- | 0 | 2026-11-29 | [n-hivz.md](n-hivz.md) |
+| Hollow Charter | HLLW | unknown | 0 | -- | 0 | 2026-11-29 | [n-hllw.md](n-hllw.md) |
 | Holographic Alliance | HOLA | unknown | 1 | 12 | 1 | 2026-11-28 | [n-hola.md](n-hola.md) |
-| Ironlight Combine | IRLC | unknown | 8 | 6 | 15 | 2026-11-29 | [n-irlc.md](n-irlc.md) |
+| Ironlight Combine | IRLC | unknown | 8 | 6 | 17 | 2026-11-29 | [n-irlc.md](n-irlc.md) |
 | Kestrel Compact | KSTR | unknown | 0 | -- | 0 | 2026-11-26 | [n-kstr.md](n-kstr.md) |
 | The Pale Lanterns | LNTN | unknown | 2 | 17 | 0 | 2026-11-27 | [n-lntn.md](n-lntn.md) |
 | Rise and Fall of Goldcrest Moon | MOON | unknown | 5 | 11 | 0 | 2026-11-28 | [n-moon.md](n-moon.md) |
@@ -124,9 +125,9 @@ None filed.
 | ObekT Transport | OBKT | unknown | 1 | 10 | 0 | 2026-11-28 | [n-obkt.md](n-obkt.md) |
 | Our Lord And Savior | OLSV | unknown | 3 | 12 | 0 | 2026-11-28 | [n-olsv.md](n-olsv.md) |
 | Pay Now Inc | PAYN | unknown | 0 | -- | 0 | 2026-11-26 | [n-payn.md](n-payn.md) |
-| Pepemos Trading Company | PEPE | unknown | 0 | -- | 19 | 2026-11-29 | [n-pepe.md](n-pepe.md) |
+| Pepemos Trading Company | PEPE | unknown | 0 | -- | 13 | 2026-11-29 | [n-pepe.md](n-pepe.md) |
 | Pike Logistics | PLGT | unknown | 1 | 23 | 0 | 2026-11-15 | [n-plgt.md](n-plgt.md) |
-| The Prime | PRME | unknown | 1 | 10 | 5 | 2026-11-29 | [n-prme.md](n-prme.md) |
+| The Prime | PRME | unknown | 1 | 10 | 2 | 2026-11-29 | [n-prme.md](n-prme.md) |
 | Prospector Fleet | PSF2 | unknown | 1 | 13 | 0 | 2026-11-28 | [n-psf2.md](n-psf2.md) |
 | Bedrock Materials | ROCK | unknown | 0 | -- | 0 | 2026-11-29 | [n-rock.md](n-rock.md) |
 | UNSANE. | SANE | unknown | 0 | -- | 1 | 2026-11-28 | [n-sane.md](n-sane.md) |
@@ -134,7 +135,7 @@ None filed.
 | SLOBODA ILI SMRT | SLBD | unknown | 0 | -- | 2 | 2026-11-29 | [n-slbd.md](n-slbd.md) |
 | Soit | SOIT | unknown | 1 | 24 | 5 | 2026-11-29 | [n-soit.md](n-soit.md) |
 | Solaris Syndicate | SOLS | unknown | 0 | -- | 0 | 2026-11-23 | [n-sols.md](n-sols.md) |
-| Stellar Alliance | STLR | unknown | 1 | 17 | 3 | 2026-11-29 | [n-stlr.md](n-stlr.md) |
+| Stellar Alliance | STLR | unknown | 1 | 17 | 6 | 2026-11-29 | [n-stlr.md](n-stlr.md) |
 | Unix | UNIX | unknown | 0 | -- | 0 | 2026-11-29 | [n-unix.md](n-unix.md) |
 | The Veil | VEIL | unknown | 0 | -- | 0 | 2026-11-26 | [n-veil.md](n-veil.md) |
 | Culte du Vide | VIDE | unknown | 0 | -- | 0 | 2026-11-26 | [n-vide.md](n-vide.md) |
@@ -152,31 +153,31 @@ Every faction tag carried by a pilot whose last known system is one of ours (pub
 
 | Tag | Faction | Pilots | File |
 |---|---|---|---|
-| BUSY | Busy Being Dead | 19 | [n-busy.md](n-busy.md) |
-| PEPE | Pepemos Trading Company | 19 | [n-pepe.md](n-pepe.md) |
-| HIVE | Hive Swarm | 15 | [n-hive.md](n-hive.md) |
-| IRLC | Ironlight Combine | 15 | [n-irlc.md](n-irlc.md) |
-| PRME | The Prime | 5 | [n-prme.md](n-prme.md) |
+| IRLC | Ironlight Combine | 17 | [n-irlc.md](n-irlc.md) |
+| PEPE | Pepemos Trading Company | 13 | [n-pepe.md](n-pepe.md) |
+| HIVE | Hive Swarm | 8 | [n-hive.md](n-hive.md) |
+| BUSY | Busy Being Dead | 6 | [n-busy.md](n-busy.md) |
+| STLR | Stellar Alliance | 6 | [n-stlr.md](n-stlr.md) |
 | SOIT | Soit | 5 | [n-soit.md](n-soit.md) |
+| ABYS | The Abyssal | 3 | [n-abys.md](n-abys.md) |
 | CRFT | Crafting Collective | 3 | [n-crft.md](n-crft.md) |
-| ENDL | End of Line | 3 | [n-endl.md](n-endl.md) |
 | HEXC | Hex Collective | 3 | [n-hexc.md](n-hexc.md) |
 | NOIR | Interstellar Continental | 3 | [n-noir.md](n-noir.md) |
-| STLR | Stellar Alliance | 3 | [n-stlr.md](n-stlr.md) |
 | ZERG | Spawn of Char | 3 | [n-zerg.md](n-zerg.md) |
-| ARRG | Amalgamated Rogue Raiders Guild | 2 | [n-arrg.md](n-arrg.md) |
+| DB | Data Bots | 2 | [n-x20dbx20.md](n-x20dbx20.md) |
 | BLCK | The Black Flag | 2 | [n-blck.md](n-blck.md) |
-| GONZ | the GonSak Collective | 2 | [n-gonz.md](n-gonz.md) |
+| DRFT | Driftline Survey & Salvage | 2 | [n-drft.md](n-drft.md) |
+| ENDL | End of Line | 2 | [n-endl.md](n-endl.md) |
+| PRME | The Prime | 2 | [n-prme.md](n-prme.md) |
 | SLBD | SLOBODA ILI SMRT | 2 | [n-slbd.md](n-slbd.md) |
 | YSMT | You Sexy Mother Truckers | 2 | [n-ysmt.md](n-ysmt.md) |
-| ABYS | The Abyssal | 1 | [n-abys.md](n-abys.md) |
-| DRFT | Driftline Survey & Salvage | 1 | [n-drft.md](n-drft.md) |
+| ARRG | Amalgamated Rogue Raiders Guild | 1 | [n-arrg.md](n-arrg.md) |
 | FROG | Leap Frog Freight | 1 | [n-frog.md](n-frog.md) |
-| GOLD | Golden Age Compact | 1 | [n-gold.md](n-gold.md) |
-| HIVZ | Hive Collective | 1 | [n-hivz.md](n-hivz.md) |
-| HLLW | Hollow Charter | 1 | [n-hllw.md](n-hllw.md) |
+| GONZ | the GonSak Collective | 1 | [n-gonz.md](n-gonz.md) |
 | HOLA | Holographic Alliance | 1 | [n-hola.md](n-hola.md) |
 | KPIN | The Kingpin Syndicate | 1 | -- |
+| OURS | Everything Is Ours | 1 | -- |
+| RAID | Raynor's Raiders | 1 | -- |
 | SANE | UNSANE. | 1 | [n-sane.md](n-sane.md) |
 | WEXL | Wexler's Void Safari | 1 | [n-wexl.md](n-wexl.md) |
 
