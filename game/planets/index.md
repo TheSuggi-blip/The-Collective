@@ -8,7 +8,7 @@ author: Unity
 # index.md -- Systems We Know
 
 Built by `scripts/intel-index.py` from the system files of this folder;
-never edited by hand. Files listed: 497. The format of a system file:
+never edited by hand. Files listed: 499. The format of a system file:
 `BLUEPRINT.md`.
 
 ## Voidborn space
@@ -537,3 +537,5 @@ never edited by hand. Files listed: 497. The format of a system file:
 | Castula | neutral | unknown | 0 | 29 | 2026-11-17 | [n-castula.md](n-castula.md) |
 | Mekbuda | neutral | unknown | 0 | 29 | 2026-11-17 | [n-mekbuda.md](n-mekbuda.md) |
 | Quartzfield | neutral | unknown | 0 | 29 | 2026-11-17 | [n-quartzfield.md](n-quartzfield.md) |
+| Mile Mark | neutral | unknown | 0 | -- | 2026-11-29 | [n-mile_mark.md](n-mile_mark.md) |
+| Spindown | neutral | unknown | 0 | -- | 2026-11-29 | [n-spindown.md](n-spindown.md) |

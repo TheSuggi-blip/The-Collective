@@ -9,13 +9,13 @@ faction: Hive Swarm
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 11.
+Pilots of it in our space in the last 24 hours: 9.
 
 ## Identity
 
@@ -42,17 +42,15 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 2e98b18ea82db578f6bc9f6f | Node Alpha (`node_alpha`) | 0 | workhorse |
-| 4d6f9471e894434c818786d4 | Pherkad (`pherkad`) | 0 | workhorse |
-| 636c1957c2349e4e27ec7db0 | Nexus Prime (`nexus_prime`) | 0 | runner |
-| 67194c43c43f74e1b9267ed5 | Synchrony (`synchrony`) | 0 | runner |
-| 6df1320cdf9860614dbd3855 | Synchrony (`synchrony`) | 0 | futures |
-| c63bd4b0d5884bd1bd46657f | Synchrony (`synchrony`) | 0 | runner |
-| cb9f390ad124b910d6bb336c | Synchrony (`synchrony`) | 0 | gas_tanker |
-| e3a724a14758022cda8c123e | Node Beta (`node_beta`) | 0 | gas_tanker |
-| e6c3e73d1caa6b21d5bd3dee | Node Alpha (`node_alpha`) | 0 | workhorse |
-| ed54a64a82f3c4f9990829ad | Pherkad (`pherkad`) | 0 | gas_tanker |
-| hiver | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 0a5266cdbbc00fe268e0948a | Nexus Prime (`nexus_prime`) | 0 | runner |
+| 449b2ab5318addd2a2683dba | Node Alpha (`node_alpha`) | 0 | runner |
+| 4c671b9675ba73f0025d603d | Node Gamma (`node_gamma`) | 0 | runner |
+| 9d509942bea48c90060aa2b3 | The Experiment (`the_experiment`) | 0 | shard |
+| a61127ef25917281a2f5af9d | Hamal (`hamal`) | 0 | workhorse |
+| a8fcd0ebc05b0bd200499319 | Node Gamma (`node_gamma`) | 0 | workhorse |
+| c63bd4b0d5884bd1bd46657f | The Experiment (`the_experiment`) | 0 | runner |
+| d51354cee1a550996b1be958 | Hamal (`hamal`) | 0 | workhorse |
+| f8c3f4c38ee48a37ee21926b | Hamal (`hamal`) | 0 | workhorse |
 
 ## Standing History
 
