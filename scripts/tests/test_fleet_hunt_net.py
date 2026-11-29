@@ -366,5 +366,49 @@ class HuntNetPackFuelTests(unittest.TestCase):
         self.assertIsNone(hunt_net.pack_fuel_short(self.ship(90, ["afterburner_ii"] * 3), "c", self.LANES, self.STATIONS))
         self.assertIsNone(hunt_net.pack_fuel_short({"system": "a"}, "c", self.LANES, self.STATIONS))
 
+
+    def test_exclude_empires_blocks_crimson_and_relocates_to_non_crimson_hubs(self):
+        pol = json.loads(json.dumps(hunt_net.DEFAULT_POLICY))
+        pol["exclude_empires"] = ["crimson"]
+        pol["relocate_max_jumps"] = 30
+        world = {
+            "adj": {"krynn": {"mid"}, "mid": {"krynn", "felis", "wild_f"}, "felis": {"mid", "wild_f"}, "wild_f": {"felis", "mid"}},
+            "systems": {
+                "krynn": {"empire": "crimson", "stronghold": False},
+                "mid": {"empire": "", "stronghold": False},
+                "felis": {"empire": "", "stronghold": False},
+                "wild_f": {"empire": "", "stronghold": False},
+            },
+            "stations_by_sys": {
+                "krynn": [("krynn", "war_citadel", "crimson_war_citadel")],
+                "felis": [("felis", "felis_poi", "felis_outpost")],
+            },
+            "herds": [
+                {"system": "krynn", "poi": "krynn_belt", "species": "glintfin", "role": "grazer", "count": 10},
+                {"system": "wild_f", "poi": "wild_f_belt", "species": "glintfin", "role": "grazer", "count": 10},
+            ],
+            "pirates": set(),
+            "ranch_pois": set(),
+            "ranch_systems": set(),
+            "species_hull": {"glintfin": 40.0},
+            "species_loot_val": {"glintfin": 1200.0},
+            "needs_items": set(),
+            "owned_bases": [{"base": "felis_outpost", "system": "felis", "poi": "felis_poi", "kind": "outpost"}],
+            "lockbox_bases": {"felis_outpost", "crimson_war_citadel"},
+            "bursar_bases": {"crimson_war_citadel"},
+            "no_refuel_bases": set(),
+        }
+        pilot_info = {"name": "GSV Test", "system": "krynn", "wing": "1B. Grand Battle Line"}
+        spow = {"power": 600.0, "tier": 1, "dps": 30.0, "ehp": 250.0, "weapons": 2}
+        # 1. Crimson herds must be excluded even at 0 jumps
+        solos = hunt_net.score_solo_herds(pilot_info, spow, world, pol, {}, {})
+        self.assertTrue(all(c["system"] != "krynn" for c in solos))
+        # 2. pick_relocation_hub must ignore crimson_war_citadel and relocate to felis_outpost
+        reloc = hunt_net.pick_relocation_hub(pilot_info, spow, world, pol, {}, {})
+        self.assertIsNotNone(reloc)
+        self.assertEqual(reloc["system"], "felis")
+        self.assertEqual(reloc["base"], "felis_outpost")
+
+
 if __name__ == "__main__":
     unittest.main()

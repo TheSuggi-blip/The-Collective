@@ -66,6 +66,7 @@ DEFAULT_POLICY = {
     "policed_only": False,
     "allow_lawless_min_power": 350.0,
     "exclude_systems": [],
+    "exclude_empires": [],
     "exclude_pois": [],
     "exclude_species": [],
     "partner_factions": ["HEXC", "IRLC", "NOIR"],
@@ -1203,6 +1204,100 @@ def release_hunt_claim(data_dir, pilot, cooldown_key=None, cooldown_minutes=90, 
             fcntl.flock(lf, fcntl.LOCK_UN)
 
 
+def _excluded_empire_bases(world, excl_emp):
+    """Return all station base_ids located in systems belonging to any empire in excl_emp."""
+    if not excl_emp:
+        return set()
+    systems = (world or {}).get("systems") or {}
+    st_by_sys = (world or {}).get("stations_by_sys") or {}
+    out = set()
+    for sid, st_list in st_by_sys.items():
+        emp = str((systems.get(sid) or {}).get("empire") or "").lower()
+        if emp and emp in excl_emp:
+            for t in (st_list or ()):
+                if len(t) >= 3 and t[2]:
+                    out.add(str(t[2]))
+    return out
+
+
+def _relocate_with_refuel(pilot, ship_doc, reloc, world, data_dir, repo_root):
+    """Fly pilot to reloc hub with safe mid-way refuel pit-stops on long (>9J) relocations."""
+    cur_sys = str((ship_doc or {}).get("system") or "")
+    dst_sys = str(reloc.get("system") or "")
+    hops = int(reloc.get("hops") or 0)
+    adj = (world or {}).get("adj") or {}
+    if hops > 9 and cur_sys and dst_sys and cur_sys != dst_sys and adj:
+        try:
+            import fuelplan as _fp_r
+            from collections import deque as _dq
+            # Shortest path cur_sys -> dst_sys
+            parent = {cur_sys: None}
+            q = _dq([cur_sys])
+            while q and dst_sys not in parent:
+                u = q.popleft()
+                for v in adj.get(u, ()):
+                    if v not in parent:
+                        parent[v] = u
+                        q.append(v)
+            if dst_sys in parent:
+                path = []
+                x = dst_sys
+                while x is not None:
+                    path.append(x)
+                    x = parent[x]
+                path.reverse()
+                fars = _fp_r.strongholds(Path(repo_root) / "game")
+                gouge = _fp_r.gouge_fuel_bases(data_dir) if hasattr(_fp_r, "gouge_fuel_bases") else set()
+                fst = {s: v for s, v in _fp_r.fuel_stations(data_dir).items() if s not in fars and v[1] not in gouge}
+                # Pick a stocked fuel pit-stop near jump 7..10 along the path (or nearest_fuel from midpoint)
+                pos = 0
+                for _leg in range(2):
+                    rem = len(path) - 1 - pos
+                    if rem <= 10:
+                        break
+                    mid_idx = min(len(path) - 2, pos + min(9, rem // 2))
+                    pit = None
+                    for idx in range(mid_idx, pos, -1):
+                        if path[idx] in fst:
+                            pit = (path[idx], fst[path[idx]][0], fst[path[idx]][1], idx)
+                            break
+                    if pit is None:
+                        near = _fp_r.nearest_fuel(adj, path[mid_idx], fst)
+                        if near and near[0] <= 3:
+                            pit = (near[1], near[2], near[3], mid_idx)
+                    if pit is None:
+                        break
+                    print("%s %s hunt_net: relocate refuel pit-stop -> %s (%s) en route to %s" % (
+                        utc_now(), pilot, pit[0], pit[2], dst_sys
+                    ), flush=True)
+                    ok_p, _ = _goal(pilot, "prepare-at-station", {
+                        "systemId": pit[0], "poiId": pit[1], "baseId": pit[2], "refuel": True,
+                    }, timeout_s=360)
+                    if not ok_p:
+                        break
+                    pos = pit[3]
+        except Exception as _re:
+            print("%s %s hunt_net: relocate pit-stop err: %s" % (utc_now(), pilot, str(_re)[:80]), flush=True)
+    ok, msg = _goal(pilot, "prepare-at-station", {
+        "systemId": reloc["system"], "poiId": reloc["poi"], "baseId": reloc["base"], "refuel": True,
+    }, timeout_s=540)
+    if (not ok) and "insufficient fuel" in str(msg or "").lower() and cur_sys:
+        try:
+            import fuelplan as _fp_r2
+            fars2 = _fp_r2.strongholds(Path(repo_root) / "game")
+            gouge2 = _fp_r2.gouge_fuel_bases(data_dir) if hasattr(_fp_r2, "gouge_fuel_bases") else set()
+            fst2 = {s: v for s, v in _fp_r2.fuel_stations(data_dir).items() if s not in fars2 and v[1] not in gouge2}
+            near2 = _fp_r2.nearest_fuel(adj, cur_sys, fst2)
+            if near2:
+                _goal(pilot, "prepare-at-station", {"systemId": near2[1], "poiId": near2[2], "baseId": near2[3], "refuel": True}, timeout_s=300)
+                ok, msg = _goal(pilot, "prepare-at-station", {
+                    "systemId": reloc["system"], "poiId": reloc["poi"], "baseId": reloc["base"], "refuel": True,
+                }, timeout_s=540)
+        except Exception:
+            pass
+    return ok, msg
+
+
 def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, now_t=None, f9=None, allow_cmd_override=False):
     """Score all eligible wild grazer herds for solo hunting, gated by percentage combat power ratio."""
     now_t = time.time() if now_t is None else float(now_t)
@@ -1228,6 +1323,8 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
     policed_only = bool(policy.get("policed_only", False))
     allow_lawless_p = float(policy.get("allow_lawless_min_power") or 350.0)
     excl_sys = set(str(x) for x in (policy.get("exclude_systems") or []))
+    excl_emp = {str(x).lower() for x in (policy.get("exclude_empires") or []) if x}
+    excl_emp_bases = _excluded_empire_bases(world, excl_emp)
     excl_pois = set(str(x) for x in (policy.get("exclude_pois") or []))
     excl_sp = set(str(x) for x in (policy.get("exclude_species") or []))
 
@@ -1270,6 +1367,8 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
         place_key = "%s:%s" % (sys_id, poi_id)
         if sys_id in excl_sys or sys_id in pirates or sys_id in ranch_sys:
             continue
+        if excl_emp and str((systems.get(sys_id) or {}).get("empire") or "").lower() in excl_emp:
+            continue
         if place_key in excl_pois or poi_id in excl_pois or place_key in ranch_pois or sp in excl_sp:
             continue
         herd_cap = 2 if int(h["count"]) >= 8 else 1
@@ -1301,7 +1400,7 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
         _st_rad = int(scfg.get("max_station_jumps") or 5)
         _eff_st_rad = min(apex_j, _st_rad + 3) if _sp_lv_chk >= apex_min else (min(tier_s_j, _st_rad + 2) if _sp_lv_chk >= tier_s_min else _st_rad)
         _cm = world.get("cltv_members") or set()
-        _excl_st = set(world.get("no_refuel_bases") or set()) | ((world.get("outpost_bases") or set()) if (_cm and p_name not in _cm) else set())
+        _excl_st = set(world.get("no_refuel_bases") or set()) | excl_emp_bases | ((world.get("outpost_bases") or set()) if (_cm and p_name not in _cm) else set())
         st_hops, st_tup = nearest_station(adj, stations_by_sys, sys_id, max_hops=_eff_st_rad, preferred_bases=((world.get("bursar_bases") or set()) | (world.get("lockbox_bases") or set()) | (world.get("cheap_fuel_bases") or set())), exclude_bases=_excl_st)
         if not st_tup or st_tup[0] in pirates:
             continue
@@ -1389,6 +1488,8 @@ def score_pack_targets(pilot_info, ship_power, world, policy, claims, cooldowns,
     _pk_kh = int(policy.get("keep_herd", 2))
     min_cr = max(_pk_kh + 1, int(policy.get("min_creatures", _pk_kh + 1)))
     excl_sys = set(str(x) for x in (policy.get("exclude_systems") or []))
+    excl_emp = {str(x).lower() for x in (policy.get("exclude_empires") or []) if x}
+    excl_emp_bases = _excluded_empire_bases(world, excl_emp)
     excl_pois = set(str(x) for x in (policy.get("exclude_pois") or []))
     ranch_pois = world["ranch_pois"]
     ranch_sys = world["ranch_systems"]
@@ -1409,6 +1510,8 @@ def score_pack_targets(pilot_info, ship_power, world, policy, claims, cooldowns,
         if role == "grazer" and h["count"] < min_cr:
             continue
         if sys_id in excl_sys or sys_id in ranch_sys or place_key in excl_pois or place_key in ranch_pois:
+            continue
+        if excl_emp and str((systems.get(sys_id) or {}).get("empire") or "").lower() in excl_emp:
             continue
         if sys_id in world["pirates"] or place_key in busy_keys or cooldowns.get(place_key, 0) > now_t:
             continue
@@ -1445,7 +1548,7 @@ def score_pack_targets(pilot_info, ship_power, world, policy, claims, cooldowns,
         _pk_st_rad = int(pcfg.get("max_station_jumps") or 10)
         _cm_pk = world.get("cltv_members") or set()
         _pk_pname = str((pilot_info or {}).get("name") or "")
-        _excl_pk = set(world.get("no_refuel_bases") or set()) | ((world.get("outpost_bases") or set()) if (_cm_pk and _pk_pname and _pk_pname not in _cm_pk) else set())
+        _excl_pk = set(world.get("no_refuel_bases") or set()) | excl_emp_bases | ((world.get("outpost_bases") or set()) if (_cm_pk and _pk_pname and _pk_pname not in _cm_pk) else set())
         st_hops, st_tup = nearest_station(adj, stations_by_sys, sys_id, max_hops=_pk_st_rad, preferred_bases=((world.get("bursar_bases") or set()) | (world.get("lockbox_bases") or set())), exclude_bases=_excl_pk)
         if not st_tup:
             continue
@@ -1521,47 +1624,64 @@ def pick_relocation_hub(pilot_info, ship_power, world, policy, claims, cooldowns
     if not p_sys:
         return None
     reloc_max_j = int(policy.get("relocate_max_jumps") or 45)
+    excl_emp = {str(x).lower() for x in (policy.get("exclude_empires") or []) if x}
     adj = world.get("adj") or {}
     systems = world.get("systems") or {}
     stations_by_sys = world.get("stations_by_sys") or {}
-    pref_bases = (world.get("lockbox_bases") or set()) | (world.get("bursar_bases") or set())
+    no_ref = set(world.get("no_refuel_bases") or set())
+    owned_b = {str(b["base"]) for b in (world.get("owned_bases") or []) if isinstance(b, dict) and b.get("base")}
+    lock_b = set(world.get("lockbox_bases") or set())
+    core_bases = (owned_b | lock_b) - no_ref
+    bursar_b = set(world.get("bursar_bases") or set()) - no_ref
     dists = bfs_distances(adj, p_sys, max_hops=reloc_max_j)
     solo_on = bool((policy.get("solo") or {}).get("enabled", True)) and not is_cmd
-    ranked_hubs = []
-    for h_sys, st_list in stations_by_sys.items():
-        if h_sys == p_sys or h_sys not in dists:
-            continue
-        if (systems.get(h_sys) or {}).get("stronghold") or h_sys in (world.get("pirates") or set()):
-            continue
-        st_tup = None
-        for t in st_list:
-            if not pref_bases or t[2] in pref_bases:
-                st_tup = t
-                break
-        if not st_tup:
-            continue
-        h_hops = dists[h_sys]
-        sim_pilot = dict(pilot_info, system=h_sys)
-        h_targets = []
-        if solo_on:
-            h_targets.extend(score_solo_herds(sim_pilot, ship_power, world, policy, claims, cooldowns, now_t=now_t, f9=f9)[:5])
-        h_targets.extend(score_pack_targets(sim_pilot, ship_power, world, policy, claims, cooldowns, now_t=now_t, f9=f9)[:5])
-        if not h_targets:
-            continue
-        h_targets.sort(key=lambda c: -float(c.get("score") or 0.0))
-        top5 = h_targets[:5]
-        _hub_m = 1.25 if st_tup[2] in (world.get("lockbox_bases") or set()) else 1.0
-        hub_score = (_hub_m * sum(max(1.0, float(c.get("score") or 0.0)) for c in top5)) / (1.0 + 0.18 * float(h_hops))
-        ranked_hubs.append({
-            "system": st_tup[0], "poi": st_tup[1], "base": st_tup[2],
-            "hops": h_hops, "targets": len(h_targets),
-            "top_species": str(top5[0].get("species") or ""), "score": round(hub_score, 1),
-        })
+
+    def _scan_hubs(allowed_bases):
+        found = []
+        for h_sys, st_list in stations_by_sys.items():
+            if h_sys == p_sys or h_sys not in dists:
+                continue
+            srec = systems.get(h_sys) or {}
+            if srec.get("stronghold") or h_sys in (world.get("pirates") or set()):
+                continue
+            if excl_emp and str(srec.get("empire") or "").lower() in excl_emp:
+                continue
+            st_tup = None
+            for t in st_list:
+                if t[2] in no_ref:
+                    continue
+                if not allowed_bases or t[2] in allowed_bases:
+                    st_tup = t
+                    break
+            if not st_tup:
+                continue
+            h_hops = dists[h_sys]
+            sim_pilot = dict(pilot_info, system=h_sys)
+            h_targets = []
+            if solo_on:
+                h_targets.extend(score_solo_herds(sim_pilot, ship_power, world, policy, claims, cooldowns, now_t=now_t, f9=f9)[:5])
+            h_targets.extend(score_pack_targets(sim_pilot, ship_power, world, policy, claims, cooldowns, now_t=now_t, f9=f9)[:5])
+            if not h_targets:
+                continue
+            h_targets.sort(key=lambda c: -float(c.get("score") or 0.0))
+            top5 = h_targets[:5]
+            _hub_m = 1.35 if st_tup[2] in owned_b else (1.25 if st_tup[2] in lock_b else 1.0)
+            hub_score = (_hub_m * sum(max(1.0, float(c.get("score") or 0.0)) for c in top5)) / (1.0 + 0.10 * float(h_hops))
+            found.append({
+                "system": st_tup[0], "poi": st_tup[1], "base": st_tup[2],
+                "hops": h_hops, "targets": len(h_targets),
+                "top_species": str(top5[0].get("species") or ""), "score": round(hub_score, 1),
+            })
+        return found
+
+    ranked_hubs = _scan_hubs(core_bases) if core_bases else []
+    if not ranked_hubs:
+        ranked_hubs = _scan_hubs(core_bases | bursar_b)
     if not ranked_hubs:
         return None
     ranked_hubs.sort(key=lambda r: (-r["score"], r["hops"], r["system"]))
     top_sc = ranked_hubs[0]["score"]
-    spread = [r for r in ranked_hubs[:5] if r["score"] >= top_sc * 0.45]
+    spread = [r for r in ranked_hubs[:8] if r["score"] >= top_sc * 0.35 or r["score"] >= 500.0]
     idx = (sum(ord(ch) for ch in p_name) % len(spread)) if (len(spread) > 1 and p_name) else 0
     return spread[idx]
 
@@ -2469,7 +2589,7 @@ def main(argv=None):
                     print("%s %s hunt_net: ADAPTIVE RELOCATE (Command) -> %s (%dJ, %d targets, top=%s)" % (
                         utc_now(), pilot, reloc["system"], reloc["hops"], reloc["targets"], reloc["top_species"]
                     ), flush=True)
-                    _goal(pilot, "prepare-at-station", {"systemId": reloc["system"], "poiId": reloc["poi"], "baseId": reloc["base"], "refuel": True}, timeout_s=420)
+                    _relocate_with_refuel(pilot, ship_doc, reloc, world, DATA, REPO)
                     return 0
             nap = min(60, int(policy.get("rest_seconds_when_empty") or 5))
             print("%s %s hunt_net: Command Support Flagship awaiting pack/escort/war wing; resting %ds" % (utc_now(), pilot, nap), flush=True)
@@ -2494,7 +2614,7 @@ def main(argv=None):
                     print("%s %s hunt_net: ADAPTIVE RELOCATE -> %s (%dJ, %d targets, top=%s, score=%.1f)" % (
                         utc_now(), pilot, reloc["system"], reloc["hops"], reloc["targets"], reloc["top_species"], reloc["score"]
                     ), flush=True)
-                    _goal(pilot, "prepare-at-station", {"systemId": reloc["system"], "poiId": reloc["poi"], "baseId": reloc["base"], "refuel": True}, timeout_s=420)
+                    _relocate_with_refuel(pilot, ship_doc, reloc, world, DATA, REPO)
                     return 0
             nap = min(60, int(policy.get("rest_seconds_when_empty") or 5))
             print("%s %s hunt_net: no eligible herd/pack/escort matched power=%.0f; resting %ds" % (utc_now(), pilot, spow["power"], nap), flush=True)

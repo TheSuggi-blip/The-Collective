@@ -138,12 +138,15 @@
   },
   "lawless_only": false,
   "allow_adaptive_relocate": true,
-  "relocate_max_jumps": 10,
+  "relocate_max_jumps": 30,
   "pirate_battle_avoid_hours": 4.0,
   "allow_command_solo": true,
   "_trinity_500_note": "2026-11-26: Tuned for 500-ship T0/T1 fast-P10 farming: packs min_member_power=350, pirates_enabled=true, sizes [3,5,7,8,10], 2B fast solo sweeps, 2A/1B heavy herds & packs, 1C farming + on-demand escort.",
   "_pirate_standdown_note": "2026-11-26 Suggi order: ALL pirate hunting & pirate escorts DISABLED fleet-wide (evade-only, wildlife-only) until T2/T3 hulls are ready.",
   "lawless_bonus": 1.65,
   "safe_zone_penalty": 0.55,
-  "_trinity_opt_note": "2026-11-27: Soft lawless preference (1.45x lawless / 0.65x safe-zone; avoid safe zones, never forbid) + fuel-optimal tiered 6J/8J/10J solo and 8J/10J apex pack radii."
+  "_trinity_opt_note": "2026-11-27: Soft lawless preference (1.45x lawless / 0.65x safe-zone; avoid safe zones, never forbid) + fuel-optimal tiered 6J/8J/10J solo and 8J/10J apex pack radii.",
+  "exclude_empires": [
+    "crimson"
+  ]
 }
