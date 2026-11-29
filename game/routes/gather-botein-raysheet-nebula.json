@@ -17,11 +17,11 @@
  "lift_to": 3,
  "measured": {
   "date": "2026-11-29",
-  "runs": 18,
+  "runs": 20,
   "minutes": 16,
-  "credits_per_run": -100,
-  "cph_per_ship": -250,
+  "credits_per_run": -110,
+  "cph_per_ship": -310,
   "hours": 12,
-  "last_run": "2026-11-29T10:39:25Z"
+  "last_run": "2026-11-29T12:36:47Z"
  }
 }
