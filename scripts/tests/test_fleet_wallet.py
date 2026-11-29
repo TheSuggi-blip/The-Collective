@@ -857,3 +857,10 @@ if __name__ == "__main__":
         queued = [r["params"]["player_id"] for r in w.errands(str(self.data)) if r.get("action") == "promote"]
         self.assertEqual(len(queued), 8)
         self.assertEqual(set(queued), {"miner-%d" % i for i in range(1, 9)})
+
+
+    def test_bursar_4c_5a_keep_for_option_a_100k_organic_float(self):
+        # 4C / 5A manifest Bursars organically keep 100k (sweep at 120k), while regular workers stay 25k/35k
+        self.assertEqual(w.keep_for("MCV Shekel"), (100000, 120000))
+        self.assertEqual(w.keep_for("IFV Hephaestus"), (100000, 120000))
+        self.assertEqual(w.keep_for("miner-1"), (25000, 35000))

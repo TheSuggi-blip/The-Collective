@@ -151,5 +151,44 @@ class TestWingMappingAndSignals(unittest.TestCase):
         self.assertEqual(yr["v"], "100%")
         self.assertEqual(yr["sub"], "1/1 mine runs yielded")
 
+
+    def test_bursar_4c_5a_open_ended_mm_trading_float_kpi(self):
+        now = time.time()
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE runs (pilot TEXT, kind TEXT, minutes REAL, credits REAL, one_time REAL, t REAL, row TEXT)")
+        ships = [
+            {"name": "MCV Shekel", "wing": "4C. Pure Bursar Desks", "division": "Trade", "order": "bursar-network", "docked": "central_nexus"},
+            {"name": "IFV Hephaestus", "wing": "5A. Station Refiners & Bursars", "division": "Trade", "order": "bursar-network", "docked": "node_beta_industrial_station"},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            fdir = Path(td) / "fleet"
+            fdir.mkdir(parents=True)
+            (fdir / "bursar_buys.json").write_text(json.dumps({
+                "entries": {
+                    "MCV Shekel": {"central_nexus": {"orders": {"o1": {"item": "engine_core", "rem": 100, "price": 500}}}},
+                    "IFV Hephaestus": {"node_beta_industrial_station": {"orders": {"o2": {"item": "power_cell", "rem": 50, "price": 200}}}},
+                }
+            }), encoding="ascii")
+            res = kpi_engine._compute_window_wing_kpis(
+                con, ships,
+                {"MCV Shekel": "4C", "IFV Hephaestus": "5A"},
+                {"MCV Shekel": "Trade", "IFV Hephaestus": "Trade"},
+                {"span_hours": 1.0}, 1, now, Path(td), REPO,
+                {"median_min": 15.0, "avg_min": 18.0, "fresh_20m_pct": 60.0,
+                 "rival_frontier_median_min": 12.0, "rival_frontier_avg_min": 13.0, "rival_frontier_count": 19},
+                {"bunkers": [], "bunker_avg_pct": 100.0, "supply_sla_pct": 100.0, "p1_p2_needs_count": 0},
+                {"hulls": {"by_wing": {}}, "modules": {"by_wing": {}}}, 0, 1,
+            )
+        con.close()
+        w4c = [w for w in res["wings"] if w["id"] == "4C"][0]
+        w5a = [w for w in res["wings"] if w["id"] == "5A"][0]
+        k4 = [k for k in w4c["kpis"] if k["k"] == "MM Trading Float"][0]
+        k5 = [k for k in w5a["kpis"] if k["k"] == "MM Trading Float"][0]
+        self.assertEqual(k4["v"], "50,000 cr")
+        self.assertIn("1 ords / 1 hubs", k4["sub"])
+        self.assertEqual(k5["v"], "10,000 cr")
+        self.assertIn("1 ords / 1 hubs", k5["sub"])
+
+
 if __name__ == "__main__":
     unittest.main()

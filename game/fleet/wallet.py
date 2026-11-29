@@ -112,6 +112,8 @@ MIN_GIFT = 1000                # a share smaller than this is not worth a call: 
 SWEEP_ENABLED = True    # on since 2026-11-17 20:20 UTC, after its dry run on live data
 SWEEP_AT = 60000               # a trader/command ship holding this much sweeps above KEEP_SHIP (50k)
 KEEP_SHIP = 50000              # universal 50k safe wallet floor (Suggi 2026-11-28)
+KEEP_BURSAR = 100000           # Option A (Suggi 2026-11-29): organic 100k MM working float for 4C/5A Bursars
+SWEEP_BURSAR = 120000          # ... sweep excess above 100k once a Bursar hits 120k (wallet.py drain pulls anytime)
 SWEEP_HAUL = 35000             # Option A: hauler/liner sweeps above 25k into Treasury until Twin Capital is funded
 KEEP_HAUL = 25000              # Option A: 25k safe working floor for haulers/liners (Traders stay 50k)
 SWEEP_WORK = 35000             # Option A: workers sweep above 25k into Treasury for fast Wave 1/2 & Lanternwick builds
@@ -698,7 +700,14 @@ def low_target_for(name, named=None):
 
 
 def keep_for(name, named=None):
-    """(keep, sweep_at) by role: all roles keep a safe 50k floor (sweep above 60k -> 50k); emergency `drain` pulls to 25k."""
+    """(keep, sweep_at) by role/wing: 4C/5A Bursars organically keep 100k (sweep >=120k); other traders/cmd 50k; workers 25k."""
+    try:
+        import manifest_wings as _mw
+        _w = str(_mw.wing_of(name) or "")
+        if _w.startswith("4C.") or _w.startswith("5A."):
+            return KEEP_BURSAR, SWEEP_BURSAR
+    except Exception:
+        pass
     rl = dispatch.role_of(name, named or {})
     if rl in FULL_PURSE_ROLES:
         return KEEP_SHIP, SWEEP_AT

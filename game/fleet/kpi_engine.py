@@ -947,6 +947,30 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
     bursar_4c_ships = max(1, wing_live["4C"]["total"])
     bursar_5a_ships = max(1, wing_live["5A"]["total"])
     bursar_tot_ships = float(bursar_4c_ships + bursar_5a_ships)
+    # Live passive MM Trading Float (active open buy-order escrow, orders, and hubs) per Bursar wing
+    mm_float_w = {"4C": {"escrow": 0.0, "orders": 0, "hubs": set()}, "5A": {"escrow": 0.0, "orders": 0, "hubs": set()}}
+    _bb_doc = _read_json(Path(data_dir) / "fleet" / "bursar_buys.json", {})
+    _bb_ent = _bb_doc.get("entries") if isinstance(_bb_doc, dict) and isinstance(_bb_doc.get("entries"), dict) else {}
+    for _bp, _bbases in _bb_ent.items():
+        if not isinstance(_bbases, dict):
+            continue
+        _bwid = pilot_wing.get(str(_bp)) or ("4C" if str(_bp).startswith("MCV ") else ("5A" if str(_bp).startswith("IFV ") else ""))
+        if _bwid not in mm_float_w:
+            continue
+        for _bid, _brec in _bbases.items():
+            _bords = (_brec.get("orders") or {}) if isinstance(_brec, dict) else {}
+            if not isinstance(_bords, dict):
+                continue
+            for _oid, _bo in _bords.items():
+                if not isinstance(_bo, dict):
+                    continue
+                _rem = int(_bo.get("rem") or _bo.get("remaining") or 0)
+                _pr = int(_bo.get("price") or _bo.get("price_each") or 0)
+                if _rem > 0 and _pr > 0:
+                    mm_float_w[_bwid]["escrow"] += float(_rem * _pr)
+                    mm_float_w[_bwid]["orders"] += 1
+                    if _bid:
+                        mm_float_w[_bwid]["hubs"].add(str(_bid))
 
     hwm_wings = (hwm_doc or {}).get("wings") if isinstance((hwm_doc or {}).get("wings"), dict) else {}
     hulls_bw = ((upgrade_gaps or {}).get("hulls") or {}).get("by_wing") or {}
@@ -1101,14 +1125,20 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             s_st = _score_band(st_pct, good=88.0, warn=65.0, higher_better=True)
             s_sl, br_sl = _score_open_ended(sales_h, par_sl, warn_ratio=0.45, hwm=hwm_sl)
             _hwm_mark(wid, "sales_h", sales_h)
+            mm_fl_4c = round(mm_float_w["4C"]["escrow"], 0)
+            par_fl_4c = round(250000.0 * cm, 0)
+            hwm_fl_4c = _hwm_get(wid, "mm_float_cr")
+            s_fl, br_fl = _score_open_ended(mm_fl_4c, par_fl_4c, warn_ratio=0.35, hwm=hwm_fl_4c)
+            _hwm_mark(wid, "mm_float_cr", mm_fl_4c)
             buy_drag_h = wr["neg_cash"] / span_h
             cash_cap_pct = round(100.0 * sales_h / max(1.0, sales_h + buy_drag_h), 1) if (sales_h + buy_drag_h) > 0 else 100.0
             hwm_cc = _hwm_get(wid, "cash_cap_pct")
             s_cc, br_cc = _score_open_ended(cash_cap_pct, 65.0, warn_ratio=0.50, hwm=hwm_cc)
             _hwm_mark(wid, "cash_cap_pct", cash_cap_pct)
-            scores.extend([(s_up, 0.20), (s_st, 0.15), (s_sl, 0.30), (s_cc, 0.15)])
+            scores.extend([(min(s_st, s_up), 0.20), (s_sl, 0.25), (s_fl, 0.20), (s_cc, 0.15)])
             kpis = [
                 {"k": "Sales / h (0-fuel)", "v": "+%s cr/h" % format(int(sales_h), ","), "sub": "0 fuel | %s" % _fmt_frontier(format(int(par_sl), ","), hwm_sl, br_sl), "score": round(s_sl), "breakout": br_sl},
+                {"k": "MM Trading Float", "v": "%s cr" % format(int(mm_fl_4c), ","), "sub": "%d ords / %d hubs | %s" % (mm_float_w["4C"]["orders"], len(mm_float_w["4C"]["hubs"]), _fmt_frontier(format(int(par_fl_4c), ","), hwm_fl_4c, br_fl)), "score": round(s_fl), "breakout": br_fl},
                 {"k": "Cash Capture (TCA)", "v": "%.1f%%" % cash_cap_pct, "sub": "buy/fee -%s/h | %s" % (format(int(buy_drag_h), ","), _fmt_frontier("65%", hwm_cc, br_cc)), "score": round(s_cc), "breakout": br_cc},
                 {"k": "Stations Covered", "v": "%d / %d" % (bursar_occ, st_target), "sub": "%d/%d desks live (%.0f%%)" % (wl["bursar_docked"], wl["total"], desk_up), "score": round(min(s_st, s_up))},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},
@@ -1130,9 +1160,15 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             hwm_va5a = _hwm_get(wid, "va_ratio")
             s_va5a, br_va5a = _score_open_ended(va_ratio_5a, 2.5, warn_ratio=0.45, hwm=hwm_va5a)
             _hwm_mark(wid, "va_ratio", va_ratio_5a)
-            scores.extend([(s_up, 0.20), (s_cr, 0.35), (s_va5a, 0.25)])
+            mm_fl_5a = round(mm_float_w["5A"]["escrow"], 0)
+            par_fl_5a = round(150000.0 * cm, 0)
+            hwm_fl_5a = _hwm_get(wid, "mm_float_cr")
+            s_fl5a, br_fl5a = _score_open_ended(mm_fl_5a, par_fl_5a, warn_ratio=0.35, hwm=hwm_fl_5a)
+            _hwm_mark(wid, "mm_float_cr", mm_fl_5a)
+            scores.extend([(s_up, 0.15), (s_cr, 0.30), (s_va5a, 0.20), (s_fl5a, 0.15)])
             kpis = [
                 {"k": "Crafted Value / h", "v": ("+%s cr/h" % format(int(craft_val_h), ",")) if craft_val_h > 0 else ("%.0f XP/h" % (wr["craft_xp"] / span_h)), "sub": "%.0f items/h | %s" % (crafts_h, _fmt_frontier(format(int(par_comb), ","), hwm_comb, br_cr)), "score": round(s_cr), "breakout": br_cr},
+                {"k": "MM Trading Float", "v": "%s cr" % format(int(mm_fl_5a), ","), "sub": "%d ords / %d hubs | %s" % (mm_float_w["5A"]["orders"], len(mm_float_w["5A"]["hubs"]), _fmt_frontier(format(int(par_fl_5a), ","), hwm_fl_5a, br_fl5a)), "score": round(s_fl5a), "breakout": br_fl5a},
                 {"k": "Value / Spend (TCA)", "v": "%.2fx" % va_ratio_5a, "sub": "sales +%s | spend -%s/h" % (format(int(sales_h), ","), format(int(spend_5a_h), ",")), "score": round(s_va5a), "breakout": br_va5a},
                 {"k": "Desk Uptime", "v": "%.0f%%" % desk_up, "sub": "%d/%d docked live" % (wl["bursar_docked"], wl["total"]), "score": round(s_up)},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},
