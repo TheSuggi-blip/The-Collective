@@ -2975,10 +2975,9 @@ def main(argv=None):
                                         if "error" not in _r_tr:
                                             say("treasury_deposit +%d cr from faction liquidation" % _dep_cr)
                                             try:
-                                                import wallet as _w_dep
-                                                _w_dep.book_direct_deposit(DATA, pilot, _dep_cr)
-                                            except Exception:
-                                                pass
+                                                gate.book_onetime(pilot, "Faction treasury: credits deposited (the Collective keeps them)", -int(_dep_cr), data=str(DATA))
+                                            except Exception as _be:
+                                                say("treasury_deposit book ERR: %s" % _be)
                                 except Exception:
                                     pass
                         if rem > 0:

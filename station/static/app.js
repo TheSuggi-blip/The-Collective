@@ -4938,7 +4938,7 @@ function renderFinancialStatements(panel, ops, w, t) {
     })(),
     pctRow('Core Operating Margin (IFRS 15 EBIT / Realized Revenue)', realizedEbitOf, realizedRevOf, 'fs-memo', 'Ex-Seeds'),
     { cls: 'fs-sec', sec: 'Memoranda -- Balance Sheet Working Capital (IAS 2 -- NOT Realized Profit)' },
-    row5('Memo: Owned Station Consumables & Hospitality Upkeep (IAS 2 Non-Cash Inv. Draw)', (a) => (a && a.station_ops ? Number(a.station_ops.station_consumables_h || 0) : 0), 'fs-memo'),
+    row5('Memo: Owned Station Consumables & Hospitality Upkeep (Live Stocked IAS 2 Inv. Draw)', (a) => (a && a.station_ops ? Number(a.station_ops.station_consumables_h || 0) : 0), 'fs-memo'),
     row5('Memo: Unsold Inventory Change (Live-Market NRV, Balance Sheet Asset)', invBuildOf, 'fs-memo'),
     row5('Memo: Total Economic Wealth Creation (Realized Profit + Unsold Inv.)', econWealthOf, 'fs-memo'),
   ];

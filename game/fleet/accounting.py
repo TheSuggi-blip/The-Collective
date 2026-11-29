@@ -1421,6 +1421,7 @@ def compute_pnl(conn, repo_root=REPO_DEFAULT, data_dir=DATA_DEFAULT, fleet_json=
     npc_leased_count = 0
     own_station_labor_h = 0.0
     own_station_consumables_h = 0.0
+    own_station_consumables_full_h = 0.0
     own_station_fac_count = 0
     station_tourism_rev_total = 0
     station_count_live = 0
@@ -1457,6 +1458,22 @@ def compute_pnl(conn, repo_root=REPO_DEFAULT, data_dir=DATA_DEFAULT, fleet_json=
                         break
                 except (OSError, ValueError):
                     pass
+        _fac_inv = {}
+        _has_fac_inv = False
+        _emp_fs = _emp2.get("faction_storage")
+        if isinstance(_emp_fs, list):
+            _has_fac_inv = True
+            for _fsr in _emp_fs:
+                if isinstance(_fsr, dict) and _fsr.get("base") and _fsr.get("item"):
+                    _k_fs = (str(_fsr.get("base")), str(_fsr.get("item")))
+                    _fac_inv[_k_fs] = _fac_inv.get(_k_fs, 0) + int(_num(_fsr.get("units")))
+        elif conn is not None and _has_table(conn, "faction_storage"):
+            _has_fac_inv = True
+            for _fsr in conn.execute("SELECT base, item, units FROM faction_storage"):
+                if _fsr[0] and _fsr[1]:
+                    _k_fs = (str(_fsr[0]), str(_fsr[1]))
+                    _fac_inv[_k_fs] = _fac_inv.get(_k_fs, 0) + int(_num(_fsr[2]))
+        _fair_cons = fair_map if "fair_map" in locals() else _load_oracle_fair_map(data_p)
         for _fac in (_emp2.get("facilities") or []):
             if not isinstance(_fac, dict):
                 continue
@@ -1469,19 +1486,26 @@ def compute_pnl(conn, repo_root=REPO_DEFAULT, data_dir=DATA_DEFAULT, fleet_json=
                 _lab = _num(_cfac.get("labor_cost"))
                 if _lab > 0:
                     own_station_labor_h -= _lab * _CYCLES_PER_H
+                _cons_items = []
                 for _ukey in ("maintenance_inputs", "tourism_upkeep"):
                     _uobj = _cfac.get(_ukey)
                     if isinstance(_uobj, dict):
                         for _iid, _iq in _uobj.items():
-                            _up = _num(max_bid_map.get(_iid) or base_map.get(_iid) or 0)
-                            own_station_consumables_h -= _num(_iq) * _up * _CYCLES_PER_H
+                            _cons_items.append((str(_iid), _num(_iq)))
                     elif isinstance(_uobj, list):
                         for _ur in _uobj:
                             if isinstance(_ur, dict):
-                                _iid = str(_ur.get("item_id") or _ur.get("item") or "")
-                                _iq = _num(_ur.get("quantity") or _ur.get("units") or 0)
-                                _up = _num(max_bid_map.get(_iid) or base_map.get(_iid) or 0)
-                                own_station_consumables_h -= _iq * _up * _CYCLES_PER_H
+                                _cons_items.append((str(_ur.get("item_id") or _ur.get("item") or ""), _num(_ur.get("quantity") or _ur.get("units") or 0)))
+                for _iid, _iq in _cons_items:
+                    if not _iid or _iq <= 0:
+                        continue
+                    _up = live_market_unit_price(_iid, base_map, bids_by_item, trend_map, held_units=0, max_bid_map=max_bid_map, ask_map=ask_map, fair_map=_fair_cons)
+                    if _up <= 0:
+                        _up = _num(max_bid_map.get(_iid) or base_map.get(_iid) or 0)
+                    _burn_h = _iq * _up * _CYCLES_PER_H
+                    own_station_consumables_full_h -= _burn_h
+                    if (not _has_fac_inv) or (_fac_inv.get((_fb, _iid), 0) >= _iq):
+                        own_station_consumables_h -= _burn_h
         if conn is not None and _has_table(conn, "leaderboards"):
             _own_st_names = {
                 str(b.get("name") or "").lower() for b in (_emp2.get("bases") or [])
@@ -1745,6 +1769,7 @@ def compute_pnl(conn, repo_root=REPO_DEFAULT, data_dir=DATA_DEFAULT, fleet_json=
             "npc_rent_per_day": int(round(npc_rent_per_day)),
             "station_labor_opex_h": int(round(own_station_labor_h)),
             "station_consumables_h": int(round(own_station_consumables_h)),
+            "station_consumables_full_h": int(round(own_station_consumables_full_h)),
             "treasury_other_h": int(round(treasury_other_h)),
             "treasury_ops_h": int(round(_tr_ops_val)),
         },

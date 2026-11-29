@@ -482,5 +482,40 @@ class TestFleetAccounting(unittest.TestCase):
             self.assertEqual(res["raw_income_h"], 12000)
             conn.close()
 
+
+    def test_station_consumables_only_accrues_live_stocked_inputs(self):
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td)
+            (data / "empire").mkdir(parents=True)
+            (data / "catalog").mkdir(parents=True)
+            (data / "fleet").mkdir(parents=True)
+            (data / "catalog" / "0.999.0.json").write_text(json.dumps({
+                "facilities": {
+                    "venue_stocked": {"id": "venue_stocked", "labor_cost": 100, "tourism_upkeep": {"coffee": 2}},
+                    "venue_empty": {"id": "venue_empty", "labor_cost": 100, "tourism_upkeep": {"caviar": 5}},
+                }
+            }), encoding="ascii")
+            (data / "empire" / "empire.json").write_text(json.dumps({
+                "bases": [{"base": "st_1", "name": "Test Station", "kind": "station"}],
+                "facilities": [
+                    {"base": "st_1", "type": "venue_stocked", "status": "active"},
+                    {"base": "st_1", "type": "venue_empty", "status": "active"},
+                ],
+                "faction_storage": [
+                    {"base": "st_1", "item": "coffee", "units": 20},
+                ],
+            }), encoding="ascii")
+            conn = sqlite3.connect(":memory:")
+            conn.execute("CREATE TABLE items (id TEXT, base_value REAL)")
+            conn.execute("INSERT INTO items VALUES ('coffee', 100.0), ('caviar', 1000.0)")
+            now = 1_795_914_000.0
+            fj = {"totals": {"rates": {"windows": {"1h": {"minutes": 60.0, "income_per_hour": 10000.0, "costs_per_hour": 2000.0, "cph": 8000.0}}}}}
+            res = accounting.compute_pnl(conn, repo_root=str(Path(__file__).resolve().parents[2]), data_dir=str(data), fleet_json=fj, hours=1, now=now)
+            so = res["station_ops"]
+            # Live draw ONLY counts stocked coffee (2 * 100 * 86/24 = -717 cr/h), NOT unstocked caviar (-17,917 cr/h)!
+            self.assertEqual(so["station_consumables_h"], -717)
+            self.assertEqual(so["station_consumables_full_h"], -18633)
+            conn.close()
+
 if __name__ == "__main__":
     unittest.main()

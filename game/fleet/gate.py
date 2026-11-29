@@ -35,6 +35,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -196,6 +197,9 @@ def _archive_and_prune_onetime(base_fleet_dir, aged_rows, now_ts):
         pass
 
 
+_ONETIME_THREAD_LOCK = threading.Lock()
+
+
 def book_onetime(pilot, title, amount, data=None, now_ts=None):
     """One row in data/fleet/onetime.json, under its lock: keeps >=72h live, archives older rows daily (.jsonl.gz), prunes >7d."""
     import fcntl
@@ -204,28 +208,29 @@ def book_onetime(pilot, title, amount, data=None, now_ts=None):
     os.makedirs(fleet_dir, exist_ok=True)
     path = os.path.join(fleet_dir, 'onetime.json')
     ts = int(time.time() if now_ts is None else now_ts)
-    with open(path + '.lock', 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            with open(path, encoding='utf-8') as rfh:
-                rows = json.load(rfh)
-            if not isinstance(rows, list):
+    with _ONETIME_THREAD_LOCK:
+        with open(path + '.lock', 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                with open(path, encoding='utf-8') as rfh:
+                    rows = json.load(rfh)
+                if not isinstance(rows, list):
+                    rows = []
+            except (OSError, ValueError):
                 rows = []
-        except (OSError, ValueError):
-            rows = []
-        rows.append([ts, pilot, title, amount])
-        cutoff = ts - ONETIME_KEEP_HOURS * 3600
-        aged = [r for r in rows if isinstance(r, list) and len(r) == 4 and isinstance(r[0], (int, float)) and r[0] < cutoff]
-        kept = [r for r in rows if not (isinstance(r, list) and len(r) == 4 and isinstance(r[0], (int, float)) and r[0] < cutoff)]
-        if len(kept) > ONETIME_SAFETY_MAX:
-            aged.extend(kept[:-ONETIME_SAFETY_MAX])
-            kept = kept[-ONETIME_SAFETY_MAX:]
-        if aged:
-            _archive_and_prune_onetime(fleet_dir, aged, ts)
-        tmp = '%s.%d.tmp' % (path, os.getpid())
-        with open(tmp, 'w', encoding='ascii') as fh:
-            json.dump(kept, fh, separators=(',', ':'))
-        os.replace(tmp, path)
+            rows.append([ts, pilot, title, amount])
+            cutoff = ts - ONETIME_KEEP_HOURS * 3600
+            aged = [r for r in rows if isinstance(r, list) and len(r) == 4 and isinstance(r[0], (int, float)) and r[0] < cutoff]
+            kept = [r for r in rows if not (isinstance(r, list) and len(r) == 4 and isinstance(r[0], (int, float)) and r[0] < cutoff)]
+            if len(kept) > ONETIME_SAFETY_MAX:
+                aged.extend(kept[:-ONETIME_SAFETY_MAX])
+                kept = kept[-ONETIME_SAFETY_MAX:]
+            if aged:
+                _archive_and_prune_onetime(fleet_dir, aged, ts)
+            tmp = '%s.%d.%d.tmp' % (path, os.getpid(), threading.get_ident())
+            with open(tmp, 'w', encoding='ascii') as fh:
+                json.dump(kept, fh, separators=(',', ':'))
+            os.replace(tmp, path)
 
 
 ONCE_AGAIN = 10 * 60          # the same row (pilot, title, credits) booked by hand again within this long is refused

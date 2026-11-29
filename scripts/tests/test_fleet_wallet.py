@@ -864,3 +864,23 @@ if __name__ == "__main__":
         self.assertEqual(w.keep_for("MCV Shekel"), (100000, 120000))
         self.assertEqual(w.keep_for("IFV Hephaestus"), (100000, 120000))
         self.assertEqual(w.keep_for("miner-1"), (25000, 35000))
+
+    def test_book_direct_deposit_uses_canonical_lock_with_zero_lost_updates(self):
+        import concurrent.futures
+        import gate as _g
+        now = 1_795_914_000
+        def _run_dep(i):
+            for k in range(10):
+                w.book_direct_deposit(str(self.data), "hauler-%d" % i, 1000 + i * 10 + k, now=now + k)
+        def _run_esc(i):
+            for k in range(10):
+                _g.book_onetime("bursar-%d" % i, "Exchange buy escrow: locked", -(500 + i * 10 + k), data=str(self.data), now_ts=now + k)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+            futs = [pool.submit(_run_dep, i) for i in range(8)] + [pool.submit(_run_esc, i) for i in range(8)]
+            for f in futs:
+                f.result()
+        rows = json.loads((self.data / "fleet" / "onetime.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(rows), 160)
+        self.assertFalse((self.data / "fleet" / "onetime.lock").exists())
+        self.assertTrue((self.data / "fleet" / "onetime.json.lock").exists())
+

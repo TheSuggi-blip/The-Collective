@@ -780,30 +780,15 @@ def drain(data, floor=DRAIN_FLOOR, dry=False):
 
 
 def book_direct_deposit(data, pilot, amount_cr, now=None):
-    """Record a direct pilot->Faction Treasury credit deposit into fleet/onetime.json so IFRS P&L never mistakes it for Station Ops."""
+    """Record a direct pilot->Faction Treasury credit deposit into fleet/onetime.json under the canonical onetime.json.lock."""
     amt = int(abs(int(amount_cr or 0)))
     if amt <= 0:
         return
-    import fcntl
-    p = Path(data) / "fleet" / "onetime.json"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    lp = p.with_suffix(".lock")
     ts = int(time.time() if now is None else now)
     try:
-        with open(lp, "a+") as lf:
-            fcntl.flock(lf, fcntl.LOCK_EX)
-            try:
-                rows = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else []
-                if not isinstance(rows, list):
-                    rows = []
-            except (OSError, ValueError):
-                rows = []
-            rows.append([ts, str(pilot), DEPOSIT_TITLE, -amt])
-            tmp = p.with_name(p.name + ".tmp")
-            tmp.write_text(json.dumps(rows, separators=(",", ":")), encoding="utf-8")
-            os.replace(tmp, p)
-    except OSError:
-        pass
+        gate.book_onetime(str(pilot), DEPOSIT_TITLE, -amt, data=str(data), now_ts=ts)
+    except Exception:
+        book_deposit(data, str(pilot), amt, ts)
 
 
 def plan_direct_deposits(fleet, leader, skip, seated, named=None):
