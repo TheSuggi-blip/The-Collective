@@ -32,7 +32,7 @@ Pilots of it in our space in the last 24 hours: 0.
 
 | Base | Kind | System | Space | Jumps from Nexus Prime | Condition |
 |---|---|---|---|---|---|
-| Atlantis | station | Longshore (`longshore`) | lawless | 24 | struggling |
+| Atlantis | station | Longshore (`longshore`) | lawless | 24 | operational |
 
 ## Pilots in Our Space
 
