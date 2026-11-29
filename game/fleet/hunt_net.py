@@ -100,7 +100,7 @@ DEFAULT_POLICY = {
         "rally_timeout_s": 150,
         "arrive_timeout_s": 240,
         "fight_ticks": 45,
-        "flee_hull_pct": 80,
+        "flee_hull_pct": 40,
         "close_dist": 2,
         "max_jumps": 12,
         "priority_species": [
@@ -1858,7 +1858,7 @@ def run_pack_mission(pilot, pack, policy, order_path, route_id):
     dock = cur["dock"].split(":")
     is_pirate = (cur["mode"] == "pirate")
     keep_herd = int(policy.get("keep_herd") or 2)
-    flee_hull = int(pcfg.get("flee_hull_pct") or 80)
+    flee_hull = int(pcfg.get("flee_hull_pct") or 40)
     close_dist = int(pcfg.get("close_dist") or 2)
     fight_ticks = int(pcfg.get("fight_ticks") or 45)
     arrive_timeout = float(pcfg.get("arrive_timeout_s") or 240)

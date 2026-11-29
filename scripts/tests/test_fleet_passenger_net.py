@@ -229,5 +229,24 @@ class TestPassengerPolicyResolution(unittest.TestCase):
         self.assertEqual(b, {"economy": 0, "business": 7, "first": 3})
 
 
+
+    def test_choose_reposition_hub_ignores_denied_dest_and_current_base(self):
+        graph = {
+            "adj": {"ridgecrest": ["procyon", "alula"], "procyon": ["ridgecrest"], "alula": ["ridgecrest"]},
+            "base_to_sys": {"rc": "ridgecrest", "proc": "procyon", "denied_b": "alula"},
+            "name_to_sys": {},
+            "gates": {},
+        }
+        boards = {
+            "rc": {"system": "ridgecrest", "waiting": [{"class": "business", "destination": "denied_b", "destination_system": "alula", "estimated_fare": 9750}]},
+            "proc": {"system": "procyon", "waiting": [{"class": "business", "destination": "rc", "destination_system": "ridgecrest", "estimated_fare": 3200}]},
+        }
+        pol = {"home_base": "rc", "home_system": "ridgecrest", "max_hops": 10, "min_fare_per_jump": 100}
+        berths = {"economy": 0, "business": 7, "first": 3}
+        rep = pn.choose_reposition_hub("ridgecrest", boards, berths, graph, pol, denied_bases={"denied_b"}, exclude_base="rc")
+        self.assertIsNotNone(rep)
+        self.assertEqual(rep["base"], "proc")
+
+
 if __name__ == "__main__":
     unittest.main()

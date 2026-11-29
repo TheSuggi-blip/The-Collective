@@ -513,7 +513,7 @@ def fight():
         own_hull, own_shield = (pct(own[6]), pct(own[7])) if own else (100, 100)       # the battle's own figures: fresh every tick
         LOW[0] = min(LOW[0], own_hull)
         prey_hull = max([pct(c[6]) for c in cells if c[1] == 'creature'] or [0])
-        if own_hull < 60 or (own_shield < 15 and prey_hull > 40):
+        if own_hull < 40 or (own_hull < 55 and own_shield < 10 and prey_hull > 60):
             say(f'hull {own_hull}%, shield {own_shield}%, prey {prey_hull}%: fleeing')
             raw('stance', {'stance': 'flee'}, group='spacemolt_battle')
         elif opposing_ship_in_battle(cells, pilot, OWN):

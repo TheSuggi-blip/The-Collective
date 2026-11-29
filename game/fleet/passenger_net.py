@@ -417,8 +417,8 @@ def score_station_board(origin_base, origin_sys, board, berths, graph, policy, a
     return cands
 
 
-def choose_reposition_hub(cur_sys, boards_cache, berths, graph, policy, claimed_hubs=None, avoid=None):
-    """Pick the best station with waiting passengers to reposition to (strong Ridgecrest home bias)."""
+def choose_reposition_hub(cur_sys, boards_cache, berths, graph, policy, claimed_hubs=None, avoid=None, denied_bases=None, exclude_base=""):
+    """Pick the best station with waiting passengers to reposition to (excluding denied destinations & current base)."""
     adj = graph["adj"]
     b2s = graph["base_to_sys"]
     home_base = str(policy.get("home_base") or "")
@@ -426,6 +426,8 @@ def choose_reposition_hub(cur_sys, boards_cache, berths, graph, policy, claimed_
     max_rep = int(policy.get("max_reposition_hops") or 14)
     rc_orig_b = float(policy.get("ridgecrest_origin_bonus") or 1.6)
     claimed = claimed_hubs or set()
+    denied = denied_bases or set()
+    excl_b = str(exclude_base or "")
     gates = (graph.get("gates") or {}) if policy.get("use_jumpgates", True) else {}
     max_toll = int(policy.get("max_gate_toll_cr") or 500)
     cpj = float(policy.get("gate_cr_per_jump") or 140.0)
@@ -435,6 +437,8 @@ def choose_reposition_hub(cur_sys, boards_cache, berths, graph, policy, claimed_
     for bid, bdata in (boards_cache or {}).items():
         if not isinstance(bdata, dict):
             continue
+        if excl_b and str(bid) == excl_b:
+            continue
         sys_id = str(bdata.get("system") or b2s.get(bid) or "")
         if not sys_id or sys_id not in wdists:
             continue
@@ -443,7 +447,10 @@ def choose_reposition_hub(cur_sys, boards_cache, berths, graph, policy, claimed_
         hops, rep_toll, _rcost = wdists[sys_id]
         if hops > max_rep:
             continue
-        cands = score_station_board(bid, sys_id, bdata, berths, graph, policy, avoid=avoid)
+        cands = [
+            c for c in score_station_board(bid, sys_id, bdata, berths, graph, policy, avoid=avoid)
+            if c.get("dest_base") not in denied
+        ]
         if not cands:
             continue
         top_fare = max(0, sum(c["fare"] for c in cands[:2]) - int(rep_toll))
@@ -512,12 +519,13 @@ def _record_denied_base(data_dir, base_id, ttl_s=86400):
         pass
 
 
-def _claim_reposition_hub(data_dir, pilot, cur_sys, boards, berths, graph, policy, avoid=None, ttl_s=600):
+def _claim_reposition_hub(data_dir, pilot, cur_sys, boards, berths, graph, policy, avoid=None, ttl_s=600, exclude_base=""):
     """Atomically pick & claim a distinct reposition hub (max 1 inbound liner per non-home hub) to prevent 18-ship conga lines."""
     cp = Path(data_dir) / "fleet" / "passenger_rep_claims.json"
     cp.parent.mkdir(parents=True, exist_ok=True)
     lp = cp.with_suffix(".lock")
     now_t = time.time()
+    denied = _denied_bases(data_dir)
     try:
         with open(lp, "a+") as lf:
             fcntl.flock(lf, fcntl.LOCK_EX)
@@ -529,7 +537,10 @@ def _claim_reposition_hub(data_dir, pilot, cur_sys, boards, berths, graph, polic
                 if isinstance(v, dict) and float(v.get("exp") or 0) > now_t and str(v.get("pilot") or "") != str(pilot)
             }
             claimed_bases = set(doc.keys())
-            rep = choose_reposition_hub(cur_sys, boards, berths, graph, policy, claimed_hubs=claimed_bases, avoid=avoid)
+            rep = choose_reposition_hub(
+                cur_sys, boards, berths, graph, policy,
+                claimed_hubs=claimed_bases, avoid=avoid, denied_bases=denied, exclude_base=exclude_base,
+            )
             if rep and rep.get("base"):
                 hb = str(policy.get("home_base") or "")
                 if rep["base"] != hb:
@@ -537,7 +548,10 @@ def _claim_reposition_hub(data_dir, pilot, cur_sys, boards, berths, graph, polic
             cp.write_text(json.dumps(doc, sort_keys=True) + "\n", encoding="ascii")
             return rep
     except OSError:
-        return choose_reposition_hub(cur_sys, boards, berths, graph, policy, avoid=avoid)
+        return choose_reposition_hub(
+            cur_sys, boards, berths, graph, policy,
+            avoid=avoid, denied_bases=denied, exclude_base=exclude_base,
+        )
 
 
 def _refresh_boards_cache(gate_mod, pilot, data_dir, graph, policy):
@@ -859,7 +873,7 @@ def run_pilot(pilot, minutes=40, route_id="passenger-network", policy_path=None,
             continue
 
         boards = _refresh_boards_cache(gate, pilot, data_dir, graph, pol)
-        rep = _claim_reposition_hub(data_dir, pilot, cur_sys, boards, berths, graph, pol, avoid=graph["strongholds"])
+        rep = _claim_reposition_hub(data_dir, pilot, cur_sys, boards, berths, graph, pol, avoid=graph["strongholds"], exclude_base=docked_base)
         if rep and rep["base"] != docked_base and time.time() + 180 < deadline:
             ok_f, cur_sys, docked_base, why = _fly_and_dock(gate, pilot, cur_sys, docked_base, rep["system"], rep["base"], graph, pol, data_dir)
             if not ok_f:

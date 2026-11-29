@@ -63,7 +63,7 @@
     "rally_timeout_s": 180,
     "arrive_timeout_s": 240,
     "fight_ticks": 45,
-    "flee_hull_pct": 80,
+    "flee_hull_pct": 40,
     "close_dist": 2,
     "max_jumps": 8,
     "priority_species": [

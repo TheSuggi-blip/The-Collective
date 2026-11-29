@@ -1015,6 +1015,17 @@ def _treasury_credits(data):
 
 
 
+def _owned_station_ids(data_dir):
+    """Return set of all owned player station base IDs from empire.json (auto-scales to all 5 stations)."""
+    out = {"a2cee88abdcb31db229c04315f0ef6e1"}
+    emp = read_json(Path(data_dir) / "empire" / "empire.json", {})
+    if isinstance(emp, dict):
+        for b in (emp.get("bases") or []):
+            if isinstance(b, dict) and str(b.get("kind") or "").lower() == "station" and b.get("base"):
+                out.add(str(b["base"]))
+    return out
+
+
 def _load_resort_shortfalls(data_dir, policy):
     """Return ordered [(item_id, shortfall_units)] for starved Ridgecrest hospitality venue consumables."""
     rc = policy.get("resort_restock") if isinstance(policy, dict) else None
@@ -1140,7 +1151,7 @@ def _eval_mm_spread_item(iid, row, frec, stored_items, own_sell, own_buy, same_s
     return (True, int(target), int(bid_cap), int(qty_room), fair_p, ask, stns, score)
 
 
-def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, live_market_vals, credits, policy, fleet_open_buys=None, order_first_seen=None, now_t=None, same_station_cltv_buys=None, fair_price_map=None, treasury_cr=None, resort_shortfalls=None, base_id=""):
+def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, live_market_vals, credits, policy, fleet_open_buys=None, order_first_seen=None, now_t=None, same_station_cltv_buys=None, fair_price_map=None, treasury_cr=None, resort_shortfalls=None, base_id="", owned_station_ids=None):
     actions = []
     sell_cfg = policy.get("sell") or {}
     buy_cfg = policy.get("buy") or {}
@@ -1257,9 +1268,12 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
     _rbw_pre = policy.get("ridgecrest_public_buy_walls") if isinstance(policy, dict) and isinstance(policy.get("ridgecrest_public_buy_walls"), dict) else {}
     _rbw_min_tr_pre = int(_rbw_pre["min_treasury_cr"]) if _rbw_pre.get("min_treasury_cr") is not None else 500000
     _rbw_keep_iids = set()
+    _rbw_bases = {str(_rbw_pre.get("base") or "a2cee88abdcb31db229c04315f0ef6e1")}
+    if _rbw_pre.get("owned_stations", False) and owned_station_ids:
+        _rbw_bases |= {str(x) for x in owned_station_ids if x}
     if (
         _rbw_pre.get("enabled", False)
-        and str(base_id or "") == str(_rbw_pre.get("base") or "a2cee88abdcb31db229c04315f0ef6e1")
+        and str(base_id or "") in _rbw_bases
         and not (_rbw_min_tr_pre > 0 and treasury_cr is not None and int(treasury_cr) < _rbw_min_tr_pre)
     ):
         _rbw_ms_pre = int(_rbw_pre.get("max_stock_per_item") or 500)
@@ -1422,12 +1436,15 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                             _rc_cap_cr -= bq * bpr
     # Las Vegas Ridgecrest public standing buy-walls for starter ores/ice/loot (only at Ridgecrest!)
     _rbw = policy.get("ridgecrest_public_buy_walls") if isinstance(policy, dict) and isinstance(policy.get("ridgecrest_public_buy_walls"), dict) else {}
-    if _rbw.get("enabled", False) and str(base_id or "") == str(_rbw.get("base") or "a2cee88abdcb31db229c04315f0ef6e1"):
+    if _rbw.get("enabled", False) and str(base_id or "") in _rbw_bases:
         _rbw_min_tr = int(_rbw["min_treasury_cr"]) if _rbw.get("min_treasury_cr") is not None else 500000
         if not (_rbw_min_tr > 0 and treasury_cr is not None and int(treasury_cr) < _rbw_min_tr):
             _rbw_cap = min(int(_rbw.get("max_escrow_cr") or 20000), max(0, int(credits or 0) - min_keep))
             _rbw_units = max(1, int(_rbw.get("max_units_per_item") or 100))
             _rbw_max_stock = int(_rbw.get("max_stock_per_item") or 500)
+            _rbw_ore_u = int(_rbw.get("ore_max_units_per_item") or _rbw_units)
+            _rbw_ore_s = int(_rbw.get("ore_max_stock_per_item") or _rbw_max_stock)
+            _rbw_max_p = int(_rbw.get("max_unit_price_cr") or 0)
             _rbw_ratio = float(_rbw.get("price_ratio") or 0.80)
             already_acted = {a[1] for a in actions if len(a) > 1 and a[0] in ("buy_create", "buy_modify", "resort_buy_ask")}
             for _wi in (_rbw.get("items") or []):
@@ -1436,24 +1453,31 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                 iid = str(_wi or "")
                 if not iid or iid in already_acted:
                     continue
+                _is_raw = iid.endswith("_ore") or iid in ("energy_crystal", "raw_grazer_meat", "grazer_hide")
+                _u_lim = _rbw_ore_u if _is_raw else _rbw_units
+                _s_lim = _rbw_ore_s if _is_raw else _rbw_max_stock
                 have_q = int((stored_items or {}).get(iid) or 0)
-                if _rbw_max_stock > 0 and have_q >= _rbw_max_stock:
+                if _s_lim > 0 and have_q >= _s_lim:
                     continue
                 mine = own_buy.get(iid) or []
                 listed = sum(int(o.get("remaining") or 0) for o in mine)
-                room_stock = max(0, _rbw_max_stock - have_q) if _rbw_max_stock > 0 else _rbw_units
-                need_q = max(0, min(_rbw_units, room_stock) - listed)
+                room_stock = max(0, _s_lim - have_q) if _s_lim > 0 else _u_lim
+                need_q = max(0, min(_u_lim, room_stock) - listed)
                 if need_q <= 0:
                     continue
                 row = (book or {}).get(iid) if isinstance(book, dict) else None
                 ask = float(row.get("best_sell") or 0) if isinstance(row, dict) else 0.0
                 bid = float(row.get("best_buy") or 0) if isinstance(row, dict) else 0.0
-                ref_v = float((live_market_vals or {}).get(iid) or (fair_price_map or {}).get(iid) or 0)
+                _frec_w = (fair_price_map or {}).get(iid)
+                _fp_w = float(_frec_w.get("fair_price") if isinstance(_frec_w, dict) else (_frec_w or 0))
+                ref_v = float((live_market_vals or {}).get(iid) or _fp_w or 0)
                 if ref_v <= 0:
                     continue
                 bpr = max(2, int(round(ref_v * _rbw_ratio)))
                 if bid > 0:
                     bpr = min(max(bpr, int(bid) + 1), max(2, int(round(ref_v * 1.05))))
+                if _rbw_max_p > 0:
+                    bpr = min(bpr, _rbw_max_p)
                 if ask > 1 and bpr >= int(ask):
                     bpr = int(ask) - 1
                 if bpr < 2:
@@ -1867,7 +1891,7 @@ def main(argv=None):
                 except Exception:
                     pass
                 _rc_shortfalls = _load_resort_shortfalls(DATA, eff_pol)
-                acts = plan_bursar_actions(book, stored, orders_resp, open_needs, reserved, catalog_vals, cr, eff_pol, fleet_open_buys=fleet_open_buys, order_first_seen=_order_fs, same_station_cltv_buys=_same_st_buys, fair_price_map=_fair_map_live, treasury_cr=_treasury_credits(DATA), resort_shortfalls=_rc_shortfalls, base_id=str(base_id))
+                acts = plan_bursar_actions(book, stored, orders_resp, open_needs, reserved, catalog_vals, cr, eff_pol, fleet_open_buys=fleet_open_buys, order_first_seen=_order_fs, same_station_cltv_buys=_same_st_buys, fair_price_map=_fair_map_live, treasury_cr=_treasury_credits(DATA), resort_shortfalls=_rc_shortfalls, base_id=str(base_id), owned_station_ids=_owned_station_ids(DATA))
                 for act in acts:
                     if stop_requested() or time.time() >= until:
                         break
