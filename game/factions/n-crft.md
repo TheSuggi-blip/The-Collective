@@ -14,7 +14,7 @@ updated: 2026-11-29
 
 # Crafting Collective [CRFT]
 
-A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 19 jump(s) away, in Cloverfield (`cloverfield`).
+A player faction with 2 base(s) in 2 system(s); the nearest to Nexus Prime is 19 jump(s) away, in Cloverfield (`cloverfield`).
 Pilots of it in our space in the last 24 hours: 1.
 
 ## Identity
@@ -34,7 +34,6 @@ Pilots of it in our space in the last 24 hours: 1.
 |---|---|---|---|---|---|
 | Conjunction Junction | station | Cloverfield (`cloverfield`) | lawless | 19 | thriving |
 | Jim Bob's Backwater Shack | station | Beid (`beid`) | lawless | 20 | thriving |
-| We're going to gargle Nyx's balls | outpost | Alhena (`alhena`) | lawless | 27 | thriving, wrecked |
 
 ## Pilots in Our Space
 
