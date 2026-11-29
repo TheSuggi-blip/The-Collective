@@ -71,5 +71,14 @@
    "at": "distant_light:mobile_capital:frontier_station",
    "store": "all"
   }
- ]
+ ],
+ "measured": {
+  "date": "2026-11-29",
+  "runs": 1,
+  "minutes": 5,
+  "credits_per_run": -20,
+  "cph_per_ship": -290,
+  "hours": 12,
+  "last_run": "2026-11-29T19:23:41Z"
+ }
 }
