@@ -1038,7 +1038,8 @@ def score_belt_candidates(pilot_info, world, policy, claims, cooldowns, now_t=No
             continue
 
         headroom_bonus = min(2.0, max(0.5, rem / 10000.0))
-        fuel_pen = 35.0 * hops + 25.0 * st_hops
+        _is_free_depot = bool(st_tup[2] in (world.get("owned_outpost_bases") or set()))
+        fuel_pen = (15.0 * hops + 10.0 * st_hops) if _is_free_depot else (35.0 * hops + 25.0 * st_hops)
         # Zero, 2026-11-25: a longer way always scores lower. Dividing a negative score (fuel above what the good is worth,
         # every experience-only belt) by the way raised it, and a belt 4 jumps from its station outranked one beside a station.
         # Liquidity & anti-flood saturation factor: multi-station deep demand ranks highest;

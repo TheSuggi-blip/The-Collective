@@ -1287,7 +1287,7 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
         _eff_st_rad = min(apex_j, _st_rad + 3) if _sp_lv_chk >= apex_min else (min(tier_s_j, _st_rad + 2) if _sp_lv_chk >= tier_s_min else _st_rad)
         _cm = world.get("cltv_members") or set()
         _excl_st = set(world.get("no_refuel_bases") or set()) | ((world.get("outpost_bases") or set()) if (_cm and p_name not in _cm) else set())
-        st_hops, st_tup = nearest_station(adj, stations_by_sys, sys_id, max_hops=_eff_st_rad, preferred_bases=((world.get("bursar_bases") or set()) | (world.get("lockbox_bases") or set())), exclude_bases=_excl_st)
+        st_hops, st_tup = nearest_station(adj, stations_by_sys, sys_id, max_hops=_eff_st_rad, preferred_bases=((world.get("bursar_bases") or set()) | (world.get("lockbox_bases") or set()) | (world.get("cheap_fuel_bases") or set())), exclude_bases=_excl_st)
         if not st_tup or st_tup[0] in pirates:
             continue
 
@@ -1329,8 +1329,16 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
                 _h_kpi_m = 1.45
         except Exception:
             pass
-        _free_refuel = st_tup[2] in (world.get("owned_bases") or set())
-        _fuel_unit = 45.0 if _free_refuel else 90.0
+        _cheap_fuel_set = world.get("cheap_fuel_bases")
+        if _cheap_fuel_set is None:
+            try:
+                import fuelplan as _fp_hn
+                _cheap_fuel_set = _fp_hn.preferred_fuel_bases(world.get("data_dir") or DATA)
+            except Exception:
+                _cheap_fuel_set = set()
+            world["cheap_fuel_bases"] = _cheap_fuel_set
+        _free_refuel = (st_tup[2] in (world.get("owned_bases") or set())) or (st_tup[2] in _cheap_fuel_set) or (st_tup[0] in _cheap_fuel_set)
+        _fuel_unit = 20.0 if _free_refuel else 95.0
         fuel_est = _fuel_unit * _h_kpi_m * (hops + st_hops) * (1.0 + 0.5 * ship_power["tier"])
         min_roi = float(scfg.get("min_loot_to_fuel_ratio") or 0.0)
         if min_roi > 0.0 and (hops + st_hops) >= 5 and fuel_est > 0.0 and (loot_est / fuel_est) < min_roi:

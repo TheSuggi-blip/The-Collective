@@ -246,6 +246,13 @@ def _load_fit_world_uncached(data_dir, policy):
                         hulls[str(hnm).lower()] = rec
             max_prices = policy.get("max_price") or {}
             wanted = set(str(k) for k in max_prices.keys())
+            _fit_fair = {}
+            _mg_fit = None
+            try:
+                import market_guard as _mg_fit
+                _fit_fair = _mg_fit.load_fair_price_map_readonly(data_dir)
+            except Exception:
+                _mg_fit = None
             if "books" in tbls and wanted:
                 ph = ",".join("?" * len(wanted))
                 for base_id, iid, ask, aqty in con.execute(
@@ -254,6 +261,8 @@ def _load_fit_world_uncached(data_dir, policy):
                 ):
                     mp = float(max_prices.get(str(iid)) or 0)
                     if mp > 0 and float(ask) <= mp and int(aqty or 0) >= 1:
+                        if _mg_fit is not None and not _mg_fit.safe_buy_ask_cap(str(iid), float(ask), _fit_fair.get(str(iid)), max_mult=1.85):
+                            continue
                         asks.setdefault(str(iid), []).append((int(round(float(ask))), str(base_id), int(aqty or 1)))
                 for iid in asks:
                     asks[iid].sort()

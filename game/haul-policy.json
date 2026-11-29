@@ -8,7 +8,7 @@
   "max_collateral": 25000,
   "fuel_reserve_cr": 3000,
   "max_book_age_minutes": 20,
-  "max_buy_spend_cr": 25000,
+  "max_buy_spend_cr": 45000,
   "min_margin_pct": 0.3,
   "partners_first": true,
   "lanes": [
@@ -143,8 +143,9 @@
       "whale_blubber": 240,
       "nitrogen_bladder": 80,
       "liquid_hydrogen": 400,
-      "coolant": 120,
-      "catalytic_scrubber_cartridge": 120
+      "catalytic_scrubber_cartridge": 120,
+      "coolant_fluid": 240,
+      "focused_crystal": 60
     }
   },
   "hub_upkeep_max_unit_price": {
@@ -225,7 +226,7 @@
     "lumen_liqueur": 1200,
     "frontier_spore_spirits": 1200,
     "prism_charged_cocktail": 1750,
-    "trade_authenticator": 1350,
+    "trade_authenticator": 650,
     "surf_and_turf_platter": 2500,
     "cobalt_roe_blini": 5500,
     "void_ichor_consomme": 2400,
@@ -241,8 +242,9 @@
     "whale_blubber": 80,
     "nitrogen_bladder": 80,
     "liquid_hydrogen": 100,
-    "coolant": 350,
-    "catalytic_scrubber_cartridge": 450
+    "catalytic_scrubber_cartridge": 450,
+    "coolant_fluid": 180,
+    "focused_crystal": 650
   },
   "hub_bunker_fuel_targets": {
     "outpost": 50000,
@@ -275,13 +277,9 @@
       "arbitrage"
     ],
     "6B.": [
-      "active_freight",
-      "fuel_rescue",
-      "hub_upkeep",
       "liquidate_surplus",
-      "consolidate_to_trader",
       "public_freight",
-      "internal_supply",
+      "active_freight",
       "backhaul_mission"
     ],
     "6C. Fleet Fuel": [
@@ -301,11 +299,24 @@
       "internal_supply",
       "public_freight",
       "backhaul_mission"
+    ],
+    "4A.": [
+      "liquidate_surplus",
+      "arbitrage",
+      "backhaul_mission",
+      "public_freight"
+    ],
+    "4B.": [
+      "liquidate_surplus",
+      "arbitrage",
+      "public_freight",
+      "active_freight",
+      "backhaul_mission"
     ]
   },
   "resort_station_system": "ridgecrest",
   "max_arb_book_age_minutes": 15,
-  "arb_thin_max_spend_cr": 12000,
+  "arb_thin_max_spend_cr": 18000,
   "outpost_backhaul_enabled": true,
   "outpost_backhaul_min_unit_value": 15.0,
   "outpost_backhaul_max_hops": 16,
@@ -321,7 +332,7 @@
   "hub_upkeep_buy_treasury_floor": 0,
   "fuel_rescue_enabled": true,
   "fuel_rescue_max_fuel": 2,
-  "fuel_rescue_max_jumps": 16,
+  "fuel_rescue_max_jumps": 32,
   "fuel_rescue_cells": 5,
   "fuel_rescue_max_cell_price": 150,
   "allow_owned_stations_in_arb": true,
@@ -352,6 +363,6 @@
     "hydrogen_gas",
     "plasma_gas"
   ],
-  "hub_upkeep_max_fair_mult": 1.05,
-  "hub_upkeep_crit_fair_mult": 1.5
+  "hub_upkeep_max_fair_mult": 1.35,
+  "hub_upkeep_crit_fair_mult": 1.6
 }

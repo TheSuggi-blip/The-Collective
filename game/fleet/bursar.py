@@ -1050,7 +1050,7 @@ def _load_resort_shortfalls(data_dir, policy):
     return out
 
 
-CRIT_INFRA_UPKEEP = frozenset(("flex_polymer", "copper_wiring", "steel_plate", "power_cell", "coolant", "catalytic_scrubber_cartridge"))
+CRIT_INFRA_UPKEEP = frozenset(("flex_polymer", "copper_wiring", "steel_plate", "power_cell", "coolant_fluid", "focused_crystal", "trade_authenticator", "catalytic_scrubber_cartridge"))
 
 
 def _eval_mm_spread_item(iid, row, frec, stored_items, own_sell, own_buy, same_station_cltv_buys, mm_cfg, excl_mm):
@@ -1122,6 +1122,12 @@ def _eval_mm_spread_item(iid, row, frec, stored_items, own_sell, own_buy, same_s
     outbid = max(1, int(mm_cfg.get("outbid_cr") or 1))
     gap_ratio = float(mm_cfg.get("gap_fill_ratio") or 0.45)
     min_spread = float(mm_cfg.get("min_spread_pct") or 0.40)
+    try:
+        import market_guard as _mg_mm
+        if frec.get("liquidity_tier"):
+            min_spread = max(min_spread, _mg_mm.glosten_milgrom_spread_floor(frec))
+    except Exception:
+        pass
 
     if mine:
         my_max_buy = max((int(o.get("price_each") or 0) for o in mine if int(o.get("price_each") or 0) > 0), default=0)
@@ -1237,8 +1243,25 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
             _stale_m = float(sell_cfg.get("stale_step_minutes") or 25.0)
             _stale_pct = float(sell_cfg.get("stale_step_pct") or 0.06)
             _max_sf_mult = float(sell_cfg.get("max_sell_fair_mult") or 0.0)
-            _fair_anchor = max(_oracle_fv, gal_bid) if (_oracle_fv >= 10.0) else 0.0
+            _ask_ref_v = float((_frec.get("ask_ref") or 0.0) if isinstance(_frec, dict) else 0.0)
+            _ask_stns_n = int((_frec.get("ask_stations") or 0) if isinstance(_frec, dict) else 0)
+            _fair_anchor = max(_oracle_fv, gal_bid, _ask_ref_v if _ask_stns_n >= 3 else 0.0) if (_oracle_fv >= 10.0) else 0.0
             _sell_cap = max(floor_p + 1, int(round(_fair_anchor * _max_sf_mult))) if (_max_sf_mult > 0.0 and _fair_anchor >= 10.0) else 0
+            # Avellaneda-Stoikov (2008) ask-side inventory skew: heavy inventory converts to cash fast
+            _as_cap = 0
+            if _oracle_fv >= 10.0 and bool(sell_cfg.get("avellaneda_stoikov_ask", True)):
+                _tgt_inv = max(5, min(25, int(10000.0 / max(10.0, _oracle_fv))))
+                _inv_ratio = float(qty) / float(_tgt_inv)
+                _as_p, _as_hit = _mg_s.as_ask_price(
+                    ask, bid, _frec if isinstance(_frec, dict) else _oracle_fv,
+                    inv_ratio=_inv_ratio, floor_p=floor_p, undercut_cr=undercut,
+                    max_fair_mult=(_max_sf_mult if _max_sf_mult > 0.0 else 1.85),
+                )
+                if _as_hit and bid_q > 0 and bid >= max(5, _hard_floor):
+                    actions.append(("sell_bid", iid, min(qty, bid_q), int(bid)))
+                    continue
+                if _inv_ratio > 1.0 and _as_p > 0:
+                    _as_cap = max(floor_p, _as_p)
             if my_min_sell > 0 and (ask <= 0 or my_min_sell <= int(ask)):
                 # Adaptive inventory turnover: if our top ask sits unsold > stale_step_minutes, step down toward clearing!
                 oldest_fs = min((int((order_first_seen or {}).get(str(o.get("order_id") or ""), _now)) for o in mine), default=int(_now))
@@ -1254,6 +1277,8 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                 target_p = max(floor_p, int(ask) - undercut) if ask > 0 else max(floor_p, int(round(ref_p * 1.02)))
             if _sell_cap > 0 and target_p > _sell_cap:
                 target_p = max(floor_p, _sell_cap)
+            if _as_cap > 0 and target_p > _as_cap:
+                target_p = max(floor_p, _as_cap)
             if bid > 0 and target_p <= int(bid):
                 if bid_q > 0 and bid >= max(5, _hard_floor):
                     actions.append(("sell_bid", iid, min(qty, bid_q), int(bid)))

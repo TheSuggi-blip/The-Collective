@@ -147,6 +147,12 @@ def compute_station_pnl(data_dir=None, station_filter=""):
                 fair_map[item] = float(fp)
     except sqlite3.OperationalError:
         pass
+    try:
+        import market_guard as _mg_sp
+        for _iid, _bv in list(best_bid.items()):
+            best_bid[_iid] = _mg_sp.guarded_bid_price(_iid, _bv, fair_map, max_mult=1.50)
+    except Exception:
+        pass
 
     npc_rent_cycle = sum(float(r[0] or 0) for r in db.execute("SELECT rent_per_cycle FROM faction_facilities WHERE rent_per_cycle > 0").fetchall())
     npc_rent_h = npc_rent_cycle * CYCLES_PER_H

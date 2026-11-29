@@ -544,5 +544,64 @@ class MarketGuardTests(unittest.TestCase):
             self.assertGreaterEqual(res1["thermal_ceramic"]["fair_price"], 650.0)
 
 
+    def test_v3_multi_hub_ask_consensus_heals_50cr_scavenger_walls_on_components(self):
+        now_t = time.time()
+        # Live bug case: processing_core (50 cr scavenger wall, 4 real bids 1844-2529, 4 ask hubs 1400-3088)
+        # + hazmat_container (35 cr scavenger wall, 3 q=1 bids 842-851, 4 ask hubs 745-932)
+        books = [
+            {"base": "h1", "item": "processing_core", "bid": 2529, "bid_qty": 1, "ask": 3088, "ask_qty": 1, "t": now_t},
+            {"base": "h2", "item": "processing_core", "bid": 2268, "bid_qty": 1, "ask": 2656, "ask_qty": 5, "t": now_t},
+            {"base": "h3", "item": "processing_core", "bid": 1854, "bid_qty": 1, "ask": 1400, "ask_qty": 9, "t": now_t},
+            {"base": "h4", "item": "processing_core", "bid": 50, "bid_qty": 458, "ask": 1802, "ask_qty": 32, "t": now_t},
+            {"base": "h5", "item": "processing_core", "bid": 50, "bid_qty": 218, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "a1", "item": "hazmat_container", "bid": 851, "bid_qty": 1, "ask": 887, "ask_qty": 17, "t": now_t},
+            {"base": "a2", "item": "hazmat_container", "bid": 842, "bid_qty": 1, "ask": 882, "ask_qty": 423, "t": now_t},
+            {"base": "a3", "item": "hazmat_container", "bid": 842, "bid_qty": 1, "ask": 881, "ask_qty": 11, "t": now_t},
+            {"base": "a4", "item": "hazmat_container", "bid": 45, "bid_qty": 906, "ask": 745, "ask_qty": 3, "t": now_t},
+        ]
+        vwm = mg.compute_book_vwm_map(books, now_t=now_t)
+        self.assertGreaterEqual(vwm["processing_core"]["vwm"], 1800.0)
+        self.assertGreaterEqual(vwm["hazmat_container"]["vwm"], 800.0)
+        # Instant _scav_heal from previously poisoned 50 cr TWAP
+        with tempfile.TemporaryDirectory() as td:
+            t0 = now_t - 600.0
+            mg.update_price_oracle(td, {"processing_core": {"vwm": 50.0, "stations": 2, "total_qty": 500}}, now_t=t0, min_write_interval_s=0)
+            healed = mg.update_price_oracle(td, vwm, now_t=now_t, min_write_interval_s=0)
+            self.assertGreaterEqual(healed["processing_core"]["fair_price"], 1800.0)
+            self.assertGreater(healed["processing_core"]["ask_ref"], 1000.0)
+            self.assertGreaterEqual(healed["processing_core"]["ask_stations"], 4)
+
+    def test_v3_avellaneda_stoikov_ask_skew_glosten_milgrom_and_anti_cornering(self):
+        deep = {"fair_price": 100.0, "ask_ref": 120.0, "ask_stations": 8, "stations": 6, "total_cash": 120000.0, "liquidity_tier": "DEEP"}
+        thin = {"fair_price": 100.0, "ask_ref": 0.0, "ask_stations": 0, "stations": 1, "total_cash": 1200.0, "liquidity_tier": "THIN"}
+        self.assertLess(mg.glosten_milgrom_spread_floor(deep), mg.glosten_milgrom_spread_floor(thin))
+        self.assertAlmostEqual(mg.glosten_milgrom_spread_floor(deep), 0.16)
+        self.assertAlmostEqual(mg.glosten_milgrom_spread_floor(thin), 0.40)
+
+        # Low inventory holds firm premium; heavy inventory skews ask down & hits fair bid
+        p_low, hit_low = mg.as_ask_price(local_ask=250, local_bid=90, fair_info=deep, inv_ratio=0.3, floor_p=72)
+        p_hi, hit_hi = mg.as_ask_price(local_ask=250, local_bid=90, fair_info=deep, inv_ratio=2.2, floor_p=72)
+        self.assertGreater(p_low, p_hi)
+        self.assertFalse(hit_low)
+        self.assertTrue(hit_hi)
+        self.assertLessEqual(p_hi, 115)
+
+        # Anti-'Buyout and Triple' cornering guard
+        self.assertTrue(mg.safe_buy_ask_cap("mod_x", 150.0, deep, max_mult=1.80))
+        self.assertFalse(mg.safe_buy_ask_cap("mod_x", 900.0, deep, max_mult=1.80))
+
+    def test_v3_silicon_ore_deep_7cr_wall_never_stripped_by_joke_asks_and_small_hi_bids(self):
+        now_t = time.time()
+        books = [
+            {"base": "confed", "item": "silicon_ore", "bid": 7, "bid_qty": 196914, "ask": 468, "ask_qty": 102, "t": now_t},
+            {"base": "ge", "item": "silicon_ore", "bid": 10, "bid_qty": 7740, "ask": 362, "ask_qty": 500, "t": now_t},
+            {"base": "blood", "item": "silicon_ore", "bid": 670, "bid_qty": 5, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "nexus", "item": "silicon_ore", "bid": 453, "bid_qty": 2, "ask": 994, "ask_qty": 1000, "t": now_t},
+            {"base": "beid", "item": "silicon_ore", "bid": 200, "bid_qty": 80, "ask": 0, "ask_qty": 0, "t": now_t},
+            {"base": "procyon", "item": "silicon_ore", "bid": 0, "bid_qty": 0, "ask": 277, "ask_qty": 56, "t": now_t},
+        ]
+        vwm = mg.compute_book_vwm_map(books, now_t=now_t)
+        self.assertLessEqual(vwm["silicon_ore"]["vwm"], 10.5)
+
 if __name__ == "__main__":
     unittest.main()

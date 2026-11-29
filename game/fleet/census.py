@@ -605,8 +605,16 @@ def fuel_stations_fast(data):
                 LEFT JOIN stations st ON st.system = p.system AND st.name = p.name
                 WHERE p.kind = 'station' AND p.base IS NOT NULL AND p.base != ''
             """).fetchall()
+            _gouge_den = set()
+            try:
+                import fuelplan as _fp_g
+                _gouge_den = _fp_g.gouge_fuel_bases(data) | _fp_g._load_denied_bases(data)
+            except Exception:
+                pass
             for sid, poi, base, svcs, wrecked, cond, emp, tag in rows:
                 if int(wrecked or 0) != 0:
+                    continue
+                if str(base) in _gouge_den:
                     continue
                 if str(sid) in _dry_sys and not emp:
                     continue
@@ -618,6 +626,8 @@ def fuel_stations_fast(data):
                     out.setdefault(str(sid), (str(poi), str(base)))
             try:
                 import fuelplan as _fp_dep
+                for _csid, _cpair in _fp_dep.cheap_public_fuel_depots(data).items():
+                    out[_csid] = _cpair
                 for _osid, _opair in _fp_dep.owned_fuel_depots(data).items():
                     out[_osid] = _opair
             except Exception:
@@ -856,7 +866,7 @@ FARS = strongholds()
 STATIONS = {s: v for s, v in fuel_stations_fast(DATA).items() if s not in FARS}
 try:
     import fuelplan as _fp_owned
-    OWNED_FUEL_BASES = {b for _p, b in _fp_owned.owned_fuel_depots(DATA).values()}
+    OWNED_FUEL_BASES = _fp_owned.preferred_fuel_bases(DATA)
 except Exception:
     OWNED_FUEL_BASES = set()
 import fuelplan as _fp

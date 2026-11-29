@@ -108,18 +108,18 @@
     "ideal_ratio_low": 1.45,
     "ideal_ratio_high": 3.2,
     "max_jumps": 6,
-    "kills_per_run": 6,
+    "kills_per_run": 10,
     "alone": true,
     "min_bid": 1500,
     "policed_alone_mode": "pirates",
     "lawless_alone_mode": "pirates",
     "max_station_jumps": 5,
-    "min_loot_val": 100.0,
+    "min_loot_val": 200.0,
     "tier_s_max_jumps": 8,
     "tier_s_min_loot_val": 750.0,
     "apex_max_jumps": 10,
     "apex_min_loot_val": 1800.0,
-    "min_loot_to_fuel_ratio": 1.1
+    "min_loot_to_fuel_ratio": 1.5
   },
   "fallback": {
     "enabled": true,

@@ -245,9 +245,11 @@ def fuel_first(game, data):
     fuel, size = tank()
     if not fuelplan.fuel_short(fuel, way, ship=ship_doc) or (size and fuel is not None and fuel >= 0.9 * size):
         return None                                  # a tank about full flies as before: no stop could fill it more
+    _pref_fn = getattr(fuelplan, 'preferred_fuel_bases', None)
+    _pref_bases = _pref_fn(data) if callable(_pref_fn) else None
     tried = set()
     for _ in range(2):                               # a station that answered with no fuel is passed over once
-        stop = fuelplan.nearest_fuel(lanes, here, stations, skip=tried) if here else None
+        stop = fuelplan.nearest_fuel(lanes, here, stations, skip=tried, prefer_bases=_pref_bases) if here else None
         if not stop:
             break
         say(f'fuel {fuel} short of the way to {system_id} and on to {sell_at[2]} ({way} jumps): fuel stop at {stop[1]} first')
@@ -696,18 +698,30 @@ if DOCKED and '--keep' not in args:
         print(handed['line'], flush=True)
         notes += [handed['note']] if handed['note'] else []
         KEPT = dict(KEPT, **{item: qty for item, qty in cargo().items() if qty})   # what the gift left aboard is stored below, never sold
+    _hunt_fair = {}
+    try:
+        import market_guard as _mg_hunt
+        _hunt_fair = _mg_hunt.load_fair_price_map_readonly(os.path.dirname(os.path.dirname(MARKET)))
+    except Exception:
+        _mg_hunt = None
     for item, qty in saleable(cargo(), KEPT, AMMO).items():
         row = book.get(item) or {}
         bid = row.get('best_buy') or 0
+        ask = row.get('best_sell') or 0
         depth = row.get('best_buy_qty') if isinstance(row.get('best_buy_qty'), (int, float)) else (row.get('buy_quantity') or 0)   # at the best price: `buy_quantity` is the total of all levels
-        if isinstance(bid, (int, float)) and bid >= min_bid and depth:
+        _frec = _hunt_fair.get(item) if isinstance(_hunt_fair, dict) else None
+        _fv = float(_frec.get('fair_price') if isinstance(_frec, dict) else (_frec or 0.0))
+        _eff_min = min_bid
+        if _mg_hunt is not None and _fv >= 10.0:
+            _eff_min = max(_eff_min, _mg_hunt.safe_sell_floor(item, bid, ask, _fv, min_ratio=0.65, fair_floor_ratio=0.72))
+        if isinstance(bid, (int, float)) and bid >= _eff_min and depth:
             n = min(qty, depth)
             c0 = credits()
             raw('sell', {'item_id': item, 'quantity': n})
             time.sleep(11)
             sold[item] = (n, bid, credits() - c0)
-        elif item in goods:
-            say(f'{item}: best bid here {bid} x {depth}: kept')
+        elif item in goods or (_fv >= 10.0 and bid < _eff_min):
+            say(f'{item}: best bid here {bid} x {depth} (floor {_eff_min}): kept')
     wanted = wanted_goods(MARKET, min_bid, time.time()) - set(KEPT)   # goods a station bids for, read within the hour, stay aboard for the next sale; what the reserve keeps is stored
     stashed = {}
     for item, qty in cargo().items():                # the rest goes into storage here: the hold is free for the next hunt

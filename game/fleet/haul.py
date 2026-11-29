@@ -711,12 +711,15 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                 if cap_p > 0 and _upk_fair_mult > 0.0:
                     try:
                         import market_guard as _mg_upk
-                        _upk_fp_rec = (_mg_upk.load_fair_prices(data) or {}).get(iid)
+                        _upk_fp_rec = (_mg_upk.load_fair_price_map_readonly(data) or {}).get(iid)
                         _upk_fv = float(_upk_fp_rec.get("fair_price") if isinstance(_upk_fp_rec, dict) else (_upk_fp_rec or 0.0))
-                        if _upk_fv >= 10.0:
-                            _is_crit_upk = iid in ("fuel_cell", "coolant", "catalytic_scrubber_cartridge", "flex_polymer", "copper_wiring", "power_cell", "steel_plate", "circuit_board", "hull_patch", "repair_kit")
-                            _mult_eff = float(policy.get("hub_upkeep_crit_fair_mult") or max(_upk_fair_mult, 1.25)) if _is_crit_upk else _upk_fair_mult
-                            cap_p = min(cap_p, _upk_fv * _mult_eff)
+                        _upk_ar = float((_upk_fp_rec.get("ask_ref") or 0.0) if isinstance(_upk_fp_rec, dict) else 0.0)
+                        _upk_an = int((_upk_fp_rec.get("ask_stations") or 0) if isinstance(_upk_fp_rec, dict) else 0)
+                        _upk_ref = max(_upk_fv, _upk_ar if _upk_an >= 3 else 0.0)
+                        if _upk_ref >= 10.0:
+                            _is_crit_upk = iid in ("fuel_cell", "coolant_fluid", "focused_crystal", "trade_authenticator", "catalytic_scrubber_cartridge", "flex_polymer", "copper_wiring", "power_cell", "steel_plate", "circuit_board", "hull_patch", "repair_kit")
+                            _mult_eff = float(policy.get("hub_upkeep_crit_fair_mult") or max(_upk_fair_mult, 1.50)) if _is_crit_upk else _upk_fair_mult
+                            cap_p = min(cap_p, _upk_ref * _mult_eff)
                     except Exception:
                         pass
                 if cap_p > 0:

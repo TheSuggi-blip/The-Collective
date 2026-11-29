@@ -463,7 +463,7 @@ def choose_reposition_hub(cur_sys, boards_cache, berths, graph, policy, claimed_
     dists = {s: row[0] for s, row in wdists.items()}
     if best:
         return best
-    if home_base and home_sys in dists and cur_sys != home_sys:
+    if bool(policy.get("return_home_when_empty", False)) and home_base and home_sys in dists and cur_sys != home_sys:
         return {"base": home_base, "system": home_sys, "hops": dists[home_sys], "score": 1.0, "est_fare": 0}
     return None
 
@@ -574,6 +574,32 @@ def _refresh_boards_cache(gate_mod, pilot, data_dir, graph, policy):
         hb = str(policy.get("home_base") or "")
         if hb and hb not in scan_list:
             scan_list.insert(0, hb)
+        if bool(policy.get("dynamic_public_scan", True)):
+            _seen_s = set(scan_list)
+            _den_s = _denied_bases(data_dir) | (fuelplan._load_denied_bases(data_dir) if hasattr(fuelplan, "_load_denied_bases") else set())
+            _db_p = Path(data_dir) / "store" / "read.db"
+            if _db_p.is_file():
+                try:
+                    import sqlite3 as _sq_p
+                    _cp = _sq_p.connect("file:%s?mode=ro&immutable=1" % _db_p, uri=True, timeout=2.0)
+                    try:
+                        _q_pub = (
+                            "SELECT p.base FROM places p "
+                            "LEFT JOIN station_telemetry st ON st.base = p.base "
+                            "LEFT JOIN systems s ON s.id = p.system "
+                            "WHERE p.kind = 'station' AND p.base IS NOT NULL AND p.base != '' "
+                            "AND COALESCE(s.stronghold, 0) = 0 "
+                            "AND COALESCE(st.public_access, 1) = 1"
+                        )
+                        for (_bid,) in _cp.execute(_q_pub):
+                            bs = str(_bid)
+                            if bs and bs not in _seen_s and bs not in _den_s:
+                                scan_list.append(bs)
+                                _seen_s.add(bs)
+                    finally:
+                        _cp.close()
+                except Exception:
+                    pass
         boards = {}
         if isinstance(cached, dict) and isinstance(cached.get("boards"), dict):
             for k, v in cached["boards"].items():
@@ -665,7 +691,23 @@ def _fly_and_dock(gate_mod, pilot, cur_sys, docked_base, dest_sys, dest_base, gr
         return False, cur_sys, docked_base, "no_route"
     home_base = str(policy.get("home_base") or "")
     if docked_base and (docked_base != home_base or home_base in graph["refuel_ready"]):
-        _raw(gate_mod, pilot, "refuel", {}, timeout=25)
+        _cheap_set = {home_base}
+        try:
+            if hasattr(fuelplan, "preferred_fuel_bases"):
+                _cheap_set |= fuelplan.preferred_fuel_bases(data_dir)
+        except Exception:
+            pass
+        _do_refuel = (docked_base in _cheap_set) or (cur_sys in _cheap_set)
+        if not _do_refuel:
+            _need_f = max(0, len(path) - 1) * 4.0 + 24.0
+            _ok_f, _sc_f, _ = _raw(gate_mod, pilot, "get_status", {}, timeout=15)
+            _sh_f = (_sc_f.get("ship") or {}) if (_ok_f and isinstance(_sc_f, dict)) else {}
+            _cur_f = float(_sh_f.get("fuel") or 0.0)
+            _max_f = float(_sh_f.get("max_fuel") or 120.0)
+            if _max_f <= 0.0 or _cur_f <= 0.0 or _cur_f < max(_need_f, _max_f * 0.50):
+                _do_refuel = True
+        if _do_refuel:
+            _raw(gate_mod, pilot, "refuel", {}, timeout=25)
     if cur_sys != dest_sys:
         if docked_base:
             ok_u, _, _ = _raw(gate_mod, pilot, "undock", {}, timeout=35)
@@ -790,6 +832,7 @@ def run_pilot(pilot, minutes=40, route_id="passenger-network", policy_path=None,
 
     delivered_trips = 0
     layovers = 0
+    empty_polls = 0
     notes = []
 
     if not docked_base:
@@ -875,11 +918,17 @@ def run_pilot(pilot, minutes=40, route_id="passenger-network", policy_path=None,
         boards = _refresh_boards_cache(gate, pilot, data_dir, graph, pol)
         rep = _claim_reposition_hub(data_dir, pilot, cur_sys, boards, berths, graph, pol, avoid=graph["strongholds"], exclude_base=docked_base)
         if rep and rep["base"] != docked_base and time.time() + 180 < deadline:
+            empty_polls = 0
             ok_f, cur_sys, docked_base, why = _fly_and_dock(gate, pilot, cur_sys, docked_base, rep["system"], rep["base"], graph, pol, data_dir)
             if not ok_f:
                 notes.append(why)
                 break
             continue
+        empty_polls += 1
+        _max_empty = int(pol.get("max_empty_polls") or 2)
+        if _max_empty > 0 and empty_polls >= _max_empty:
+            notes.append("boards_empty")
+            break
         time.sleep(min(float(pol.get("rest_seconds_when_empty") or 20.0), max(1.0, deadline - time.time())))
 
     try:

@@ -8,19 +8,22 @@
   "strip_off_role": true,
   "off_role_modules": {
     "Mining": [
-      "pulse_laser_i"
+      "pulse_laser_i",
+      "ship_scanner_i"
     ],
     "Trade": [
       "mining_laser_i",
       "ice_harvester_i",
       "gas_harvester_i",
-      "pulse_laser_i"
+      "pulse_laser_i",
+      "ship_scanner_i"
     ],
     "Logistics": [
       "mining_laser_i",
       "ice_harvester_i",
       "gas_harvester_i",
-      "pulse_laser_i"
+      "pulse_laser_i",
+      "ship_scanner_i"
     ],
     "Intel": [
       "mining_laser_i",
@@ -330,7 +333,7 @@
           ]
         },
         "ore_precision": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -353,7 +356,7 @@
           ]
         },
         "ore_bulk": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -374,7 +377,7 @@
           ]
         },
         "deep_core_rad": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -401,7 +404,7 @@
           ]
         },
         "gas_wing": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -421,7 +424,7 @@
           ]
         },
         "ice_wing": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -629,9 +632,9 @@
             "shield_booster_i"
           ],
           "utility": [
+            "fuel_optimizer",
             "tracking_computer_iii",
             "tracking_computer_ii",
-            "fuel_optimizer",
             "expanded_fuel_tank"
           ]
         },
@@ -662,6 +665,7 @@
             "shield_booster_i"
           ],
           "utility": [
+            "fuel_optimizer",
             "ecm_jammer",
             "stasis_webifier_ii",
             "warp_disruptor",
@@ -669,7 +673,6 @@
             "tracking_computer_ii",
             "sensor_dampener",
             "target_painter_ii",
-            "fuel_optimizer",
             "expanded_fuel_tank"
           ]
         },
@@ -699,9 +702,9 @@
             "shield_booster_i"
           ],
           "utility": [
+            "fuel_optimizer",
             "warp_disruptor",
             "stasis_webifier_ii",
-            "fuel_optimizer",
             "expanded_fuel_tank"
           ]
         },
@@ -731,12 +734,12 @@
             "shield_booster_i"
           ],
           "utility": [
+            "fuel_optimizer",
             "tracking_computer_iii",
             "tracking_computer_ii",
             "ship_scanner_iii",
             "warp_disruptor",
             "stasis_webifier_ii",
-            "fuel_optimizer",
             "expanded_fuel_tank"
           ]
         },
@@ -966,7 +969,7 @@
           ]
         },
         "hunter_heavy": {
-          "min_tier": 1,
+          "min_tier": 0,
           "weapon": [
             "plasma_cannon_iv",
             "focused_beam_iii",
@@ -995,15 +998,15 @@
             "shield_booster_i"
           ],
           "utility": [
+            "fuel_optimizer",
             "tracking_computer_iii",
             "tracking_computer_ii",
             "tracking_computer_i",
-            "fuel_optimizer",
             "expanded_fuel_tank"
           ]
         },
         "hunter_fast": {
-          "min_tier": 1,
+          "min_tier": 0,
           "weapon": [
             "plasma_cannon_iv",
             "focused_beam_iii",
@@ -1069,10 +1072,10 @@
             "shield_booster_i"
           ],
           "utility": [
+            "fuel_optimizer",
             "tracking_computer_iii",
             "tracking_computer_ii",
-            "tracking_computer_i",
-            "fuel_optimizer"
+            "tracking_computer_i"
           ]
         },
         "defense_dps": {
@@ -1105,9 +1108,9 @@
             "shield_booster_i"
           ],
           "utility": [
+            "fuel_optimizer",
             "tracking_computer_iii",
-            "tracking_computer_ii",
-            "fuel_optimizer"
+            "tracking_computer_ii"
           ]
         },
         "defense_carrier": {
@@ -1512,7 +1515,7 @@
           ]
         },
         "freight_wing": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -1761,7 +1764,7 @@
           ]
         },
         "intel_recon_t1": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -1773,17 +1776,17 @@
             "damage_control_system"
           ],
           "utility": [
+            "fuel_optimizer",
             "phase_cloaking_device",
             "cloaking_device_ii",
             "cloaking_device_i",
-            "fuel_optimizer",
             "ship_scanner_iii",
             "ship_scanner_ii",
             "expanded_fuel_tank"
           ]
         },
         "intel_survey_t1": {
-          "min_tier": 1,
+          "min_tier": 0,
           "defense": [
             "quantum_shield_iv",
             "adaptive_shield_iii",
@@ -1795,11 +1798,11 @@
             "damage_control_system"
           ],
           "utility": [
+            "fuel_optimizer",
+            "anomaly_detector",
             "deep_core_survey_scanner",
             "survey_scanner_ii",
             "survey_scanner_i",
-            "anomaly_detector",
-            "fuel_optimizer",
             "phase_cloaking_device",
             "cloaking_device_ii",
             "cloaking_device_i",

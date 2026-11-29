@@ -151,6 +151,131 @@ def owned_fuel_depots(data, min_fuel=200):
     return out
 
 
+
+
+def _load_denied_bases(data):
+    """Return set of base_ids currently cached in data/fleet/denied_stations.json (fresh TTL)."""
+    out = set()
+    if not data:
+        return out
+    p = Path(data) / 'fleet' / 'denied_stations.json'
+    if not p.is_file():
+        return out
+    try:
+        doc = json.loads(p.read_text(encoding='utf-8'))
+        now = time.time()
+        if isinstance(doc, dict):
+            entries = doc.get('bases') if isinstance(doc.get('bases'), dict) else doc
+            for bid, val in entries.items():
+                if isinstance(val, (int, float)):
+                    if now - float(val) < 43200:
+                        out.add(str(bid))
+                elif isinstance(val, dict):
+                    at = float(val.get('at') or val.get('t') or 0)
+                    if at <= 0 or (now - at) < 43200:
+                        out.add(str(bid))
+                elif val:
+                    out.add(str(bid))
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def cheap_public_fuel_depots(data, max_price=3, min_fuel=1500):
+    """Return {system_id: (poi_id, base_id)} for verified public-access stocked stations charging <= max_price cr/u.
+
+    NPC stations charge 12 cr/u; verified 1-3 cr/u public stations with >=1,500 fuel cut fleet fuel opex
+    by 75-92% and unlock deep outer-rim refueling without risking dry traps or dock denials.
+    """
+    out = {}
+    if not data:
+        return out
+    dpath = Path(data)
+    db = dpath / 'store' / 'read.db'
+    if not db.is_file():
+        return out
+    denied = _load_denied_bases(data)
+    con = None
+    try:
+        import sqlite3
+        con = sqlite3.connect('file:%s?mode=ro&immutable=1' % db, uri=True, timeout=2.0)
+        rows = con.execute("""
+            SELECT st.system, p.poi, st.base, st.refuel_price_each, COALESCE(st.fuel, 0)
+            FROM station_telemetry st
+            JOIN places p ON p.base = st.base
+            LEFT JOIN systems s ON s.id = st.system
+            WHERE COALESCE(st.public_access, 0) = 1
+              AND COALESCE(st.is_own, 0) = 0
+              AND st.refuel_price_each IS NOT NULL
+              AND st.refuel_price_each <= ?
+              AND COALESCE(st.fuel, 0) >= ?
+              AND COALESCE(s.stronghold, 0) = 0
+              AND st.system IS NOT NULL AND st.system != ''
+              AND p.poi IS NOT NULL AND p.poi != ''
+            ORDER BY st.refuel_price_each ASC, st.fuel DESC
+        """, (int(max_price), int(min_fuel))).fetchall()
+        for sid, poi, base, _pr, _fl in rows:
+            if str(base) in denied:
+                continue
+            out.setdefault(str(sid), (str(poi), str(base)))
+    except Exception:
+        pass
+    finally:
+        if con is not None:
+            try:
+                con.close()
+            except Exception:
+                pass
+    return out
+
+
+def gouge_fuel_bases(data, max_price=8, min_fuel=200):
+    """Return set of foreign player base_ids charging > max_price cr/u OR running dry (< min_fuel)."""
+    out = set()
+    if not data:
+        return out
+    db = Path(data) / 'store' / 'read.db'
+    if not db.is_file():
+        return out
+    con = None
+    try:
+        import sqlite3
+        con = sqlite3.connect('file:%s?mode=ro&immutable=1' % db, uri=True, timeout=2.0)
+        rows = con.execute("""
+            SELECT base FROM station_telemetry
+            WHERE COALESCE(is_own, 0) = 0
+              AND (
+                (refuel_price_each IS NOT NULL AND refuel_price_each > ?)
+                OR (fuel IS NOT NULL AND fuel < ?)
+                OR COALESCE(public_access, 1) = 0
+              )
+        """, (int(max_price), int(min_fuel))).fetchall()
+        for (bid,) in rows:
+            if bid:
+                out.add(str(bid))
+    except Exception:
+        pass
+    finally:
+        if con is not None:
+            try:
+                con.close()
+            except Exception:
+                pass
+    return out
+
+
+def preferred_fuel_bases(data, max_price=3, min_fuel=1500):
+    """Return set of base_ids and system_ids for own 0-cr CLTV depots UNION verified 1-3 cr/u public depots."""
+    pref = set()
+    for sid, (_poi, base) in owned_fuel_depots(data).items():
+        pref.add(str(sid))
+        pref.add(str(base))
+    for sid, (_poi, base) in cheap_public_fuel_depots(data, max_price=max_price, min_fuel=min_fuel).items():
+        pref.add(str(sid))
+        pref.add(str(base))
+    return pref
+
+
 def fuel_stations(data):
     out = {}
     try:
@@ -172,6 +297,11 @@ def fuel_stations(data):
                 if is_foreign_player_station(base):
                     continue
                 out.setdefault(f.stem, (poi.get('id') or pid, base['id']))
+    gouge = gouge_fuel_bases(data) | _load_denied_bases(data)
+    if gouge:
+        out = {s: pb for s, pb in out.items() if pb[1] not in gouge}
+    for sid, pair in cheap_public_fuel_depots(data).items():
+        out.setdefault(sid, pair)
     for sid, pair in owned_fuel_depots(data).items():
         out[sid] = pair
     return out
@@ -220,7 +350,10 @@ def nearest_fuel(lanes, src, stations, skip=(), prefer_bases=None):
         if system in dist:
             d = dist[system]
             is_pref = bool(pref and (base in pref or system in pref))
-            eff_d = (d - 1) if (is_pref and d >= 2) else d
+            if is_pref and d >= 1:
+                eff_d = max(0, d - 2) if d <= 4 else (d - 1)
+            else:
+                eff_d = d
             key = (eff_d, 0 if is_pref else 1, d, system)
             if best_key is None or key < best_key:
                 best_key = key

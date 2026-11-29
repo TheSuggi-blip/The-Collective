@@ -6,7 +6,7 @@
   "home_system": "ridgecrest",
   "board_cache_ttl_s": 90,
   "max_hops": 16,
-  "min_fare_per_jump": 220,
+  "min_fare_per_jump": 160,
   "ridgecrest_dest_bonus": 2.0,
   "ridgecrest_origin_bonus": 1.6,
   "first_class_bonus": 1.35,
@@ -20,7 +20,7 @@
   "avoid_pirate_hours": 4.0,
   "avoid_pirate_strongholds": true,
   "min_fuel_pct_before_jump": 25.0,
-  "max_reposition_hops": 14,
+  "max_reposition_hops": 18,
   "rest_seconds_when_empty": 20,
   "scan_stations": [
     "a2cee88abdcb31db229c04315f0ef6e1",
@@ -70,5 +70,8 @@
   ],
   "use_jumpgates": true,
   "max_gate_toll_cr": 500,
-  "gate_cr_per_jump": 140.0
+  "gate_cr_per_jump": 140.0,
+  "return_home_when_empty": false,
+  "max_empty_polls": 2,
+  "dynamic_public_scan": true
 }
