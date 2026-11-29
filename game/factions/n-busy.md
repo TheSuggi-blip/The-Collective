@@ -15,7 +15,7 @@ updated: 2026-11-29
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 29.
+Pilots of it in our space in the last 24 hours: 10.
 
 ## Identity
 
@@ -47,35 +47,16 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 058 | Pherkad (`pherkad`) | 0 | axiomata |
-| Combat Drone 079 | Synchrony (`synchrony`) | 0 | dialectic |
-| Combat Drone 100 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 126 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 175 | Hamal (`hamal`) | 0 | dialectic |
-| Mining Drone 021 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 027 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 030 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 042 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 072 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 099 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 113 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 118 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 129 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 132 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 156 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 157 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 159 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 177 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 184 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 189 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 199 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 206 | Synchrony (`synchrony`) | 0 | prospect |
-| Mining Drone 214 | Synchrony (`synchrony`) | 0 | threshold |
-| Mining Drone 238 | The Experiment (`the_experiment`) | 0 | shard |
-| Mining Drone 243 | Node Beta (`node_beta`) | 0 | shard |
-| Mining Drone 258 | Node Beta (`node_beta`) | 0 | shard |
-| Mining Drone 277 | Pherkad (`pherkad`) | 0 | cobble |
-| Mining Drone 288 | The Experiment (`the_experiment`) | 0 | shard |
+| Combat Drone 058 | The Experiment (`the_experiment`) | 0 | axiomata |
+| Combat Drone 073 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 076 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 113 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 135 | Synchrony (`synchrony`) | 0 | dialectic |
+| Combat Drone 216 | Node Beta (`node_beta`) | 0 | dialectic |
+| Combat Drone 218 | Synchrony (`synchrony`) | 0 | dialectic |
+| Mining Drone 033 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 286 | Pherkad (`pherkad`) | 0 | prospect |
+| Mining Drone 289 | Pherkad (`pherkad`) | 0 | threshold |
 
 ## Standing History
 
