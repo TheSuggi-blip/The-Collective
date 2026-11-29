@@ -44,10 +44,10 @@ Command Station HUD under `Docs -> Progression`).
 | Metric | Live Value | Strategic Context |
 | :--- | :--- | :--- |
 | Campaign Day | Day 16 (since 2026-11-14) | Staggered 6-agent 6h autonomous cycle |
-| Consolidated Enterprise Value | 48,909,875 cr | 6,582,078 cr purse (99,845 treasury) + 9,717,761 vault + 25,570,000 facilities + 7,040,036 hulls |
+| Consolidated Enterprise Value | 50,578,151 cr | 6,852,793 cr purse (107,702 treasury) + 11,081,375 vault + 25,570,000 facilities + 7,073,983 hulls |
 | Faction Seating & Standing Fleet | 500 / 500 (100.0%, cap 500) | 500 seated of 500 standing ships (0 open in current cap; 0 awaiting cap upgrades) -- solarian 143, nebula 139, outerrim 91, crimson 77, voidborn 50 |
-| Hull Modernization | 284 / 500 upgraded (56.8%) | 216 T0 starter hulls left (284 T1, 0 T2+); 75 pilots P10+ (max P14) |
-| Module Fit Saturation (T2-T5) | 225 / 500 ships (45.0%) | 275 ships unfitted; 328 / 2017 potential slots (16.3%; 673 empty slots) |
+| Hull Modernization | 283 / 500 upgraded (56.6%) | 217 T0 starter hulls left (283 T1, 0 T2+); 79 pilots P10+ (max P14) |
+| Module Fit Saturation (T2-T5) | 232 / 500 ships (46.4%) | 268 ships unfitted; 338 / 2017 potential slots (16.8%; 660 empty slots) |
 | Territory & Exploration | 3 / 8 outposts, 1 / 5 stations | 521 / 521 galaxy systems charted |
 
 ### Strategic Rung Progress Across Horizons (Days -> Weeks -> Months)
@@ -55,17 +55,17 @@ Command Station HUD under `Docs -> Progression`).
 | Horizon | Orders | Strategic Rung | Progress | Current State | Primary Rate-Limiting Step |
 | :--- | :--- | :--- | ---: | :--- | :--- |
 | Days (Now) | `G5, O7` | Full Galaxy Reconnaissance & Freshness Net | 100.0% | 521 / 521 systems charted (0 remaining) | All systems charted; maintain <3h market/belt freshness while trimming redundant census fuel |
-| Days (Now) | `G4, O1, O3` | Enterprise Steady Cashflow Flip & Zero Empty Jump Burn | 100.0% | 1h +25324 cr/h | 24h +80531 cr/h | 99.8% productive flight-h | 10.0 ship-h/24h on jump loops (shift idle hulls to home-empire extraction, missions & zero-fuel crafting) |
-| Days (Now) | `G2, O2` | First Tier-2 Hulls & Empire-Matched Fleet Upgrades | 32.0% | 0 T2+ active (284 T1, 216 T0 left) | 11 P10+ on T0 (75 P10+ total) | Resonance Miner 0% | Recursion 0% (11 P10+ pilots still on T0 (75 P10+ total)) |
+| Days (Now) | `G4, O1, O3` | Enterprise Steady Cashflow Flip & Zero Empty Jump Burn | 100.0% | 1h +246435 cr/h | 24h +92337 cr/h | 99.8% productive flight-h | 10.0 ship-h/24h on jump loops (shift idle hulls to home-empire extraction, missions & zero-fuel crafting) |
+| Days (Now) | `G2, O2` | First Tier-2 Hulls & Empire-Matched Fleet Upgrades | 32.0% | 0 T2+ active (283 T1, 217 T0 left) | 13 P10+ on T0 (79 P10+ total) | Resonance Miner 0% | Recursion 0% (13 P10+ pilots still on T0 (79 P10+ total)) |
 | Days (Now) | `G3, O4` | Frontier Outpost #2 (Strategic Footprint Anchor) | 100.0% | 3 / 8 outposts active | next outpost kit 0.0% stocked | No active outpost_kit need registered |
 | Weeks (1-3w) | `G2, O5` | Faction Seating (500 / 500 Fleet, 100.0%, Cap 500) | 100.0% | 500 / 500 seated (100.0%, cap 500, 0 open now) | 0 standing ships awaiting future cap upgrades | 0 open seat(s) in current 500 cap | next cap facility: Grand Recruitment Bureau (1,000) (0% stocked; needs cap upgrade facility) |
-| Weeks (1-3w) | `G2, O2` | Fleet Hull Modernization & T2-T5 Module Fit Saturation | 36.7% | 284/500 hulls upgraded (216 T0 left) | 225/500 ships T2+ fitted (275 unfitted; 328/2017 slots = 16.3%) | 275 ships still unfitted (673 empty slots; 1689 slots below T2) | 11 P10+ pilots still on T0 (75 P10+ total) |
+| Weeks (1-3w) | `G2, O2` | Fleet Hull Modernization & T2-T5 Module Fit Saturation | 37.4% | 283/500 hulls upgraded (217 T0 left) | 232/500 ships T2+ fitted (268 unfitted; 338/2017 slots = 16.8%) | 268 ships still unfitted (660 empty slots; 1679 slots below T2) | 13 P10+ pilots still on T0 (79 P10+ total) |
 | Weeks (1-3w) | `G3, O4` | Maximal Footprint Outpost Network (Up to 8 Outposts) | 37.5% | 3 / 8 faction outposts active (5 open outpost slots) | 5 outpost slot(s) open; prioritize widest effective reach across multi-empire extraction & trade corridors |
 | Weeks (1-3w) | `G4, O3` | Station Bursar Market-Making & Bottleneck Contract Desk | 100.0% | 10 contract(s) logged in contracts.log | Expand automated Bursar buy-bids & escrow volume across Nebula, Solarian, Outer Rim & Crimson capitals |
-| Months (1-3m) | `G3, O4` | Sovereign Player Stations (Up to 5 Stations) | 20.0% | 1 / 5 stations | Foundry 71.9% | Core 0.0% | Purse 6.58M / 43M cr | short: iron_ore 232,521, anchor_plate 118,761, alloy_scale 54,200, silicon_ore 41,786, foil_scale 37,3 | fee 38,000,000 cr |
+| Months (1-3m) | `G3, O4` | Sovereign Player Stations (Up to 5 Stations) | 20.0% | 1 / 5 stations | Foundry 72.3% | Core 0.0% | Purse 6.85M / 43M cr | short: iron_ore 225,351, anchor_plate 118,761, alloy_scale 54,200, silicon_ore 41,544, foil_scale 37,4 | fee 38,000,000 cr |
 | Months (1-3m) | `G2, O5` | Multi-Empire Standing Fleet Consolidation (500 Ships) | 100.0% | 500 / 500 standing ships across 5 empires | 500 / 500 seated (100.0%, cap 500) | Fill 0 open seats in 500 cap & scale regional T2 corridors |
 | Months (1-3m) | `G2, O2` | Passenger Lines, Tier-3/4 Capital Ships & Tier-5 Mobile City | 15.6% | Transit Lounge 18% | Max Piloting 14/50 | 0 at P20+ | 0 T3+ hulls | short: iron_ore 2,500, silicon_ore 68 | fee 500,000 cr |
-| Months (1-3m) | `G1-G5, O1-O9` | Top-3 Galactic Faction Supremacy | 9.8% | EV 48.91M cr | Live ranks: #3 members, #8 dmg, #13 fac | Compounding empire-matched T2/T3 fleet throughput & sovereign stations (top rival 9.6B cr) |
+| Months (1-3m) | `G1-G5, O1-O9` | Top-3 Galactic Faction Supremacy | 10.1% | EV 50.58M cr | Live ranks: #3 members, #8 dmg, #13 fac | Compounding empire-matched T2/T3 fleet throughput & sovereign stations (top rival 9.6B cr) |
 
 ### Verified Milestone Chronicle
 
@@ -87,15 +87,15 @@ Command Station HUD under `Docs -> Progression`).
 
 | ISO Week | Date Span | Active Hours | Steady Income | Operating Costs | Steady Net | Paid-Once Net | Peak Purse |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-W47` | `2026-11-23..2026-11-29` | 154 | 40,450,011 cr | 46,055,876 cr | -5605865 cr | +28436732 cr | 22,563,634 cr |
+| `2026-W47` | `2026-11-23..2026-11-29` | 155 | 40,724,721 cr | 46,291,595 cr | -5566874 cr | +28413570 cr | 22,563,634 cr |
 | `2026-W46` | `2026-11-16..2026-11-22` | 76 | 5,700,253 cr | 5,532,119 cr | +168134 cr | +7490125 cr | 11,713,687 cr |
 
 ### Rolling Monthly Performance Ledger (Bounded to Last 12 Months)
 
 | Month | Date Span | Active Hours | Steady Income | Operating Costs | Steady Net | Paid-Once Net | Peak Purse |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `2026-11` | `2026-11-16..2026-11-29` | 230 | 46,150,264 cr | 51,587,995 cr | -5437731 cr | +35926857 cr | 22,563,634 cr |
+| `2026-11` | `2026-11-16..2026-11-29` | 231 | 46,424,974 cr | 51,823,714 cr | -5398740 cr | +35903695 cr | 22,563,634 cr |
 
-*Last live refresh: 2026-11-29 10:49 UTC (`game/fleet/progression.py`)*
+*Last live refresh: 2026-11-29 11:48 UTC (`game/fleet/progression.py`)*
 
 <!-- PROGRESSION-AUTO:END -->
