@@ -206,5 +206,28 @@ class TestPassengerPolicyResolution(unittest.TestCase):
 
 
 
+
+    def test_extract_status_fields_reads_location_docked_at_and_top_level_modules(self):
+        raw_sc = {
+            "player": {"credits": 9632},
+            "ship": {"class_id": "futures", "class_name": "Futures", "modules": None},
+            "modules": [
+                {"type_id": "first_class_passenger_suite", "slot": "utility"},
+                {"type_id": "business_passenger_cabin", "slot": "utility"},
+            ],
+            "location": {
+                "system_id": "ridgecrest",
+                "docked_at": "a2cee88abdcb31db229c04315f0ef6e1",
+            },
+        }
+        cur_sys, docked_base, hcls, mods, cr = pn._extract_status_fields(raw_sc)
+        self.assertEqual(cur_sys, "ridgecrest")
+        self.assertEqual(docked_base, "a2cee88abdcb31db229c04315f0ef6e1")
+        self.assertEqual(hcls, "futures")
+        self.assertEqual(cr, 9632)
+        b = pn.ship_berths(hcls, mods)
+        self.assertEqual(b, {"economy": 0, "business": 7, "first": 3})
+
+
 if __name__ == "__main__":
     unittest.main()

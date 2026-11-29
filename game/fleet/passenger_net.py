@@ -15,6 +15,8 @@ import fcntl
 import json
 import sqlite3
 import sys
+import os
+import threading
 import time
 import concurrent.futures
 from collections import deque
@@ -592,6 +594,51 @@ def _refresh_boards_cache(gate_mod, pilot, data_dir, graph, policy):
         return boards
 
 
+def _extract_status_fields(sc):
+    """Extract (cur_sys, docked_base, hcls, modules, credits) cleanly from raw get_status structuredContent."""
+    if not isinstance(sc, dict):
+        return "", "", "", [], 0
+    pl = sc.get("player") if isinstance(sc.get("player"), dict) else {}
+    sh = sc.get("ship") if isinstance(sc.get("ship"), dict) else {}
+    loc = sc.get("location") if isinstance(sc.get("location"), dict) else {}
+    cur_sys = str(loc.get("system_id") or "")
+    docked_base = str(
+        loc.get("docked_at")
+        or loc.get("base_id")
+        or loc.get("docked_at_base")
+        or pl.get("docked_at_base")
+        or ""
+    )
+    hcls = str(sh.get("class_id") or sh.get("class_name") or "")
+    mods = sc.get("modules") if isinstance(sc.get("modules"), list) and sc.get("modules") else (sh.get("modules") or [])
+    cr = int(pl.get("credits") or 0)
+    return cur_sys, docked_base, hcls, mods, cr
+
+
+def _heartbeat(order_path, every=60):
+    """Touch the pilot's order file every 60s so dispatch.py ORDER_FRESH (20m) never kills active 40m liner runs."""
+    stop_ev = threading.Event()
+    try:
+        orig_ino = os.stat(order_path).st_ino
+    except OSError:
+        orig_ino = None
+
+    def beat(_stat=os.stat, _utime=os.utime):
+        while not stop_ev.wait(every):
+            try:
+                st = _stat(order_path)
+                if orig_ino is not None and st.st_ino != orig_ino:
+                    return
+                _utime(order_path)
+            except OSError:
+                return
+
+    t = threading.Thread(target=beat, name="pax-hb", daemon=True)
+    t.stop = stop_ev.set
+    t.start()
+    return t
+
+
 def _fly_and_dock(gate_mod, pilot, cur_sys, docked_base, dest_sys, dest_base, graph, policy, data_dir, pilot_credits=None):
     """Navigate cleanly along toll-aware shortest path (with gate circuit-breaker), refuel safely, and dock."""
     avoid = set(graph["strongholds"]) if policy.get("avoid_pirate_strongholds", True) else set()
@@ -633,9 +680,7 @@ def _fly_and_dock(gate_mod, pilot, cur_sys, docked_base, dest_sys, dest_base, gr
                     resyncs += 1
                     ok_gs, sc_gs, _ = _raw(gate_mod, pilot, "get_status", {}, timeout=25)
                     if ok_gs and isinstance(sc_gs, dict):
-                        loc_gs = sc_gs.get("location") or {}
-                        real_sys = str(loc_gs.get("system_id") or "")
-                        real_base = str(loc_gs.get("base_id") or loc_gs.get("docked_at_base") or "")
+                        real_sys, real_base, _, _, _ = _extract_status_fields(sc_gs)
                         if real_sys:
                             cur_sys = real_sys
                         docked_base = real_base
@@ -721,18 +766,13 @@ def run_pilot(pilot, minutes=40, route_id="passenger-network", policy_path=None,
     if not ok_s:
         print("%s %s passenger_net: get_status failed" % (utc_now(), pilot), flush=True)
         return 1
-    pl = sc_s.get("player") or {}
-    sh = sc_s.get("ship") or {}
-    loc = sc_s.get("location") or {}
-    cr_before = int(pl.get("credits") or 0)
-    cur_sys = str(loc.get("system_id") or "")
-    docked_base = str(loc.get("base_id") or loc.get("docked_at_base") or "")
-    hcls = str(sh.get("class_id") or sh.get("class_name") or "")
-    mods = sh.get("modules") or []
+    cur_sys, docked_base, hcls, mods, cr_before = _extract_status_fields(sc_s)
     berths = ship_berths(hcls, mods)
     if total_berths(berths) <= 0:
         print("%s %s passenger_net: 0 berths on %s; exiting" % (utc_now(), pilot, hcls), flush=True)
         return 0
+    _order_p = Path(data_dir) / "fleet" / "orders" / ("%s.json" % pilot)
+    _hb = _heartbeat(_order_p, every=60)
 
     delivered_trips = 0
     layovers = 0
@@ -828,6 +868,10 @@ def run_pilot(pilot, minutes=40, route_id="passenger-network", policy_path=None,
             continue
         time.sleep(min(float(pol.get("rest_seconds_when_empty") or 20.0), max(1.0, deadline - time.time())))
 
+    try:
+        _hb.stop()
+    except Exception:
+        pass
     ok_e, sc_e, _ = _raw(gate, pilot, "get_status", {}, timeout=25)
     cr_after = int(((sc_e.get("player") or {}) if ok_e else {}).get("credits") or cr_before)
     mins_run = round((time.time() - t0) / 60.0, 1)

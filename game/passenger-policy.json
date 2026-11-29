@@ -56,7 +56,11 @@
     "blood_forge_smelting_works",
     "the_anvil_arsenal",
     "the_crucible_garrison",
-    "the_rampart_checkpoint"
+    "the_rampart_checkpoint",
+    "b495c6003fc83e18f6d8cecbe6929133",
+    "8f8c70ee692d37d78dc7741e053e0f87",
+    "cca9e51e6eaf8dada77f698ccc4a09c7",
+    "784309214f105860a16a0c100a70eb14"
   ],
   "use_jumpgates": true,
   "max_gate_toll_cr": 500,
