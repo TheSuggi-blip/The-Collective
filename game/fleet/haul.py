@@ -540,6 +540,23 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                 if b_k:
                     bunker_fuel_by_base[b_k] = int(row.get("units") or row.get("quantity") or 0)
 
+    _kpi_upk_boost = 0.0
+    _kpi_low_bunkers = set()
+    try:
+        import kpi_engine as _ke_l
+        _lsig = _ke_l.read_kpi_signals(data)
+        if _lsig.get("boost_upkeep_urgency"):
+            _kpi_upk_boost = 150.0
+        _kpi_low_bunkers = set(str(x) for x in (_lsig.get("low_bunker_bases") or []))
+    except Exception:
+        pass
+    _upk_fair_map = {}
+    try:
+        import market_guard as _mg_upk
+        _upk_fair_map = _mg_upk.load_fair_price_map_readonly(data) or {}
+    except Exception:
+        _upk_fair_map = {}
+
     best = None
     for hub_id, hinfo in owned_hubs.items():
         if hub_id in sh_set or hinfo["system"] in sh_set:
@@ -551,16 +568,7 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
         tgts = targets_cfg.get(hub_kind) or {}
         cur_inv = fac_by_base.get(hub_id) or {}
 
-        _kpi_upk_boost = 0.0
-        _kpi_low_bunkers = set()
-        try:
-            import kpi_engine as _ke_l
-            _lsig = _ke_l.read_kpi_signals(data)
-            if _lsig.get("boost_upkeep_urgency"):
-                _kpi_upk_boost = 150.0
-            _kpi_low_bunkers = set(str(x) for x in (_lsig.get("low_bunker_bases") or []))
-        except Exception:
-            pass
+
         # Build prioritized demand list: (item_id, deficit_units, urgency, job_key, bunker_fill_bool, eff_max_pick)
         demands = []
         _cap_here = int(bunker_cap_by_base.get(hub_id) or 0)
@@ -710,8 +718,7 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                 _upk_fair_mult = float(policy.get("hub_upkeep_max_fair_mult") or 0.0)
                 if cap_p > 0 and _upk_fair_mult > 0.0:
                     try:
-                        import market_guard as _mg_upk
-                        _upk_fp_rec = (_mg_upk.load_fair_price_map_readonly(data) or {}).get(iid)
+                        _upk_fp_rec = _upk_fair_map.get(iid)
                         _upk_fv = float(_upk_fp_rec.get("fair_price") if isinstance(_upk_fp_rec, dict) else (_upk_fp_rec or 0.0))
                         _upk_ar = float((_upk_fp_rec.get("ask_ref") or 0.0) if isinstance(_upk_fp_rec, dict) else 0.0)
                         _upk_an = int((_upk_fp_rec.get("ask_stations") or 0) if isinstance(_upk_fp_rec, dict) else 0)

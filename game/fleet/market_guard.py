@@ -475,7 +475,11 @@ def read_price_oracle(data_dir, max_age_s=86400.0, now_t=None):
     op = Path(data_dir) / "fleet" / "price_oracle.json"
     if not op.is_file():
         return {}
-    doc = _read_json(op, {})
+    try:
+        import worldcache as _wc_mg
+        doc = _wc_mg.read_json_cached(op, {}, ttl_s=30.0)
+    except Exception:
+        doc = _read_json(op, {})
     items = (doc.get("items") or {}) if isinstance(doc, dict) else {}
     if not isinstance(items, dict):
         return {}

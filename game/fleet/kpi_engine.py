@@ -1629,7 +1629,11 @@ def publish_kpi_signals(data_dir, snapshot, now=None):
 def read_kpi_signals(data_dir=DATA_DEFAULT, max_age_s=600.0):
     """Lightweight reader for AutoNets (returns {} cleanly if missing or stale)."""
     p = Path(data_dir) / "fleet" / "kpi_signals.json"
-    d = _read_json(p, {})
+    try:
+        import worldcache as _wc_k
+        d = _wc_k.read_json_cached(p, {}, ttl_s=30.0)
+    except Exception:
+        d = _read_json(p, {})
     if not isinstance(d, dict) or not d.get("updated_at"):
         return {}
     if (time.time() - float(d.get("updated_at") or 0)) > float(max_age_s):

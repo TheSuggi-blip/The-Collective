@@ -1247,6 +1247,21 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
             k_ = r.get("key")
             claimed_counts[k_] = claimed_counts.get(k_, 0) + 1
 
+    _hw = ""
+    try:
+        import manifest_wings as _mw_hs
+        _hw = _mw_hs.wing_of(pilot_info.get("name"))
+    except Exception:
+        _hw = ""
+    _h_kpi_m = 1.0
+    try:
+        import kpi_engine as _ke_h
+        _hsig = _ke_h.read_kpi_signals(DATA)
+        _hwid = _ke_h.wing_id_of(str(pilot_info.get("wing") or ""), "Military")
+        if _hwid in (_hsig.get("tighten_fuel_wings") or []):
+            _h_kpi_m = 1.45
+    except Exception:
+        pass
     out = []
     for h in world["herds"]:
         if h["role"] != "grazer" or h["count"] < min_cr:
@@ -1307,28 +1322,15 @@ def score_solo_herds(pilot_info, ship_power, world, policy, claims, cooldowns, n
             elif st_hops <= 8:
                 fit_mult *= 1.04
 
-        try:
-            import manifest_wings as _mw_hs
-            _hw = _mw_hs.wing_of(pilot_info.get("name"))
-            if (_hw.startswith("2A.") or _hw.startswith("1B.")) and prey_hull >= 65:
-                fit_mult *= 1.25  # Heavy Hunters & Battle Line favor tougher high-XP herds
-            elif _hw.startswith("2B.") and prey_hull <= 75:
-                fit_mult *= 1.20  # Fast Hunters favor quick turnaround wildlife & raiders
-        except Exception:
-            pass
+        if (_hw.startswith("2A.") or _hw.startswith("1B.")) and prey_hull >= 65:
+            fit_mult *= 1.25  # Heavy Hunters & Battle Line favor tougher high-XP herds
+        elif _hw.startswith("2B.") and prey_hull <= 75:
+            fit_mult *= 1.20  # Fast Hunters favor quick turnaround wildlife & raiders
         _h_zone_m = float(policy.get("lawless_bonus") or 1.0) if (not is_policed) else float(policy.get("safe_zone_penalty") or 1.0)
         fit_mult *= _h_zone_m
         kills_avail = max(1, min(int(scfg.get("kills_per_run") or 6), h["count"] - keep_h))
         loot_est = float(species_loot.get(sp) or 0.0) * kills_avail
-        _h_kpi_m = 1.0
-        try:
-            import kpi_engine as _ke_h
-            _hsig = _ke_h.read_kpi_signals(DATA)
-            _hwid = _ke_h.wing_id_of(str(pilot_info.get("wing") or ""), "Military")
-            if _hwid in (_hsig.get("tighten_fuel_wings") or []):
-                _h_kpi_m = 1.45
-        except Exception:
-            pass
+
         _cheap_fuel_set = world.get("cheap_fuel_bases")
         if _cheap_fuel_set is None:
             try:
