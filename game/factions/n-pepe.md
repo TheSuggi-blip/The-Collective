@@ -15,7 +15,7 @@ updated: 2026-11-29
 # Pepemos Trading Company [PEPE]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 12.
+Pilots of it in our space in the last 24 hours: 7.
 
 ## Identity
 
@@ -38,16 +38,11 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| MimicAuger | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicBasalt | The Experiment (`the_experiment`) | 0 | cobble |
-| MimicClaw | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicCobalt | The Experiment (`the_experiment`) | 0 | cobble |
-| MimicComet | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicBasalt | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicCobalt | Nexus Prime (`nexus_prime`) | 0 | cobble |
 | MimicEcho | Nexus Prime (`nexus_prime`) | 0 | threshold |
-| MimicFlare | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicLens | Nexus Prime (`nexus_prime`) | 0 | shard |
 | MimicNeb | Nexus Prime (`nexus_prime`) | 0 | worship |
-| MimicShale | The Experiment (`the_experiment`) | 0 | cobble |
+| MimicShale | Nexus Prime (`nexus_prime`) | 0 | cobble |
 | MimicTern | Nexus Prime (`nexus_prime`) | 0 | theoria |
 | MimicVega | Nexus Prime (`nexus_prime`) | 0 | cobble |
 
