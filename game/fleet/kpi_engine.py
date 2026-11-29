@@ -1191,7 +1191,7 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
                 _hwm_mark(wid, "rof", rof)
             scores.extend([(s_cr, 0.45), (s_rof, 0.35)])
             kpis = [
-                {"k": "Crafted Value / h", "v": ("+%s cr/h" % format(int(craft_val_h), ",")) if craft_val_h > 0 else ("%.0f XP/h" % (wr["craft_xp"] / span_h)), "sub": "%.0f items/h | %s" % (crafts_h, _fmt_frontier(format(int(par_cr), ","), hwm_cr, br_cr)), "score": round(s_cr), "breakout": br_cr},
+                {"k": "Workshop Output / h", "v": ("+%s cr/h" % format(int(tot_val_h), ",")) if tot_val_h > 0 else ("%.0f XP/h" % (wr["craft_xp"] / span_h)), "sub": ("craft +%s | %.0f u/h | %s" % (format(int(craft_val_h), ","), crafts_h, _fmt_frontier(format(int(par_cr), ","), hwm_cr, br_cr))), "score": round(s_cr), "breakout": br_cr},
                 {"k": "Value / Fuel", "v": ("%.2fx" % rof) if rof is not None else "--", "sub": "%s fuel | %s" % (format(int(fuel_h), ","), _fmt_frontier("%.1fx" % par_rof, hwm_rof, br_rof, "x")), "score": round(s_rof), "breakout": br_rof},
                 {"k": "Workshop Runs / h", "v": "%.1f/h" % (wr["ok_runs"] / span_h), "sub": "%d runs in %dh" % (wr["runs"], int(round(hours))), "score": round(s_cr)},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},
@@ -1231,10 +1231,16 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             s_rof, br_rof = _score_open_ended(rof, par_rof, warn_ratio=0.45, hwm=hwm_rof) if rof is not None else (85.0, False)
             if rof is not None:
                 _hwm_mark(wid, "rof", rof)
-            scores.extend([(s_rof, 0.80)])
+            _pax_sys = {str(s.get("system") or "") for s in ships_list if pilot_wing.get(str(s.get("name") or "")) == "6B" and s.get("system")}
+            _pax_claims = _read_json(Path(data_dir) / "fleet" / "passenger_rep_claims.json", {})
+            _pax_hubs = max(len(_pax_sys), len(_pax_claims) if isinstance(_pax_claims, dict) else 0)
+            s_reach = _score_band(float(_pax_hubs), good=10.0, warn=4.0, higher_better=True) if not staged else 100.0
+            _trips_h = wr["ok_runs"] / span_h
+            _avg_fare = round(rev_h / _trips_h, 0) if _trips_h >= 0.5 else 0.0
+            scores.extend([(s_rof, 0.65), (s_reach, 0.15)])
             kpis = [
-                {"k": "Status", "v": "STAGED" if staged else "ACTIVE", "sub": "Haul fallback until pax_net" if staged else "charter live", "score": 100 if staged else round(s_rof)},
-                {"k": "Revenue / h", "v": "+%s cr/h" % format(int(rev_h), ","), "sub": "%.1f trips/h" % (wr["ok_runs"] / span_h), "score": round(s_rof)},
+                {"k": "Network Reach", "v": ("%d hubs" % _pax_hubs) if not staged else "STAGED", "sub": ("%d sys | avg +%s/trip" % (len(_pax_sys), format(int(_avg_fare), ","))) if not staged else "Haul fallback until pax_net", "score": round(s_reach)},
+                {"k": "Revenue / h", "v": "+%s cr/h" % format(int(rev_h), ","), "sub": "%.1f trips/h" % _trips_h, "score": round(s_rof)},
                 {"k": "Rev / Fuel", "v": ("%.2fx" % rof) if rof is not None else "--", "sub": "%s fuel | %s" % (format(int(fuel_h), ","), _fmt_frontier("%.1fx" % par_rof, hwm_rof, br_rof, "x")), "score": round(s_rof), "breakout": br_rof},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},
             ]
@@ -1323,7 +1329,13 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             rc_tax_h = float(_sops_8a.get("tax_rent_revenue_h") or 0.0) + float(_sops_8a.get("tax_revenue_h") or 0.0) + float(_sops_8a.get("rent_revenue_h") or 0.0)
             rc_rev_h = max(float(_sops_8a.get("station_revenue_h") or 0.0), rc_tour_h + rc_ref_h + rc_tax_h)
             rc_ext_24h = 0
+            rc_ext_uniq = 0
             rc_surge = None
+            rc_pub_fuel = None
+            rc_sat_pct = None
+            rc_cond = ""
+            rc_lab_h = float(_sops_8a.get("station_labor_opex_h") or 0.0)
+            rc_cons_h = float(_sops_8a.get("station_consumables_h") or 0.0)
             if conn is not None:
                 try:
                     row_a = conn.execute("SELECT rank, value FROM leaderboards WHERE grp='stations' AND board='tourism_appeal' AND LOWER(name) LIKE '%ridgecrest%' LIMIT 1").fetchone()
@@ -1332,7 +1344,27 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
                 except Exception:
                     pass
                 try:
-                    rc_ext_24h = int(conn.execute("SELECT COUNT(*) FROM station_revenue_log WHERE event_type='faction.station_revenue' AND t >= ?", (int(now - 86400),)).fetchone()[0] or 0)
+                    _st_t = conn.execute(
+                        "SELECT refuel_price_each, satisfaction_pct, condition, appeal FROM station_telemetry WHERE is_own=1 AND kind='station' ORDER BY appeal DESC LIMIT 1"
+                    ).fetchone()
+                    if _st_t:
+                        if _st_t[0] is not None:
+                            rc_pub_fuel = int(_st_t[0])
+                        if _st_t[1] is not None:
+                            rc_sat_pct = int(_st_t[1])
+                        rc_cond = str(_st_t[2] or "")
+                        if _st_t[3] is not None and int(_st_t[3]) > rc_app_live:
+                            rc_app_live = int(_st_t[3])
+                except Exception:
+                    pass
+                try:
+                    _ru = conn.execute(
+                        "SELECT COUNT(*), COUNT(DISTINCT CASE WHEN payer!='' THEN payer WHEN citizen!='' THEN citizen END) "
+                        "FROM station_revenue_log WHERE t >= ?", (int(now - 86400),),
+                    ).fetchone()
+                    if _ru:
+                        rc_ext_24h = int(_ru[0] or 0)
+                        rc_ext_uniq = int(_ru[1] or 0)
                     if rc_rev_h <= 0:
                         _r24 = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM station_revenue_log WHERE t >= ?", (int(now - 86400),)).fetchone()[0] or 0
                         rc_rev_h = float(_r24) / 24.0
@@ -1352,17 +1384,27 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
                         rc_venues_tot = len(_found_h)
                 except Exception:
                     pass
-            rc_stock_pct = round(100.0 * rc_app_live / max(1, rc_app_built), 1) if rc_app_built else 0.0
+            rc_net_margin_h = rc_rev_h + rc_lab_h + rc_cons_h
+            rc_upkeep_h = abs(rc_lab_h + rc_cons_h)
             s_app = _score_band(float(rc_app_live), good=38.0, warn=20.0)
             s_rev, br_rev = _score_open_ended(rc_rev_h, 50000.0, warn_ratio=0.25, hwm=_hwm_get(wid, "rev_h"))
+            s_pub = (100.0 if rc_pub_fuel <= 1 else _score_band(float(rc_pub_fuel), good=1.0, warn=6.0, higher_better=False)) if rc_pub_fuel is not None else 60.0
             s_ext = _score_band(float(rc_ext_24h), good=40.0, warn=15.0)
             s_srg = _score_band(2.6 - rc_surge, good=1.9, warn=1.2) if rc_surge is not None else 70.0
             _hwm_mark(wid, "rev_h", rc_rev_h)
-            scores = [(s_app, 0.40), (s_rev, 0.30), (s_ext, 0.20), (s_srg, 0.10)]
+            scores = [(s_app, 0.35), (s_rev, 0.25), (s_pub, 0.15), (s_ext, 0.15), (s_srg, 0.10)]
+            _app_sub = (("#%d galaxy" % rc_app_rank) if rc_app_rank else "live") + ((" | infra %d%%" % rc_sat_pct) if rc_sat_pct is not None else (" | %d venues" % rc_venues_tot))
+            _pub_v = ("%d cr/u -> 1" % rc_pub_fuel) if rc_pub_fuel is not None else "--"
+            _pub_sub = "net %s/h | upkeep -%s/h%s" % (
+                ("+" if rc_net_margin_h >= 0 else "") + format(int(round(rc_net_margin_h)), ","),
+                format(int(round(rc_upkeep_h)), ","),
+                (" | " + rc_cond) if rc_cond else "",
+            )
             kpis = [
-                {"k": "Live Appeal", "v": "%d / %d" % (rc_app_live, rc_app_built), "sub": ("#%d galaxy | %.0f%% stocked" % (rc_app_rank, rc_stock_pct)) if rc_app_rank else ("%.0f%% stocked" % rc_stock_pct), "score": round(s_app)},
+                {"k": "Live Appeal", "v": "%d / %d" % (rc_app_live, rc_app_built), "sub": _app_sub, "score": round(s_app)},
                 {"k": "Network Utility Rev/h", "v": "%s/h" % format(int(round(rc_rev_h)), ","), "sub": "Tour %s | Ref %s | Tax/Rent %s" % (format(int(round(rc_tour_h)), ","), format(int(round(rc_ref_h)), ","), format(int(round(rc_tax_h)), ",")), "score": round(s_rev), "breakout": br_rev},
-                {"k": "Ext. Liners (24h)", "v": "%d visits" % rc_ext_24h, "sub": "%d hospitality venues" % rc_venues_tot, "score": round(s_ext)},
+                {"k": "Public Fuel & Net Margin", "v": _pub_v, "sub": _pub_sub, "score": round(s_pub)},
+                {"k": "Ext. Traffic (24h)", "v": "%d visits" % rc_ext_24h, "sub": "%d unique users | %d venues" % (rc_ext_uniq, rc_venues_tot), "score": round(s_ext)},
                 {"k": "Trip-Gen / Surge", "v": ("%.1fx surge" % rc_surge) if rc_surge is not None else "--", "sub": "0.6x = 2.0x MAX regen", "score": round(s_srg)},
             ]
 
@@ -1507,6 +1549,10 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             + float(st_ops.get("station_revenue_h") or 0.0)
             if (float(st_ops.get("station_revenue_h") or 0.0) <= 0.0)
             else float(st_ops.get("station_revenue_h") or 0.0),
+            1,
+        ),
+        "station_upkeep_h": round(
+            abs(float(st_ops.get("station_labor_opex_h") or 0.0) + float(st_ops.get("station_consumables_h") or 0.0)),
             1,
         ),
         "bunker_avg_pct": infra["bunker_avg_pct"],
@@ -1764,25 +1810,41 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
     wh_n = int(fl_ref.get("charted_wormholes") or 0)
     ranch_n = 0
     gate_n = 0
+    min_pub_fuel = None
+    ext_uniq_24h = 0
     if conn is not None:
         try:
-            ranch_n = int(conn.execute("SELECT COUNT(*) FROM faction_facilities WHERE LOWER(COALESCE(type,'')) IN ('wildlife_corral','range_station','ranch_complex')").fetchone()[0] or 0)
+            _tbls_sg = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "ranch_status" in _tbls_sg:
+                ranch_n = int(conn.execute("SELECT COUNT(*) FROM ranch_status").fetchone()[0] or 0)
+            if ranch_n == 0 and "faction_facilities" in _tbls_sg:
+                ranch_n = int(conn.execute("SELECT COUNT(*) FROM faction_facilities WHERE LOWER(COALESCE(type,'')) IN ('wildlife_corral','range_station','ranch_complex')").fetchone()[0] or 0)
+            if "station_telemetry" in _tbls_sg:
+                _mp = conn.execute("SELECT MIN(refuel_price_each) FROM station_telemetry WHERE is_own=1 AND kind='station' AND refuel_price_each IS NOT NULL AND refuel_price_each > 0").fetchone()
+                if _mp and _mp[0] is not None:
+                    min_pub_fuel = int(_mp[0])
+                _gn = conn.execute("SELECT COUNT(*) FROM station_telemetry WHERE is_own=1 AND gate_json IS NOT NULL AND gate_json != ''").fetchone()[0] or 0
+                gate_n = max(gate_n, int(_gn) // 2)
+            if "station_revenue_log" in _tbls_sg:
+                _eu = conn.execute(
+                    "SELECT COUNT(DISTINCT CASE WHEN payer!='' THEN payer WHEN citizen!='' THEN citizen END) "
+                    "FROM station_revenue_log WHERE t >= ?", (int(time.time() - 86400),),
+                ).fetchone()
+                if _eu and _eu[0] is not None:
+                    ext_uniq_24h = int(_eu[0])
         except Exception:
             pass
     try:
         _emp_g = _read_json(Path(data_dir) / "empire" / "empire.json", {})
-        gate_n = sum(1 for b in (_emp_g.get("bases") or []) if isinstance(b, dict) and "gate" in str(b.get("kind") or b.get("type") or "").lower()) // 2
+        gate_n = max(gate_n, sum(1 for b in (_emp_g.get("bases") or []) if isinstance(b, dict) and "gate" in str(b.get("kind") or b.get("type") or "").lower()) // 2)
     except Exception:
         pass
 
-    # Fuel Engine (min cost / max fuel output) & Network Upsell Flywheel (tax/rent/tourism/fees per fuel)
+    # Fuel Engine: tracks BOTH internal unit cost (<=0.50 cr/u Peroxide mastery) AND live public refuel price (1 cr/u monopoly!)
     fuel_feed_h = float(fl_ref.get("fuel_feedstock_h") or 0.0)
     paid_fuel_ref = float(fl_ref.get("paid_fuel_h") or 0.0)
-    # 1 unit of water_ice/H2/plasma feedstock yields ~25-100 station fuel units via peroxide/catalytic/plasma chains;
-    # use conservative 10x fuel-equivalent conversion for harvested feedstock until direct peroxide synthesis logs ramp.
     fuel_eq_h = fuel_feed_h * 10.0
     fuel_unit_cr = round(paid_fuel_ref / fuel_eq_h, 2) if fuel_eq_h >= 100.0 else (round(paid_fuel_ref / max(1.0, paid_fuel_ref / 4.0), 2) if paid_fuel_ref > 0 else 0.0)
-    # Score: <=1.0 cr/u = 100 (Target), <=0.50 cr/u = 120+ APEX (Peroxide mastery!)
     if fuel_eq_h >= 100.0 and fuel_unit_cr > 0.0:
         if fuel_unit_cr <= 0.50:
             fuel_eng_sc = round(120.0 + min(30.0, 20.0 * math.log(0.50 / max(0.05, fuel_unit_cr))), 1)
@@ -1792,6 +1854,10 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
             fuel_eng_br = False
         else:
             fuel_eng_sc = round(_score_band(fuel_unit_cr, good=1.0, warn=4.0, higher_better=False) or 0.0, 1)
+            fuel_eng_br = False
+        # Goodhart-proof monopoly gate: NEVER score >=100 OUTPERFORM while public refuel price is still > 1 cr/u!
+        if min_pub_fuel is not None and min_pub_fuel > 1:
+            fuel_eng_sc = min(fuel_eng_sc, 85.0)
             fuel_eng_br = False
     else:
         fuel_eng_sc, fuel_eng_br = 0.0, False
@@ -1805,7 +1871,8 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
                 net_rev_h = round(float(_s24) / 24.0, 1)
         except Exception:
             pass
-    # Upsell yield: network revenue / h vs fleet fuel spend / h (target 1.0x self-funding -> 5.0x+ monopoly flywheel)
+    _st_upkeep_h = float(fl_ref.get("station_upkeep_h") or 0.0)
+    net_passive_margin_h = net_rev_h - _st_upkeep_h
     upsell_mult = round(net_rev_h / max(1.0, paid_fuel_ref), 2) if paid_fuel_ref >= 100.0 else 0.0
     upsell_par_h = 100000.0
     upsell_sc, upsell_br = _score_open_ended(net_rev_h, upsell_par_h, warn_ratio=0.15)
@@ -1858,18 +1925,18 @@ def compute_standing_goals(conn, fleet_doc, windows, upgrade_gaps, freshness, in
         },
         {
             "id": "SG-FUEL-ENGINE", "sg": "SG4", "title": "Fuel Engine", "group": "economics",
-            "value": ("%.2f cr/u" % fuel_unit_cr) if fuel_eq_h >= 100.0 else "--",
-            "target": "<=1.0 / <=0.5 cr/u",
+            "value": (("%.2f cr/u | pub %d" % (fuel_unit_cr, min_pub_fuel)) if (fuel_eq_h >= 100.0 and min_pub_fuel is not None) else (("%.2f cr/u" % fuel_unit_cr) if fuel_eq_h >= 100.0 else "--")),
+            "target": "1 cr/u pub | <=0.5 cost",
             "sub": "%s fuel-eq/h | %d dry" % (_fmt_m(fuel_eq_h), stranded_n),
-            "pct": round(min(100.0, 100.0 * 1.0 / max(0.25, fuel_unit_cr)), 1) if fuel_eq_h >= 100.0 and fuel_unit_cr > 0 else 0.0,
+            "pct": round(min(85.0 if (min_pub_fuel is not None and min_pub_fuel > 1) else 100.0, 100.0 * 1.0 / max(0.25, fuel_unit_cr)), 1) if fuel_eq_h >= 100.0 and fuel_unit_cr > 0 else 0.0,
             "score": round(fuel_eng_sc, 1), "status": _status_from_score(fuel_eng_sc),
             "breakout": bool(fuel_eng_br),
         },
         {
-            "id": "SG-NET-UPSELL", "sg": "SG1", "title": "Network Upsell", "group": "economics",
+            "id": "SG-NET-UPSELL", "sg": "SG1", "title": "Network Utility", "group": "economics",
             "value": "+%s/h (%.2fx)" % (_fmt_m(net_rev_h), upsell_mult),
-            "target": "+100k/h | 2x / 5x+ fuel",
-            "sub": "Low-tax Tourism + Rent + Fees",
+            "target": "+100k/h | min passive cost",
+            "sub": "net %s%s/h | cost -%s/h | %d users" % ("+" if net_passive_margin_h >= 0 else "", _fmt_m(net_passive_margin_h), _fmt_m(_st_upkeep_h), ext_uniq_24h),
             "pct": round(min(100.0, 100.0 * net_rev_h / upsell_par_h), 1),
             "score": round(upsell_sc, 1), "status": _status_from_score(upsell_sc),
             "breakout": bool(upsell_br),

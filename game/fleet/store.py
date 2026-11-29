@@ -453,7 +453,7 @@ SNAPSHOT = (
                 "at_war INTEGER, created INTEGER, t INTEGER", ""),
     ("faction_members", "pilot TEXT, role TEXT, t INTEGER", ""),
     ("bases", "base TEXT, name TEXT, system TEXT, poi TEXT, kind TEXT, t INTEGER", ""),
-    ("faction_facilities", "id TEXT, type TEXT, name TEXT, level INTEGER, base TEXT, system TEXT, status TEXT, rent_per_cycle INTEGER, t INTEGER", ""),
+    ("faction_facilities", "id TEXT, type TEXT, name TEXT, level INTEGER, base TEXT, system TEXT, status TEXT, rent_per_cycle INTEGER, damaged INTEGER, under_construction INTEGER, dismantling INTEGER, power_throttled INTEGER, arrears_owed INTEGER, labor_per_run INTEGER, ticks_until_complete INTEGER, t INTEGER", ""),
     ("faction_storage", "base TEXT, base_name TEXT, item TEXT, units INTEGER, t INTEGER", ""),
     ("territory", "system TEXT, claim TEXT, note TEXT, t INTEGER", ""),
     ("sites", "system TEXT, poi TEXT, status TEXT, note TEXT, t INTEGER", ""),
@@ -478,7 +478,10 @@ SNAPSHOT += (("birth_plans", "cohort_id TEXT, plan_scope TEXT, wave INTEGER, wav
              ("fair_prices", "item TEXT, fair_price REAL, twap REAL, vwm REAL, stations INTEGER, total_qty INTEGER, total_cash REAL, spoof_risk TEXT, t INTEGER", "item"),
              ("wing_kpis", "win TEXT, wing_id TEXT, name TEXT, division TEXT, pillar TEXT, responsibility_center TEXT, ships INTEGER, working INTEGER, idle INTEGER, idle_pct REAL, fuel_h REAL, rof REAL, health_pct REAL, status TEXT, staged INTEGER, kpis_json TEXT, t INTEGER", "win, wing_id"),
              ("tourism_snapshots", "bucket_h INTEGER, station TEXT, system TEXT, board TEXT, rank INTEGER, value INTEGER, t INTEGER", "bucket_h, station, board"),
-             ("cltv_open_orders", "pilot TEXT, base TEXT, item TEXT, qty INTEGER, t INTEGER", "pilot, base, item"),
+             ("cltv_open_orders", "pilot TEXT, base TEXT, item TEXT, qty INTEGER, price INTEGER, escrow_cr INTEGER, t INTEGER", "pilot, base, item"),
+             ("cltv_sell_orders", "pilot TEXT, base TEXT, item TEXT, qty INTEGER, price INTEGER, value_cr INTEGER, t INTEGER", "pilot, base, item"),
+             ("station_telemetry", "base TEXT, name TEXT, system TEXT, tag TEXT, faction TEXT, is_own INTEGER, kind TEXT, public_access INTEGER, build_access TEXT, allow_outsider_facilities INTEGER, auto_buy_fuel INTEGER, refuel_price_each INTEGER, repair_price_per_hull INTEGER, market_fee_bps INTEGER, fuel INTEGER, max_fuel INTEGER, hull INTEGER, max_hull INTEGER, shield INTEGER, max_shield INTEGER, armor INTEGER, weapon_dps INTEGER, condition TEXT, satisfaction_pct INTEGER, satisfied_count INTEGER, total_service_infra INTEGER, power_supply INTEGER, power_draw INTEGER, power_efficiency REAL, life_supply INTEGER, life_demand INTEGER, life_plants INTEGER, dining_points INTEGER, leisure_points INTEGER, appeal INTEGER, tourism_revenue INTEGER, services TEXT, gate_json TEXT, t INTEGER", "base"),
+             ("ranch_status", "facility_id TEXT, facility_name TEXT, base TEXT, base_name TEXT, species TEXT, species_name TEXT, level INTEGER, herd INTEGER, capacity INTEGER, fed_fraction REAL, range_health REAL, supplies_ok INTEGER, cull_target INTEGER, max_cull_per_cycle INTEGER, growth_per_cycle REAL, wild_population INTEGER, domestication_reserve INTEGER, domestication_active INTEGER, feed_json TEXT, produces_json TEXT, t INTEGER", "facility_id"),
              ("live_claims", "kind TEXT, claim_key TEXT, pilot TEXT, base TEXT, item TEXT, t INTEGER", "kind, claim_key"),
              ("passenger_boards", "base TEXT, system TEXT, waiting INTEGER, lounge_occ INTEGER, lounge_cap INTEGER, fare_surge REAL, demand_level TEXT, t INTEGER", "base"),
              ("fleet_anomalies", "code TEXT, severity TEXT, count INTEGER, detail TEXT, t INTEGER", "code"),
@@ -486,7 +489,7 @@ SNAPSHOT += (("birth_plans", "cohort_id TEXT, plan_scope TEXT, wave INTEGER, wav
 COLUMNS = {name: [part.split()[0] for part in columns.split(", ")] for name, columns, _key in SNAPSHOT}
 LOOKUPS = (("ships", "system"), ("holdings", "item"), ("books", "item"), ("ladders", "item"), ("recipe_inputs", "item"),
            ("recipe_outputs", "item"), ("facility_materials", "item"), ("fields", "resource"), ("herds", "creature"), ("lanes", "a"),
-           ("stations", "system"), ("missions", "base"), ("public_battles", "system"), ("leaderboards", "board"), ("rival_snapshots", "tag"), ("ship_listings", "class_id"), ("ship_listings", "base"), ("fair_prices", "spoof_risk"), ("wing_kpis", "division"), ("tourism_snapshots", "station"), ("tourism_snapshots", "board"), ("cltv_open_orders", "base"), ("cltv_open_orders", "item"), ("live_claims", "kind"), ("live_claims", "pilot"), ("fleet_anomalies", "severity"), ("station_revenue_log", "event_type"), ("station_revenue_log", "t"))
+           ("stations", "system"), ("missions", "base"), ("public_battles", "system"), ("leaderboards", "board"), ("rival_snapshots", "tag"), ("ship_listings", "class_id"), ("ship_listings", "base"), ("fair_prices", "spoof_risk"), ("wing_kpis", "division"), ("tourism_snapshots", "station"), ("tourism_snapshots", "board"), ("cltv_open_orders", "base"), ("cltv_open_orders", "item"), ("live_claims", "kind"), ("live_claims", "pilot"), ("fleet_anomalies", "severity"), ("station_revenue_log", "event_type"), ("station_revenue_log", "t"), ("cltv_sell_orders", "base"), ("cltv_sell_orders", "item"), ("station_telemetry", "is_own"), ("station_telemetry", "tag"), ("station_telemetry", "system"), ("ranch_status", "base"), ("ranch_status", "species"))
 
 
 def views():
@@ -1065,7 +1068,11 @@ def read_empire(path, ctx):
                      "kind": text(b.get("kind")), "t": read} for b in listed("bases")]
     out["faction_facilities"] = [{"id": text(f.get("facility_id")), "type": text(f.get("type")), "name": text(f.get("name")), "level": number(f.get("level")),
                                   "base": text(f.get("base")), "system": text(f.get("system")), "status": text(f.get("status")),
-                                  "rent_per_cycle": number(f.get("rent_per_cycle")), "t": read} for f in listed("facilities")]
+                                  "rent_per_cycle": number(f.get("rent_per_cycle")), "damaged": flag(f.get("damaged")),
+                                  "under_construction": flag(f.get("under_construction")), "dismantling": flag(f.get("dismantling")),
+                                  "power_throttled": flag(f.get("power_throttled")), "arrears_owed": number(f.get("arrears_owed")),
+                                  "labor_per_run": number(f.get("labor_per_run")), "ticks_until_complete": number(f.get("ticks_until_complete")),
+                                  "t": read} for f in listed("facilities")]
     out["faction_storage"] = [{"base": text(r.get("base")), "base_name": text(r.get("base_name")), "item": text(r.get("item")), "units": number(r.get("units")),
                                "t": when(r.get("read_at"), read)} for r in listed("faction_storage")]
     out["territory"] = [{"system": text(r.get("system")), "claim": text(r.get("claim")), "note": text(r.get("note")), "t": read} for r in listed("territory")]
@@ -1361,7 +1368,7 @@ def wing_kpi_files(data, root):
 
 
 
-def read_cltv_open_orders(path, ctx):
+def _aggregate_bursar_book(path, table_name, val_col):
     found = need(load_json(path), dict, "no object")
     entries = found.get("entries") if isinstance(found.get("entries"), dict) else {}
     ref_t = number(found.get("updated_at")) or mtime_of(path)
@@ -1375,11 +1382,95 @@ def read_cltv_open_orders(path, ctx):
             at = number(rec.get("at")) or ref_t
             if ref_t and at and (ref_t - at) > 21600:
                 continue
+            by_item = {}
+            orders = rec.get("orders") if isinstance(rec.get("orders"), dict) else {}
+            for o in orders.values():
+                if not isinstance(o, dict):
+                    continue
+                iid = str(o.get("item") or "")
+                rem = int(number(o.get("rem") if o.get("rem") is not None else o.get("qty")) or 0)
+                pr = int(number(o.get("price")) or 0)
+                if iid and rem > 0:
+                    pq, pv = by_item.get(iid, (0, 0))
+                    by_item[iid] = (pq + rem, pv + rem * pr)
             for item, qty in (rec.get("items") or {}).items():
                 q = int(number(qty) or 0)
+                if q > 0 and item not in by_item:
+                    by_item[item] = (q, 0)
+            for item, (q, tot_v) in by_item.items():
                 if q > 0:
-                    rows.append({"pilot": text(pilot), "base": text(base), "item": text(item), "qty": q, "t": int(at or 0)})
-    return {"cltv_open_orders": rows}
+                    avg_p = int(round(tot_v / float(q))) if tot_v > 0 else 0
+                    rows.append({"pilot": text(pilot), "base": text(base), "item": text(item), "qty": q,
+                                 "price": avg_p, val_col: int(tot_v), "t": int(at or 0)})
+    return {table_name: rows}
+
+
+def read_cltv_open_orders(path, ctx):
+    return _aggregate_bursar_book(path, "cltv_open_orders", "escrow_cr")
+
+
+def read_cltv_sell_orders(path, ctx):
+    return _aggregate_bursar_book(path, "cltv_sell_orders", "value_cr")
+
+
+def cltv_sell_order_files(data, root):
+    path = Path(data) / "fleet" / "bursar_sells.json"
+    return [("fleet/bursar_sells.json", path, read_cltv_sell_orders, True, "")] if path.is_file() else []
+
+
+def read_station_telemetry(path, ctx):
+    found = need(load_json(path), dict, "no object")
+    def_t = int(number(found.get("updated_at")) or mtime_of(path))
+    st_rows = []
+    for r in (found.get("stations") or []):
+        if not isinstance(r, dict) or not r.get("base"):
+            continue
+        st_rows.append({
+            "base": text(r.get("base")), "name": text(r.get("name")), "system": text(r.get("system")),
+            "tag": text(r.get("tag")), "faction": text(r.get("faction")), "is_own": flag(r.get("is_own")),
+            "kind": text(r.get("kind")), "public_access": flag(r.get("public_access")),
+            "build_access": text(r.get("build_access")), "allow_outsider_facilities": flag(r.get("allow_outsider_facilities")),
+            "auto_buy_fuel": flag(r.get("auto_buy_fuel")), "refuel_price_each": number(r.get("refuel_price_each")),
+            "repair_price_per_hull": number(r.get("repair_price_per_hull")), "market_fee_bps": number(r.get("market_fee_bps")),
+            "fuel": number(r.get("fuel")), "max_fuel": number(r.get("max_fuel")),
+            "hull": number(r.get("hull")), "max_hull": number(r.get("max_hull")),
+            "shield": number(r.get("shield")), "max_shield": number(r.get("max_shield")),
+            "armor": number(r.get("armor")), "weapon_dps": number(r.get("weapon_dps")),
+            "condition": text(r.get("condition")), "satisfaction_pct": number(r.get("satisfaction_pct")),
+            "satisfied_count": number(r.get("satisfied_count")), "total_service_infra": number(r.get("total_service_infra")),
+            "power_supply": number(r.get("power_supply")), "power_draw": number(r.get("power_draw")),
+            "power_efficiency": number(r.get("power_efficiency")), "life_supply": number(r.get("life_supply")),
+            "life_demand": number(r.get("life_demand")), "life_plants": number(r.get("life_plants")),
+            "dining_points": number(r.get("dining_points")), "leisure_points": number(r.get("leisure_points")),
+            "appeal": number(r.get("appeal")), "tourism_revenue": number(r.get("tourism_revenue")),
+            "services": words(r.get("services")),
+            "gate_json": json.dumps(r.get("gate"), sort_keys=True) if isinstance(r.get("gate"), dict) else None,
+            "t": int(number(r.get("t")) or def_t),
+        })
+    rn_rows = []
+    for r in (found.get("ranches") or []):
+        if not isinstance(r, dict) or not r.get("facility_id"):
+            continue
+        rn_rows.append({
+            "facility_id": text(r.get("facility_id")), "facility_name": text(r.get("facility_name")),
+            "base": text(r.get("base")), "base_name": text(r.get("base_name")),
+            "species": text(r.get("species")), "species_name": text(r.get("species_name")),
+            "level": number(r.get("level")), "herd": number(r.get("herd")), "capacity": number(r.get("capacity")),
+            "fed_fraction": number(r.get("fed_fraction")), "range_health": number(r.get("range_health")),
+            "supplies_ok": flag(r.get("supplies_ok")), "cull_target": number(r.get("cull_target")),
+            "max_cull_per_cycle": number(r.get("max_cull_per_cycle")), "growth_per_cycle": number(r.get("growth_per_cycle")),
+            "wild_population": number(r.get("wild_population")), "domestication_reserve": number(r.get("domestication_reserve")),
+            "domestication_active": flag(r.get("domestication_active")),
+            "feed_json": json.dumps(r.get("feed"), sort_keys=True) if isinstance(r.get("feed"), list) else None,
+            "produces_json": json.dumps(r.get("produces"), sort_keys=True) if isinstance(r.get("produces"), list) else None,
+            "t": int(number(r.get("t")) or def_t),
+        })
+    return {"station_telemetry": st_rows, "ranch_status": rn_rows}
+
+
+def station_telemetry_files(data, root):
+    path = Path(data) / "empire" / "station_telemetry.json"
+    return [("empire/station_telemetry.json", path, read_station_telemetry, True, "")] if path.is_file() else []
 
 
 def cltv_open_order_files(data, root):
@@ -1513,6 +1604,8 @@ LOADERS += (("birth_plans", ("birth_plans",), birth_plan_files, False),
             ("live_claims", ("live_claims",), live_claim_files, False),
             ("passenger_boards", ("passenger_boards",), passenger_board_files, True),
             ("station_revenue_log", ("station_revenue_log",), station_revenue_log_files, True),
+            ("cltv_sell_orders", ("cltv_sell_orders",), cltv_sell_order_files, True),
+            ("station_telemetry", ("station_telemetry", "ranch_status"), station_telemetry_files, True),
 )
 FED = dict([(table, ("fleet", "orders")) for table in ("ships", "fleet_anomalies")] + [(table, (loader,)) for loader, tables, _f, _w in LOADERS for table in tables])
 BAD = (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError, RecursionError)
@@ -2170,6 +2263,9 @@ DESCRIPTIONS = {
     "fleet_anomalies": "now: live operational anomaly alarms computed by ops_xray.compute_anomalies() (thin passenger boards, low treasury, excess Bursar buys, unstaffed Tier-1 hubs, service down, log spikes)",
     "vault_cashable": "view: unreserved faction_storage stock joined with clean_books, item sizes, and cltv_open_orders showing net external buy-wall depth, est_cash, cr_per_m3, and same_base (0-hop) liquidity",
     "station_revenue_log": "history: exact SpaceMolt action-log station payouts (faction.tourism_revenue & faction.station_revenue refuels) mirrored from empire/station_revenue.jsonl",
+    "cltv_sell_orders": "now: active Collective Bursar open sell orders mirrored from fleet/bursar_sells.json (pilot, base, item, qty, price, value_cr, t)",
+    "station_telemetry": "now: live zero-tick station_info + get_base telemetry for owned bases (refuel_price_each, repair_price, market_fee_bps, power, life_support, condition, satisfaction_pct, appeal, gate_json) and docked rival stations",
+    "ranch_status": "now: live zero-tick ranch_status herd, capacity, feed cycles, cull target, domestication state, and live harvest yields for owned wildlife ranches",
 }
 
 EXAMPLES = {                   # three questions per table and view, as SQL (hive.py schema <table>); the tests run each one
@@ -2483,6 +2579,21 @@ EXAMPLES = {                   # three questions per table and view, as SQL (hiv
         ("Exact 24h station revenue split by tourism vs external refuels", "SELECT event_type, COUNT(*) AS events, SUM(amount) AS total_cr FROM station_revenue_log WHERE t >= strftime('%s','now') - 86400 GROUP BY event_type"),
         ("Top external pilots paying refuel fees at Collective stations", "SELECT payer, COUNT(*) AS visits, SUM(amount) AS total_cr FROM station_revenue_log WHERE event_type = 'faction.station_revenue' GROUP BY payer ORDER BY total_cr DESC LIMIT 15"),
         ("Recent tourism amenity payouts at Collective Resort Ridgecrest", "SELECT created_at, citizen, reason, amount FROM station_revenue_log WHERE event_type = 'faction.tourism_revenue' ORDER BY t DESC LIMIT 15"),
+    ),
+    "cltv_sell_orders": (
+        ("Total active Collective sell listings value by station", "SELECT base, COUNT(*) AS orders, SUM(qty) AS units, SUM(value_cr) AS total_cr FROM cltv_sell_orders GROUP BY base ORDER BY total_cr DESC LIMIT 15"),
+        ("Active Collective sell listings grouped by pilot", "SELECT pilot, COUNT(*) AS orders, SUM(qty) AS units, SUM(value_cr) AS total_cr FROM cltv_sell_orders GROUP BY pilot ORDER BY total_cr DESC LIMIT 15"),
+        ("Top items listed for sale by Collective Bursars", "SELECT item, COUNT(*) AS hubs, SUM(qty) AS units, SUM(value_cr) AS total_cr FROM cltv_sell_orders GROUP BY item ORDER BY total_cr DESC LIMIT 15"),
+    ),
+    "station_telemetry": (
+        ("Owned vs rival station refuel prices, condition, appeal, and lifetime tourism revenue", "SELECT is_own, tag, name, system, refuel_price_each, market_fee_bps, condition, satisfaction_pct, appeal, tourism_revenue FROM station_telemetry ORDER BY is_own DESC, tourism_revenue DESC LIMIT 25"),
+        ("Rival stations charging lowest refuel prices across the galaxy", "SELECT tag, name, system, refuel_price_each, market_fee_bps, condition, appeal FROM station_telemetry WHERE is_own = 0 AND refuel_price_each IS NOT NULL ORDER BY refuel_price_each ASC, tourism_revenue DESC LIMIT 20"),
+        ("Owned station power grid, life support, fuel tank, and defense readiness", "SELECT name, system, refuel_price_each, fuel, max_fuel, power_draw, power_supply, life_demand, life_supply, satisfaction_pct FROM station_telemetry WHERE is_own = 1"),
+    ),
+    "ranch_status": (
+        ("Live wildlife ranch herd, feed health, and domestication progress", "SELECT base_name, species_name, herd, capacity, fed_fraction, supplies_ok, cull_target, domestication_active FROM ranch_status ORDER BY base_name, species_name"),
+        ("Ranches with low feed or supply shortages needing hauler restock", "SELECT base_name, species_name, herd, fed_fraction, supplies_ok, feed_json FROM ranch_status WHERE supplies_ok = 0 OR fed_fraction < 0.9"),
+        ("Total domesticated livestock headcount and capacity by outpost", "SELECT base_name, COUNT(*) AS ranches, SUM(herd) AS total_herd, SUM(capacity) AS total_cap FROM ranch_status GROUP BY base_name"),
     ),
 }
 

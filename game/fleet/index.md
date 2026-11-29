@@ -8,7 +8,7 @@ author: Unity
 # index.md -- The Fleet's Scripts
 
 Built by `python3 -B scripts/fleet-index.py` from the docstring of every script in this
-folder; never edited by hand. Scripts listed: 90.
+folder; never edited by hand. Scripts listed: 91.
 
 - Run a script from the repository root: `python3 -I -B game/fleet/<script> <arguments>`,
   the arguments as listed under "How to Call Each".
@@ -78,6 +78,7 @@ folder; never edited by hand. Scripts listed: 90.
 | `mine_net.py` | Policy-driven dynamic smart Mining network (`mine-network`). | By hand |
 | `mobile.py` | Where a moving station stands now, for a route stop that names the system it stood in when written. | By hand |
 | `needs.py` | The fleet's needs register: what each division needs for its upgrades and for the empire, one row a need in game/needs.tsv, written by this script alone; the open needs are the reserve's targets, covered by stock in priority order. | By hand |
+| `network_ctrl.py` | Executive Control Tower CLI backing the Collective MCP `network`, `kpis`, and `accounting` tools. | By hand |
 | `observe.py` | A member writes down what it saw in the game (a scan far away, a price at a station we read no book of, a fight with a species) as one checked line of its division's own record; the store makes the lines one SQL table, `observations`. | By hand |
 | `ops_xray.py` | 1-call Cashflow X-Ray & Guarded 0-Hop Vault Cash-Infusion Liquidation CLI. | By hand |
 | `passenger_net.py` | WHAT: Ridgecrest-anchored Hub-and-Spoke Passenger Liner AutoNet (`6B. | By hand |
@@ -842,6 +843,19 @@ needs.py check
 --root <dir>      the repository (default: two folders above this file)
 --data <dir>      the unit's data folder (default /srv/collective/data)
 --where and --by are taken for --place and --due; `-` or `none` empties a cell.
+```
+
+### `network_ctrl.py`
+
+Executive Control Tower CLI backing the Collective MCP `network`, `kpis`, and
+`accounting` tools.
+
+Run by hand.
+
+```
+network_ctrl.py network [--no-rivals] [--data <dir>]
+network_ctrl.py kpis [--window 1h|6h|24h] [--wing <id>] [--goals-only] [--data <dir>]
+network_ctrl.py accounting [--window 1h|6h|24h] [--no-bs] [--data <dir>]
 ```
 
 ### `observe.py`

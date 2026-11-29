@@ -72,7 +72,9 @@ GATE = "http://172.30.0.32:7580"
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 VIEWS = {("spacemolt_faction", "info"), ("spacemolt_faction", "tax_estimate"), ("spacemolt_social", "get_action_log"), ("spacemolt_faction", "garages"),
          ("spacemolt_facility", "faction_owned"), ("spacemolt_facility", "types"),
-         ("spacemolt_storage", "view")}            # the only calls this script sends: each reads (a storage view passes while the ship flies)
+         ("spacemolt_facility", "station_info"), ("spacemolt_facility", "ranch_status"),
+         ("spacemolt", "get_base"),
+         ("spacemolt_storage", "view")}            # the only calls this script sends: each reads (zero-tick views)
 BASE_ID = re.compile(r"[0-9a-f]{32}")             # the game's id of a base of a player faction (an outpost); an empire's station has a word id
 SYSTEM_ID = re.compile(r"[a-z0-9_]{1,60}")        # a system id that names a census file (scouting/<system>.json)
 STORES = ("lockbox", "storage")                   # a facility type that stores goods; the storage line's other tiers come from the ladder
@@ -425,6 +427,159 @@ def collect_station_revenue(data, pilot, see, faction_id):
     return {"new_events": len(new_rows), "cursors": cursors}
 
 
+
+
+RANCH_TYPES = frozenset(("wildlife_corral", "range_station", "ranch_complex"))
+
+
+def collect_station_telemetry(data, see, bases, facilities, public_stations, fleet_ships, pause=0.15, now=None, max_rivals=25):
+    """Zero-tick live telemetry for owned stations/outposts/gates/ranches + docked rival player stations."""
+    now_t = int(time.time() if now is None else now)
+    out_p = Path(data) / "empire" / "station_telemetry.json"
+    out_p.parent.mkdir(parents=True, exist_ok=True)
+    prev = read_json(out_p, {}) if out_p.is_file() else {}
+    prev_st = {str(r["base"]): r for r in (prev.get("stations") or []) if isinstance(r, dict) and r.get("base")}
+    prev_rn = {str(r["facility_id"]): r for r in (prev.get("ranches") or []) if isinstance(r, dict) and r.get("facility_id")}
+
+    docked_by_base, docked_by_sys = {}, {}
+    for s in (fleet_ships or []):
+        if not isinstance(s, dict):
+            continue
+        pname = str(s.get("name") or s.get("pilot") or "")
+        if not pname or s.get("status", "connected") != "connected":
+            continue
+        b_id = str(s.get("docked") or s.get("base") or "")
+        if not b_id or b_id in ("0", "false", "False"):
+            continue
+        sys_id = str(s.get("system") or "")
+        docked_by_base.setdefault(b_id, pname)
+        if sys_id:
+            docked_by_sys.setdefault(sys_id, (b_id, pname))
+
+    def _merge_row(base_id, meta, si, gb):
+        base_obj = gb.get("base") if isinstance(gb, dict) and isinstance(gb.get("base"), dict) else {}
+        cond_obj = gb.get("condition") if isinstance(gb, dict) and isinstance(gb.get("condition"), dict) else {}
+        pwr_obj = gb.get("power") if isinstance(gb, dict) and isinstance(gb.get("power"), dict) else {}
+        ls_obj = gb.get("life_support") if isinstance(gb, dict) and isinstance(gb.get("life_support"), dict) else {}
+        si = si if isinstance(si, dict) else {}
+        gb = gb if isinstance(gb, dict) else {}
+        ref_p = next((v for v in (si.get("refuel_price_each"), gb.get("fuel_price"), base_obj.get("refuel_price_each")) if isinstance(v, (int, float))), None)
+        rep_p = next((v for v in (si.get("repair_price_per_hull"), base_obj.get("repair_price_per_hull")) if isinstance(v, (int, float))), None)
+        mfee = next((v for v in (si.get("market_fee_bps"), base_obj.get("market_fee_bps")) if isinstance(v, (int, float))), None)
+        din, leis = int(gb.get("dining_points") or 0), int(gb.get("leisure_points") or 0)
+        svcs = gb.get("services") if isinstance(gb.get("services"), list) else meta.get("services") or []
+        inum = lambda v: int(v) if isinstance(v, (int, float)) else None
+        return {
+            "base": str(base_id), "name": ascii_text(si.get("name") or base_obj.get("name") or meta.get("name") or base_id, 60),
+            "system": str(meta.get("system") or ""), "tag": ascii_text(meta.get("tag") or "", 8),
+            "faction": ascii_text(meta.get("faction") or "", 60), "is_own": bool(meta.get("is_own")),
+            "kind": ascii_text(base_obj.get("type") or meta.get("kind") or "station", 20),
+            "public_access": si.get("public_access") if "public_access" in si else base_obj.get("public_access"),
+            "build_access": ascii_text(si.get("build_access") or "", 16),
+            "allow_outsider_facilities": si.get("allow_outsider_facilities") if "allow_outsider_facilities" in si else base_obj.get("allow_outsider_facilities"),
+            "auto_buy_fuel": bool(si.get("auto_buy_fuel")) if "auto_buy_fuel" in si else None,
+            "refuel_price_each": inum(ref_p), "repair_price_per_hull": inum(rep_p), "market_fee_bps": inum(mfee),
+            "fuel": inum(base_obj.get("fuel")), "max_fuel": inum(base_obj.get("max_fuel")),
+            "hull": inum(base_obj.get("hull")), "max_hull": inum(base_obj.get("max_hull")),
+            "shield": inum(base_obj.get("shield")), "max_shield": inum(base_obj.get("max_shield")),
+            "armor": inum(base_obj.get("armor")), "weapon_dps": inum(base_obj.get("weapon_dps")),
+            "condition": ascii_text(cond_obj.get("condition") or meta.get("condition") or "", 20),
+            "satisfaction_pct": inum(cond_obj.get("satisfaction_pct")), "satisfied_count": inum(cond_obj.get("satisfied_count")),
+            "total_service_infra": inum(cond_obj.get("total_service_infra")),
+            "power_supply": inum(pwr_obj.get("supply")), "power_draw": inum(pwr_obj.get("current_draw")),
+            "power_efficiency": float(pwr_obj["efficiency"]) if isinstance(pwr_obj.get("efficiency"), (int, float)) else None,
+            "life_supply": inum(ls_obj.get("supply")), "life_demand": inum(ls_obj.get("demand")), "life_plants": inum(ls_obj.get("plants")),
+            "dining_points": din, "leisure_points": leis, "appeal": din + leis,
+            "tourism_revenue": inum(gb.get("tourism_revenue")),
+            "services": [ascii_text(x, 24) for x in svcs[:20]],
+            "gate": si.get("gate") if isinstance(si.get("gate"), dict) else None, "t": now_t,
+        }
+
+    stations_out, own_base_ids = dict(prev_st), set()
+    own_polled = rival_polled = ranch_polled = 0
+
+    for b in (bases or []):
+        if not isinstance(b, dict) or not b.get("base"):
+            continue
+        bid, sys_id = str(b["base"]), str(b.get("system") or "")
+        own_base_ids.add(bid)
+        p_dock = docked_by_base.get(bid)
+        if not p_dock and sys_id in docked_by_sys and docked_by_sys[sys_id][0] == bid:
+            p_dock = docked_by_sys[sys_id][1]
+        if not p_dock:
+            continue
+        si, _ = see(p_dock, "spacemolt_facility", "station_info", {})
+        if pause: time.sleep(pause)
+        gb, _ = see(p_dock, "spacemolt", "get_base", {})
+        if pause: time.sleep(pause)
+        if si or gb:
+            meta = {"name": b.get("name"), "system": sys_id, "tag": "CLTV", "faction": "The Collective",
+                    "is_own": True, "kind": b.get("kind") or "station", "condition": b.get("condition"), "services": b.get("services")}
+            stations_out[bid] = _merge_row(bid, meta, si, gb)
+            own_polled += 1
+
+    rival_by_sys = {str(ps["system"]): ps for ps in (public_stations or [])
+                    if isinstance(ps, dict) and ps.get("tag") and ps.get("tag") != "CLTV" and ps.get("system")}
+    seen_rivals = set()
+    for sys_id, (bid, p_dock) in sorted(docked_by_sys.items()):
+        if rival_polled >= max_rivals:
+            break
+        if bid in own_base_ids or bid in seen_rivals or sys_id not in rival_by_sys:
+            continue
+        ps = rival_by_sys[sys_id]
+        gb, _ = see(p_dock, "spacemolt", "get_base", {})
+        if pause: time.sleep(pause)
+        if isinstance(gb, dict) and isinstance(gb.get("base"), dict):
+            real_bid = str((gb.get("base") or {}).get("id") or bid)
+            if real_bid in own_base_ids:
+                continue
+            meta = {"name": ps.get("name"), "system": sys_id, "tag": ps.get("tag"), "faction": ps.get("faction"),
+                    "is_own": False, "kind": ps.get("type") or "station", "condition": ps.get("condition"), "services": ps.get("services")}
+            stations_out[real_bid] = _merge_row(real_bid, meta, None, gb)
+            seen_rivals.add(real_bid)
+            rival_polled += 1
+
+    stations_list = sorted(
+        [r for r in stations_out.values() if r.get("is_own") or (now_t - int(r.get("t") or 0)) <= 72 * 3600],
+        key=lambda r: (not bool(r.get("is_own")), str(r.get("name") or "")),
+    )
+
+    ranches_out = dict(prev_rn)
+    for f in (facilities or []):
+        if not isinstance(f, dict):
+            continue
+        ft, fid, bid = str(f.get("type") or "").lower(), str(f.get("facility_id") or ""), str(f.get("base") or "")
+        if not fid or not bid or not (ft in RANCH_TYPES or "ranch" in ft or "corral" in ft):
+            continue
+        p_dock = docked_by_base.get(bid)
+        if not p_dock:
+            continue
+        rs, _ = see(p_dock, "spacemolt_facility", "ranch_status", {"facility_id": fid})
+        if pause: time.sleep(pause)
+        if isinstance(rs, dict) and rs.get("facility_id"):
+            ranches_out[fid] = {
+                "facility_id": str(rs.get("facility_id") or fid), "facility_name": ascii_text(rs.get("facility_name") or f.get("name") or ft, 60),
+                "base": str(rs.get("base_id") or bid), "base_name": ascii_text(rs.get("base_name") or "", 60),
+                "species": ascii_text(rs.get("species") or "", 40), "species_name": ascii_text(rs.get("species_name") or "", 60),
+                "level": int(rs.get("level") or f.get("level") or 1), "herd": int(rs.get("herd") or 0), "capacity": int(rs.get("capacity") or 0),
+                "fed_fraction": float(rs.get("fed_fraction") or 0.0), "range_health": float(rs.get("range_health") or 0.0),
+                "supplies_ok": bool(rs.get("supplies_ok")), "cull_target": int(rs.get("cull_target") or 0),
+                "max_cull_per_cycle": int(rs.get("max_cull_per_cycle") or 0), "growth_per_cycle": float(rs.get("growth_per_cycle") or 0.0),
+                "wild_population": int(rs.get("wild_population") or 0), "domestication_reserve": int(rs.get("domestication_reserve") or 0),
+                "domestication_active": bool(rs.get("domestication_active")),
+                "feed": rs.get("feed") if isinstance(rs.get("feed"), list) else [],
+                "produces": rs.get("produces") if isinstance(rs.get("produces"), list) else [], "t": now_t,
+            }
+            ranch_polled += 1
+    ranches_list = sorted(ranches_out.values(), key=lambda r: (str(r.get("base_name") or ""), str(r.get("species") or "")))
+    doc = {"updated_at": now_t, "own_polled": own_polled, "rival_polled": rival_polled, "ranch_polled": ranch_polled,
+           "stations": stations_list, "ranches": ranches_list}
+    tmp = out_p.with_name("%s.%d.tmp" % (out_p.name, os.getpid()))
+    tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="ascii")
+    os.replace(tmp, out_p)
+    return doc
+
+
 def collect(data, root, see=look, force=False, pause=0.5, now=None):
     """One reading of the empire; (the state, the lines to print). The state is what <data>/empire/empire.json holds."""
     old = read_json(Path(data) / "empire" / "empire.json", {})
@@ -459,11 +614,21 @@ def collect(data, root, see=look, force=False, pause=0.5, now=None):
         notes.append("the faction's facilities not read (%s): the last reading stays" % why)
     else:
         pick = lambda row, *keys: next((row[k] for k in keys if row.get(k) not in (None, "")), "")
-        facilities = [{"facility_id": str(pick(f, "facility_id", "id")), "type": str(pick(f, "type_id", "facility_type", "type")), "name": ascii_text(pick(f, "name"), 60),
-                       "level": pick(f, "level") or 1, "base": ascii_text(pick(f, "base_id", "station_id", "base_name", "station_name", "base"), 60),
-                       "system": str(pick(f, "system_id", "system")), "status": ascii_text(pick(f, "status", "state") or "active", 30),
-                       "rent_per_cycle": f.get("rent_per_cycle") if isinstance(f.get("rent_per_cycle"), (int, float)) else None}
-                      for f in owned.get("facilities") or [] if isinstance(f, dict)]
+        facilities = []
+        for f in owned.get("facilities") or []:
+            if not isinstance(f, dict):
+                continue
+            row_f = {"facility_id": str(pick(f, "facility_id", "id")), "type": str(pick(f, "type_id", "facility_type", "type")), "name": ascii_text(pick(f, "name"), 60),
+                     "level": pick(f, "level") or 1, "base": ascii_text(pick(f, "base_id", "station_id", "base_name", "station_name", "base"), 60),
+                     "system": str(pick(f, "system_id", "system")), "status": ascii_text(pick(f, "status", "state") or "active", 30),
+                     "rent_per_cycle": f.get("rent_per_cycle") if isinstance(f.get("rent_per_cycle"), (int, float)) else None}
+            for _bk in ("damaged", "under_construction", "dismantling", "power_throttled"):
+                if _bk in f:
+                    row_f[_bk] = bool(f.get(_bk))
+            for _ik in ("arrears_owed", "labor_per_run", "ticks_until_complete"):
+                if _ik in f and isinstance(f.get(_ik), (int, float)):
+                    row_f[_ik] = int(f.get(_ik))
+            facilities.append(row_f)
         bill = owned.get("faction_rent") or {}
         rent = {"facilities": bill.get("facilities"), "per_cycle": bill.get("total_rent_per_cycle"), "per_day": bill.get("est_rent_per_day"), "arrears": bill.get("arrears")}
     censused = census_bases(data, {b["system"] for b in bases} | {f.get("system") for f in facilities})      # base ids and places, from our censuses
@@ -513,6 +678,10 @@ def collect(data, root, see=look, force=False, pause=0.5, now=None):
     try:
         if pilot and faction.get("id"):
             collect_station_revenue(data, pilot, see, faction.get("id"))
+    except Exception:
+        pass
+    try:
+        collect_station_telemetry(data, see, bases, facilities, public, ships, pause=min(0.2, pause), now=now)
     except Exception:
         pass
         state["base_alerts"] = __import__("basewatch").stamped(state, old, public, state["written_at"])     # Q75 (3), ENT-112: since when
@@ -856,6 +1025,14 @@ def main():
     verb = words[0]
     if verb == "show":
         return show(data)
+    if verb == "telemetry":
+        old = read_json(Path(data) / "empire" / "empire.json", {})
+        public = [s for s in read_json(Path(data) / "station" / "stations.json", []) or [] if isinstance(s, dict)]
+        ships_l = [s for s in (read_json(Path(data) / "fleet" / "fleet.json", {}) or {}).get("ships") or [] if isinstance(s, dict)]
+        doc = collect_station_telemetry(data, look, old.get("bases") or [], old.get("facilities") or [], public, ships_l)
+        print("telemetry updated: %d own, %d rival, %d ranch (%d stations cached)" % (
+            doc["own_polled"], doc["rival_polled"], doc["ranch_polled"], len(doc["stations"])))
+        return 0
     if verb == "dismantle":
         if len(words) < 3:
             sys.exit("USAGE: empire.py dismantle <pilot> <facility_id> [--dry-run] [--data <dir>]")

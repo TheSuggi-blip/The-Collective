@@ -593,6 +593,21 @@ TOOLS = {
                           (need(a, "section") if a.get("view") in ("section", "history") else None) or
                           [("game/fleet/hive.py", ["docs"] + ([str(a["doc"])] if a.get("doc") else []) + flag(a, "section") + flag(a, "grep")
                             + (["--history"] if a.get("view") == "history" else []))]},
+    "network": {
+        "text": "1-call 5-Station 1 cr/u Super-Monopoly Control Tower: live owned station/outpost telemetry (refuel_price vs 1 cr/u, market_fee_bps, condition, satisfaction_pct, power, life_support, bunker fill, facility brownout alerts), 1 cr/u fuel readiness gate, passive net margin after live consumables & unique external traffic, ranches/jumpgates/wormholes, and live rival station refuel/tourism benchmarks.",
+        "args": {"include_rivals": arg(B, "true (default) to include live competitor station pricing/tourism benchmark table")},
+        "plan": lambda a: [("game/fleet/network_ctrl.py", ["network"] + (["--no-rivals"] if a.get("include_rivals") is False else []))]},
+    "kpis": {
+        "text": "1-call Executive KPI Scoreboard: all 15 Eternal Standing Goals (incl. 1 cr/u Fuel Engine, Net Passive Upsell, Tourism, Empire, 2-tier Intel) and all 17 Wing Scorecards with HWM breakouts and upgrade gaps.",
+        "args": {"window": arg(S, "1h, 6h, or 24h (default)", ("1h", "6h", "24h")),
+                 "wing": arg(S, "optional wing id filter, e.g. 8A, 4C, 6B, 3D"),
+                 "goals_only": arg(B, "true to return only the 15 Standing Goals")},
+        "plan": lambda a: [("game/fleet/network_ctrl.py", ["kpis", "--window", str(a.get("window") or "24h")] + flag(a, "wing") + (["--goals-only"] if a.get("goals_only") else []))]},
+    "accounting": {
+        "text": "1-call Reconciled GAAP/IFRS Financial Statements & Forensic Guard: full 10-line realized revenue, 5-line matched OpEx, 3-line passive station revenue + live-stocked IAS 2 consumables, mirror-image unbooked-deposit & onetime.lock anomaly checks, 2-sided Bursar open book summary, and condensed Balance Sheet.",
+        "args": {"window": arg(S, "1h, 6h, or 24h (default)", ("1h", "6h", "24h")),
+                 "include_balance_sheet": arg(B, "true (default) to include condensed live NRV Balance Sheet")},
+        "plan": lambda a: [("game/fleet/network_ctrl.py", ["accounting", "--window", str(a.get("window") or "24h")] + (["--no-bs"] if a.get("include_balance_sheet") is False else []))]},
     "station_pnl": {
         "text": "CFO-grade unit economics for owned stations (Ridgecrest, etc.), per-venue Appeal ROI, build readiness/missing mats, and Top-25 rival tourism cr/h from tourism_snapshots.",
         "args": {"view": arg(S, "summary, venues, builds, rivals, or all (default)", ("summary", "venues", "builds", "rivals", "all")),
