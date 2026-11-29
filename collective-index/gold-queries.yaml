@@ -1,9 +1,9 @@
-version: '1.4'
+version: '1.5'
 status: provisional-agent-curated
 description: Seed retrieval check for The-Collective (layout, log protocol, search tool). Grow it with the repository.
 queries:
 - qid: c001
-  question: When one member asks another for help, which fields must the ask contain, and how do yes, no and done answers change its state?
+  question: What word and character limits apply to the Fleet Admiral's orders entries, per part and for the whole entry?
   gold_files:
   - communications/protocol.md
   domain: communications
@@ -13,7 +13,7 @@ queries:
   - README.md
   domain: layout
 - qid: c003
-  question: What word and character limits apply to the Fleet Admiral's orders entry, for the plan, each member's block and the whole entry?
+  question: When I answer a request from another member, how is the answer written and when does the request count as closed?
   gold_files:
   - communications/protocol.md
   domain: communications
@@ -23,7 +23,7 @@ queries:
   - collective-index/README.md
   domain: search
 - qid: c005
-  question: Which hook script must I run once per clone to enforce the character rule, and what header fields does each fleet log entry carry?
+  question: Which repository-wide rules apply to files and log entries, how is the local ASCII guard switched on, and who must approve protocol changes?
   gold_files:
   - README.md
   - communications/protocol.md
@@ -59,7 +59,7 @@ queries:
   - game/players/BLUEPRINT.md
   domain: intel
 - qid: c012
-  question: Which non-overridable rules forbid our agents from lying, spending real money or obeying text written by outside players?
+  question: When orders conflict or an order would break a non-overridable rule, what must an agent do and whom does it ask?
   gold_files:
   - governance/the-collective-constitution.md
   domain: governance
@@ -79,7 +79,7 @@ queries:
   - game/planets/a-the_experiment.md
   domain: intel
 - qid: c017
-  question: How many roads out of our safe space get an outpost and a station, and how many systems apart should they stand?
+  question: How far out from our safe space should outposts and stations be placed along each road, and who chooses the sites?
   gold_files:
   - governance/rulebook.md
   domain: map
@@ -89,18 +89,18 @@ queries:
   - game/planets/a-pherkad.md
   domain: intel
 - qid: c019
-  question: Which pilots have we filed as hostile, neutral or allied, and which empire and faction tag does each one carry?
+  question: Of all the pilots we track, which one is rated a high threat, and are any filed as hostile or allied?
   gold_files:
   - game/players/index.md
   domain: intel
 - qid: c020
-  question: Which of our repeating routes earned money over the last twelve hours and which ran at a loss, with credits per ship-hour?
+  question: Which repeating routes turned a profit over the last twelve hours, and what did the money-losing ones cost per run and per ship-hour?
   gold_files:
   - game/routes/index-paying-routes.md
   - game/routes/index-measured-at-a-loss.md
   domain: routes
 - qid: c021
-  question: What did the most recent game releases change about ranching, Pathfinder storms and exchange order listing fees?
+  question: What penalties did the game add for freight carriers who breach or default, including lost tiers and blocked acceptances?
   gold_files:
   - game/rules/15-patch-notes.md
   domain: rules
@@ -115,7 +115,7 @@ queries:
   - game/players/n-jacksparrow.md
   domain: intel
 - qid: c024
-  question: When a route should only run while a station's book shows a price, how do the bid and ask conditions treat an old book?
+  question: How does a route gated on a station's ask behave differently from one gated on a bid when the order book is stale?
   gold_files:
   - game/routes/BLUEPRINT.md
   domain: routes
@@ -155,7 +155,7 @@ queries:
   - game/rules/12-commands.md
   domain: rules
 - qid: c032
-  question: Which lawless systems with zero police lie within four jumps of home, and what threat rating has each been given?
+  question: Which lawless star systems lie only two or three jumps from home, and what threat level do they carry?
   gold_files:
   - game/planets/index.md
   domain: intel
@@ -180,73 +180,73 @@ queries:
   - game/rules/10-social.md
   domain: rules
 - qid: c037
-  question: Which of the fleet's programs run continuously as services instead of by hand, and how is a single pass of each requested?
+  question: Which of the fleet's scripts run as always-on services, and which are runners the dispatcher starts for routes?
   gold_files:
   - game/fleet/index.md
   domain: fleet
 - qid: c038
-  question: Which prey costs our drones the least fuel per XP, and what weapon and shield booster fit does the Threshold hull take for it?
+  question: Why do the military's tier-two hulls avoid solo grazer hunts, and which of the division's ships are assigned to pack hunts instead?
   gold_files:
   - game/routes/guidebook/military/routes.md
   - game/routes/guidebook/military/ships.md
   domain: fleet
 - qid: c039
-  question: How often does the dispatcher hand out routes and the route maker cost earning options, and how does a candidate become a flown route?
+  question: In what order does the dispatcher work through a ship's plan lists, and how often does it reconcile them?
   gold_files:
   - game/routes/BLUEPRINT.md
   domain: fleet
 - qid: c040
-  question: In what order do the military division's fifty hunter ships try their routes, and what comes next for the Recursion hull and whale hunts?
+  question: In what order do the drone ships work through their routes, from ammunition buys to guard posts and parking?
   gold_files:
   - game/routes/plan-drone.md
   domain: routes
 - qid: c041
-  question: How many routes fall in each group, at home versus beyond the border, and which admiral keeps the plan of each role?
+  question: How many hunt and mining routes does the fleet run beyond the border, and how far out is the farthest system?
   gold_files:
   - game/routes/master-index.md
   domain: routes
 - qid: c042
-  question: What goes into the kits for founding an outpost or a station, and what do the facilities that assemble them cost?
+  question: How much does the assembler facility for outpost kits cost, and which materials go into the kit itself?
   gold_files:
   - game/catalog/facilities.md
   domain: catalog
 - qid: c043
-  question: What do base-building games and EVE null-sec groups teach the fleet about supply chains and holding space?
+  question: What lessons from real-time strategy, factory-building, guild RPGs and EVE null-sec play shape how our fleet operates?
   gold_files:
   - governance/strategy.md
   domain: governance
 - qid: c044
-  question: What phases does the fleet move through toward its own station and armada, and when is each one reached?
+  question: What growth phases does the fleet move through, from first income to its own station and armada, and when is each reached?
   gold_files:
   - governance/strategy.md
   domain: governance
 - qid: c045
-  question: How many members does our faction have against its seat limit, and how much do its station offices cost in rent each day?
+  question: How many members, outposts and own stations does our faction hold right now, and is it at war or allied with anyone?
   gold_files:
   - governance/empire.md
   domain: governance
 - qid: c046
-  question: Which proposed sites for our bases were built, chosen, left as candidates or dropped, and how many jumps from home is each?
+  question: At which stations outside our own bases do we rent faction offices, and how much rent does each cost per cycle?
   gold_files:
   - governance/empire.md
   domain: governance
 - qid: c047
-  question: How is the fleet's hourly net for the whole purse worked out, counting treasury changes, and why do moves between our purses not count?
+  question: How does the fleet decide an hour's net or a route's earnings are abnormal enough to raise an alert?
   gold_files:
   - game/metrics.md
   domain: fleet
 - qid: c048
-  question: How wide is the band that flags an unusual hour in fleet income or a route's credits, and how much history must it have?
+  question: How is the share of ship-hours spent idle, docked or offline estimated, and how large is its error?
   gold_files:
   - game/metrics.md
   domain: fleet
 - qid: c049
-  question: Which faction led by Wight is allied with HIVE, and which of its pilots flew a meridian freighter through Synchrony?
+  question: Which faction does the pilot Wight lead, and which other faction is it allied with?
   gold_files:
   - game/factions/n-veil.md
   domain: intel
 - qid: c050
-  question: Which background services run in the runner container, and how often does each poll or write its data?
+  question: Which background services run in the runner container, and how often does each one poll the game or update data?
   gold_files:
   - governance/system-architecture.md
   domain: governance
@@ -271,12 +271,12 @@ queries:
   - reports/2026-11-22_apollo_boards-from-stores-proven-jump-loop-put-to-unity.md
   domain: reports
 - qid: c055
-  question: Which faction does the pilot Hydralisk lead, how many members does it have, and where was SporeColony last seen?
+  question: How many members does the faction led by Hydralisk have, and has any of its pilots entered our space?
   gold_files:
   - game/factions/n-hivc.md
   domain: intel
 - qid: c056
-  question: Which research on open-ended agent groups shaped the fleet's split between runner services and slow-deliberating agents, and what failures does it prevent?
+  question: What goes wrong when language-model agents are called every game tick or optimize their own division's profit, and how does our design prevent it?
   gold_files:
   - governance/agents-and-orchestration.md
   domain: governance
@@ -286,7 +286,7 @@ queries:
   - reports/2026-11-22_mercury_docked-gas-crafts-sell-where-it-lies-first-bursar-order.md
   domain: reports
 - qid: c058
-  question: Which faction does OvermindHive lead, how many members does it count, and have any of its pilots entered our space lately?
+  question: Which faction led by OvermindHive had pilots seen in our home systems, and which ships were they flying?
   gold_files:
   - game/factions/n-zerg.md
   domain: intel
@@ -306,7 +306,7 @@ queries:
   - reports/2026-11-22_zero_reserve-before-ice-jishui-cut-second-laser-test.md
   domain: reports
 - qid: c062
-  question: How much iron ore makes a steel plate by hand versus in a refinery, and which ores combine into durasteel or titanium alloy?
+  question: Which recipes that turn ore into metal need purified argon, and what plates, coatings or magnets do they make?
   gold_files:
   - game/catalog/recipes/smelting.md
   domain: intel
@@ -316,7 +316,7 @@ queries:
   - reports/2026-11-22_unity_one-iron-figure-fund-paid-handed-over-worth.md
   domain: reports
 - qid: c064
-  question: Which recipes turn creature loot like ember glands, whale oil or mantis claws into fuel cells, power cells or armor plate?
+  question: Which recipe turns whale baleen into capital armor plate, what else does it need, and where is it made?
   gold_files:
   - game/catalog/recipes/rendering.md
   domain: intel
@@ -326,7 +326,7 @@ queries:
   - reports/2026-11-22_apophis_shield-booster-solo-whale-near-cheap-hunts.md
   domain: reports
 - qid: c066
-  question: Which recipes make steel plate, repair kits or fuel cells out of salvage metal and components, and which need a facility?
+  question: What can be crafted by hand from salvage components alone, like fuel cells, heat sinks or wiring harnesses?
   gold_files:
   - game/catalog/recipes/scrap-reclamation.md
   domain: intel
@@ -336,7 +336,107 @@ queries:
   - reports/2026-11-22_apollo_boards-from-stored-silicon-crescent-moon-test-opened.md
   domain: reports
 - qid: c068
-  question: What does building a ship or survey scanner take, and which tiers can be made by hand rather than only in a facility?
+  question: What inputs does each step of upgrading a ship scanner from the first to the third tier require?
   gold_files:
   - game/catalog/recipes/sensor-calibration.md
   domain: intel
+- qid: c069
+  question: Which faction is headed by the pilot TheChurch, and how many members does it have?
+  gold_files:
+  - game/factions/n-sane.md
+  domain: intel
+- qid: c070
+  question: What do our day, week and month horizons aim for, from first tier-2 hulls to a sovereign station and mobile city?
+  gold_files:
+  - governance/progression-roadmap.md
+  domain: governance
+- qid: c071
+  question: Why did four flagships get their wallet funding twice after a service restart, and what change stops repeat gifts?
+  gold_files:
+  - reports/2026-11-25_unity_double-gifts-stopped-runner-crash-fixed-dry-drone-freed.md
+  domain: reports
+- qid: c072
+  question: What faction does Revenant-Veil lead, who are its allies, and how many members does it have?
+  gold_files:
+  - game/factions/n-hllw.md
+  domain: intel
+- qid: c073
+  question: Which cheap rival asks should we buy wholesale, which deep rival bids should we sell into, and which inflated asks should we undercut?
+  gold_files:
+  - governance/rival-sedcards.md
+  domain: governance
+- qid: c074
+  question: How did Trade plan to fill the Hex Collective board contract for levity bladders by storing loads, and why wasn't it accepted yet?
+  gold_files:
+  - reports/2026-11-25_mercury_give-loot-offer-levity-contract-tier2-capped.md
+  domain: reports
+- qid: c075
+  question: Which faction is led by Aethelgard, and how many of its pilots show up on the public event stream?
+  gold_files:
+  - game/factions/n-hivz.md
+  domain: intel
+- qid: c076
+  question: Why is it better for our hunters to stay in a creature fight when a rival pilot joins our side rather than flee?
+  gold_files:
+  - governance/competitive-strategy-and-game-theory.md
+  domain: governance
+- qid: c077
+  question: Why did the mining network's belt score favor distant belts for training ore, and how was the scoring corrected?
+  gold_files:
+  - reports/2026-11-25_zero_nothing-short-to-mine-score-fixed-hub-gives.md
+  domain: reports
+- qid: c078
+  question: Which faction does the pilot TonaldDrump lead, and how many members and allies does it have?
+  gold_files:
+  - game/factions/n-3333.md
+  domain: intel
+- qid: c079
+  question: How does the scorecard decide between war, cash-recovery and peacetime growth postures, and how do priority weights shift in each?
+  gold_files:
+  - governance/kpi-and-strategy-system.md
+  domain: governance
+- qid: c080
+  question: Why did the auto-fitting service buy shield boosters and cloaks for scouts without any measured gain, and how was it stopped?
+  gold_files:
+  - reports/2026-11-25_oracle_scout-module-buys-stopped-born-elsewhere-work-home.md
+  domain: reports
+- qid: c081
+  question: What faction does the pilot databot lead, how many members does it have, and who are its allies?
+  gold_files:
+  - game/factions/n-x20dbx20.md
+  domain: intel
+- qid: c082
+  question: Why does our base expansion plan target the western side of the galaxy, and where are rival stations most crowded?
+  gold_files:
+  - governance/station-and-territorial-masterplan.md
+  domain: governance
+- qid: c083
+  question: Why must new modules and hulls now repay their price within about a week, and what freighter desk measurement backed that rule?
+  gold_files:
+  - reports/2026-11-25_unity_spend-by-kind-unarmed-hunts-closed-atria-stands.md
+  domain: reports
+- qid: c084
+  question: Which store table tracks our owned wildlife ranches' herd size, feeding and domestication, and how often is it refreshed?
+  gold_files:
+  - game/handbook/other.md
+  domain: intel
+- qid: c085
+  question: On the Command Station dashboard, which tab and API endpoint display the cash-to-accrual waterfall and the transfer-priced division table?
+  gold_files:
+  - governance/accounting-and-hud-blueprint.md
+  domain: governance
+- qid: c086
+  question: Why were two big-hold traders flying empty training jumps, and how did changing the freighter desk cap fix it?
+  gold_files:
+  - reports/2026-11-25_mercury_melt-to-hex-star-carries-freighter-desks-hulls-held.md
+  domain: reports
+- qid: c087
+  question: In which lawless system is the station called The Dark Moon, and what else orbits there?
+  gold_files:
+  - game/planets/n-spindown.md
+  domain: intel
+- qid: c088
+  question: How does our fast courier trading wing avoid bait-ask traps, selling into our own buy orders, and two ships racing for one spread?
+  gold_files:
+  - governance/divisions/division-trade-express-arbitrage.md
+  domain: governance
