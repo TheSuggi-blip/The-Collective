@@ -9,12 +9,12 @@
  "standing": true,
  "measured": {
   "date": "2026-11-29",
-  "runs": 1261,
-  "minutes": 31,
-  "credits_per_run": 280,
-  "cph_per_ship": 480,
+  "runs": 1252,
+  "minutes": 30,
+  "credits_per_run": 170,
+  "cph_per_ship": 310,
   "hours": 12,
-  "last_run": "2026-11-29T20:41:53Z"
+  "last_run": "2026-11-29T22:44:13Z"
  },
  "requires": {
   "skills_below": {
