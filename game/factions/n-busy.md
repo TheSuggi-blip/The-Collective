@@ -15,7 +15,7 @@ updated: 2026-11-29
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 17.
+Pilots of it in our space in the last 24 hours: 8.
 
 ## Identity
 
@@ -47,23 +47,14 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 058 | Pherkad (`pherkad`) | 0 | axiomata |
-| Combat Drone 073 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 126 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 154 | Node Alpha (`node_alpha`) | 0 | dialectic |
-| Combat Drone 204 | Node Beta (`node_beta`) | 0 | dialectic |
-| Mining Drone 033 | Node Beta (`node_beta`) | 0 | floor_price |
-| Mining Drone 078 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 154 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 177 | Node Beta (`node_beta`) | 0 | floor_price |
-| Mining Drone 190 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 211 | Node Beta (`node_beta`) | 0 | prospect |
-| Mining Drone 260 | Synchrony (`synchrony`) | 0 | theoria |
-| Mining Drone 282 | Node Gamma (`node_gamma`) | 0 | cobble |
-| Mining Drone 286 | Node Beta (`node_beta`) | 0 | prospect |
-| Mining Drone 287 | The Experiment (`the_experiment`) | 0 | cobble |
-| Mining Drone 292 | Synchrony (`synchrony`) | 0 | cobble |
-| Mining Drone 296 | Synchrony (`synchrony`) | 0 | prospect |
+| Combat Drone 052 | Synchrony (`synchrony`) | 0 | axiomata |
+| Combat Drone 062 | Node Gamma (`node_gamma`) | 0 | dialectic |
+| Combat Drone 100 | Pherkad (`pherkad`) | 0 | dialectic |
+| Mining Drone 209 | The Experiment (`the_experiment`) | 0 | threshold |
+| Mining Drone 216 | Synchrony (`synchrony`) | 0 | prospect |
+| Mining Drone 242 | Node Beta (`node_beta`) | 0 | cobble |
+| Mining Drone 265 | The Experiment (`the_experiment`) | 0 | theoria |
+| Mining Drone 280 | Node Beta (`node_beta`) | 0 | theoria |
 
 ## Standing History
 
