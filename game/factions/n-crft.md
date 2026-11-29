@@ -9,13 +9,13 @@ faction: Crafting Collective
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Crafting Collective [CRFT]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 19 jump(s) away, in Cloverfield (`cloverfield`).
-Pilots of it in our space in the last 24 hours: 1.
+Pilots of it in our space in the last 24 hours: 2.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 1.
 | Allies | DB , HELP, XPLR, YSMT | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 19 | Public event stream |
+| Pilots carrying the tag on the public event stream | 18 | Public event stream |
 
 ## Bases
 
@@ -43,6 +43,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
 | u_mother_trucker_014 | Synchrony (`synchrony`) | 0 | congregation |
+| u_mother_trucker_015 | Node Alpha (`node_alpha`) | 0 | congregation |
 
 ## Standing History
 
