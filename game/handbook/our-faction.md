@@ -57,7 +57,7 @@ view: the stations and outposts whose owner's tag is our faction's, joined to ou
 our faction's facilities: type, level, base, status, rent per cycle (empire/empire.json)
 
 - Kind: snapshot
-- Columns: id, type, name, level, base, system, status, rent_per_cycle, t, src
+- Columns: id, type, name, level, base, system, status, rent_per_cycle, damaged, under_construction, dismantling, power_throttled, arrears_owed, labor_per_run, ticks_until_complete, t, src
 - Kept: the last reading of its file, replaced when the file changes; a missing or bad file keeps them (source.note says why)
 - Refreshed: the store's pass (every 60 s), when a file changed (size or mtime): loader `empire`, data/empire/empire.json
 - Our facilities and their rent: `SELECT name, type, level, base, status, rent_per_cycle FROM faction_facilities ORDER BY base`

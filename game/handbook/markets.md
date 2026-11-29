@@ -57,7 +57,7 @@ view: live Exchange order books joined with fair_prices, flagging spoof bids (is
 now: active Collective Bursar open buy orders mirrored from fleet/bursar_buys.json (pilot, base, item, qty, t) used to subtract self-bids and track order unwind
 
 - Kind: snapshot
-- Columns: pilot, base, item, qty, t, src; one row per pilot, base, item
+- Columns: pilot, base, item, qty, price, escrow_cr, t, src; one row per pilot, base, item
 - Kept: while its file stands: a file's rows are replaced when it changes and go when it goes
 - Refreshed: the store's pass (every 60 s), when a file changed (size or mtime): loader `cltv_open_orders`, cltv_open_order_files
 - Total active Collective buy orders and units by station: `SELECT base, COUNT(*) AS orders, SUM(qty) AS units FROM cltv_open_orders GROUP BY base ORDER BY orders DESC LIMIT 15`
