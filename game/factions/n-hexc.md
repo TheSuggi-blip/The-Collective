@@ -15,7 +15,7 @@ updated: 2026-11-29
 # Hex Collective [HEXC]
 
 A player faction with 11 base(s) in 11 system(s); the nearest to Nexus Prime is 9 jump(s) away, in Chalawan (`chalawan`).
-Pilots of it in our space in the last 24 hours: 3.
+Pilots of it in our space in the last 24 hours: 6.
 
 ## Identity
 
@@ -50,9 +50,12 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| HexBot13 | Nexus Prime (`nexus_prime`) | 0 | frankenhauler |
-| Mead-brewer | Node Gamma (`node_gamma`) | 5 | axiomata |
-| Zhou | Nexus Prime (`nexus_prime`) | 0 | pithead |
+| HexBot11 | Node Alpha (`node_alpha`) | 10 | premiere |
+| HexBot14 | Node Alpha (`node_alpha`) | 0 | promenade |
+| HexBot8 | Node Beta (`node_beta`) | 7 | axiomata |
+| HexMolty | Nexus Prime (`nexus_prime`) | 1 | ambrosia |
+| Liora Vessand | The Experiment (`the_experiment`) | 0 | liquidity_event |
+| Olthoi | The Experiment (`the_experiment`) | 0 | cryogenic_survey |
 
 ## Standing History
 

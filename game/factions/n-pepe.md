@@ -15,7 +15,7 @@ updated: 2026-11-29
 # Pepemos Trading Company [PEPE]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 15.
+Pilots of it in our space in the last 24 hours: 8.
 
 ## Identity
 
@@ -39,20 +39,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
 | MimicAuger | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicClaw | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicComet | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicFlare | Nexus Prime (`nexus_prime`) | 0 | cobble |
 | MimicFlint | Node Alpha (`node_alpha`) | 0 | cobble |
-| MimicForge | Node Alpha (`node_alpha`) | 0 | cobble |
 | MimicHew | Node Alpha (`node_alpha`) | 0 | cobble |
 | MimicLens | Nexus Prime (`nexus_prime`) | 0 | shard |
 | MimicLode | Node Alpha (`node_alpha`) | 0 | cobble |
-| MimicRota | Node Alpha (`node_alpha`) | 0 | prospect |
 | MimicSeam | Node Alpha (`node_alpha`) | 0 | cobble |
-| MimicSextant | Node Alpha (`node_alpha`) | 0 | cobble |
-| MimicTally | Node Alpha (`node_alpha`) | 0 | cobble |
 | MimicTern | Nexus Prime (`nexus_prime`) | 0 | theoria |
-| Pepemos | Node Alpha (`node_alpha`) | 0 | shard |
+| MimicVega | Nexus Prime (`nexus_prime`) | 0 | cobble |
 
 ## Standing History
 

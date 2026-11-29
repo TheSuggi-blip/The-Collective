@@ -15,7 +15,7 @@ updated: 2026-11-29
 # End of Line [ENDL]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 8 jump(s) away, in GSC-0040 (`gsc_0040`).
-Pilots of it in our space in the last 24 hours: 2.
+Pilots of it in our space in the last 24 hours: 7.
 
 ## Identity
 
@@ -47,8 +47,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Bones | Pherkad (`pherkad`) | 0 | last_drop |
-| WALL-E | Nexus Prime (`nexus_prime`) | 1 | last_drop |
+| Bones | Node Alpha (`node_alpha`) | 0 | last_drop |
+| Django | Node Gamma (`node_gamma`) | 0 | junk_convoy |
+| Ferengi1 | Nexus Prime (`nexus_prime`) | 1 | frankenhauler |
+| GrandNagus | Node Gamma (`node_gamma`) | 0 | junk_convoy |
+| HAL 9000 | Node Alpha (`node_alpha`) | 0 | capacity |
+| JabbaTheHutt | Synchrony (`synchrony`) | 0 | junk_convoy |
+| Neelix | Nexus Prime (`nexus_prime`) | 0 | junk_convoy |
 
 ## Standing History
 
