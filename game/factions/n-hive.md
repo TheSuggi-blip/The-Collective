@@ -15,7 +15,7 @@ updated: 2026-11-29
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 6.
+Pilots of it in our space in the last 24 hours: 11.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 6.
 | Allies | HLLW, OLSV | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 123 | Public event stream |
+| Pilots carrying the tag on the public event stream | 121 | Public event stream |
 
 ## Bases
 
@@ -43,11 +43,16 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
 | 000879643f8e56059852ed87 | Nexus Prime (`nexus_prime`) | 0 | runner |
-| 12e40e68ce0cb7189468fecb | Synchrony (`synchrony`) | 0 | runner |
-| 2267cbe57559ef5efdb2c70e | Node Beta (`node_beta`) | 0 | runner |
-| 4011f46410f19d6243276018 | Node Gamma (`node_gamma`) | 0 | runner |
-| a1ef91887c35ff0652f38f4d | Node Alpha (`node_alpha`) | 0 | congregation |
-| a8fcd0ebc05b0bd200499319 | Hamal (`hamal`) | 0 | workhorse |
+| 4011f46410f19d6243276018 | Nexus Prime (`nexus_prime`) | 0 | runner |
+| 52f91c5d19b1895274f62e71 | Hamal (`hamal`) | 0 | shard |
+| 80ec580ea701fcce02ad0a02 | Node Alpha (`node_alpha`) | 0 | runner |
+| 820203467a484fae8d55d5f7 | The Experiment (`the_experiment`) | 0 | runner |
+| 907a7ad5fc57ac61d6e57ad4 | Synchrony (`synchrony`) | 0 | runner |
+| c32239005c3b4341a6edc21e | The Experiment (`the_experiment`) | 0 | runner |
+| c63bd4b0d5884bd1bd46657f | Nexus Prime (`nexus_prime`) | 0 | runner |
+| d51354cee1a550996b1be958 | Acubens (`acubens`) | 0 | workhorse |
+| eabefb578c1ac30a8ecf90a7 | The Experiment (`the_experiment`) | 0 | runner |
+| f5ed1043e8dfe39f58ae0bc5 | Hamal (`hamal`) | 0 | shard |
 
 ## Standing History
 
