@@ -3,11 +3,11 @@
   "_doc": "Policy for high-velocity dynamic whole-map Intelligence AutoNet (game/fleet/census_net.py). Drives 45 scouts continuously across 512 non-stronghold systems with strong Voronoi peer-repulsion, zero-detour en-route path-walk scanning, --keep-flying mid-shift, denied-station & fresh-book dock skipping, 8m rival-hub floor and 20m galaxy freshness target.",
   "enabled": true,
   "allow_strongholds": false,
-  "target_fresh_hours": 0.3,
-  "min_rescan_minutes": 16.0,
+  "target_fresh_hours": 0.28,
+  "min_rescan_minutes": 9.0,
   "claim_ttl_s": 300,
-  "chain_legs": 35,
-  "chain_jumps": 3,
+  "chain_legs": 45,
+  "chain_jumps": 2,
   "quadrant_balance_bonus": 2500.0,
   "never_scanned_bonus": 100000.0,
   "rival_hub_systems": [
@@ -36,12 +36,12 @@
   "unsurveyed_7b_bonus": 6500.0,
   "unsurveyed_7b_min_rescan_minutes": 5.0,
   "battlefront_7a_bonus": 1600.0,
-  "hop_decay": 0.12,
+  "hop_decay": 0.38,
   "peer_avoid_hops": 2,
-  "peer_repulsion_mult": 0.3,
+  "peer_repulsion_mult": 0.25,
   "scan_enroute": true,
-  "max_enroute_waypoints": 8,
-  "keep_flying_min_fuel_pct": 0.35,
+  "max_enroute_waypoints": 12,
+  "keep_flying_min_fuel_pct": 0.45,
   "auto_relax_min_rescan_minutes": 2.0,
-  "rival_hub_min_rescan_minutes": 10.0
+  "rival_hub_min_rescan_minutes": 7.0
 }

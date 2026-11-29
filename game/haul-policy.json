@@ -156,7 +156,7 @@
     "repair_kit": 400,
     "flex_polymer": 280,
     "copper_wiring": 250,
-    "power_cell": 450,
+    "power_cell": 500,
     "superconductor": 450,
     "reinforced_glass": 0,
     "armor_plate": 350,
@@ -226,7 +226,7 @@
     "lumen_liqueur": 1200,
     "frontier_spore_spirits": 1200,
     "prism_charged_cocktail": 1750,
-    "trade_authenticator": 650,
+    "trade_authenticator": 1250,
     "surf_and_turf_platter": 2500,
     "cobalt_roe_blini": 5500,
     "void_ichor_consomme": 2400,
@@ -244,7 +244,7 @@
     "liquid_hydrogen": 100,
     "catalytic_scrubber_cartridge": 450,
     "coolant_fluid": 300,
-    "focused_crystal": 650
+    "focused_crystal": 1150
   },
   "hub_bunker_fuel_targets": {
     "outpost": 50000,

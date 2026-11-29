@@ -41,7 +41,8 @@
       "afterburner_i",
       "afterburner_ii",
       "afterburner_iii",
-      "plasma_afterburner"
+      "plasma_afterburner",
+      "autocannon_i"
     ],
     "Command": [
       "mining_laser_i",
@@ -158,7 +159,8 @@
     "void_torpedo_launcher": 65000,
     "plasma_cannon_i": 3000,
     "first_class_passenger_suite": 48000,
-    "anomaly_detector": 12000
+    "anomaly_detector": 12000,
+    "pulse_laser_i": 2000
   },
   "specialties": {
     "Mining": {
@@ -614,7 +616,8 @@
             "pulse_laser_iii",
             "plasma_cannon_ii",
             "pulse_laser_ii",
-            "railgun_i"
+            "railgun_i",
+            "pulse_laser_i"
           ],
           "defense": [
             "quantum_shield_iv",
@@ -636,7 +639,8 @@
             "tracking_computer_iii",
             "tracking_computer_ii",
             "expanded_fuel_tank"
-          ]
+          ],
+          "min_tier": 0
         },
         "ewar": {
           "weapon": [
@@ -980,7 +984,8 @@
             "pulse_laser_iii",
             "plasma_cannon_ii",
             "pulse_laser_ii",
-            "railgun_i"
+            "railgun_i",
+            "pulse_laser_i"
           ],
           "defense": [
             "quantum_shield_iv",
@@ -1017,7 +1022,8 @@
             "pulse_laser_iii",
             "plasma_cannon_ii",
             "pulse_laser_ii",
-            "railgun_i"
+            "railgun_i",
+            "pulse_laser_i"
           ],
           "defense": [
             "quantum_shield_iv",
@@ -1043,7 +1049,7 @@
           ]
         },
         "defense_hold": {
-          "min_tier": 2,
+          "min_tier": 0,
           "weapon": [
             "plasma_cannon_iv",
             "focused_beam_iii",
@@ -1054,7 +1060,8 @@
             "pulse_laser_iii",
             "plasma_cannon_ii",
             "pulse_laser_ii",
-            "railgun_i"
+            "railgun_i",
+            "pulse_laser_i"
           ],
           "defense": [
             "quantum_shield_iv",
@@ -1079,7 +1086,7 @@
           ]
         },
         "defense_dps": {
-          "min_tier": 1,
+          "min_tier": 0,
           "weapon": [
             "plasma_cannon_iv",
             "focused_beam_iii",
@@ -1090,7 +1097,8 @@
             "pulse_laser_iii",
             "plasma_cannon_ii",
             "pulse_laser_ii",
-            "railgun_i"
+            "railgun_i",
+            "pulse_laser_i"
           ],
           "defense": [
             "quantum_shield_iv",

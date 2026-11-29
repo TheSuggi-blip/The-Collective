@@ -398,6 +398,8 @@ def stalled_reason(rid, route, pilot_name, rows, now):
     if ended is None or now - ended >= _eff_stall_rest:
         return None
     notes = [str(n) for n in (last.get("notes") or [])]
+    if route.get("kind") == "passenger_net" and any("boards_empty" in n for n in notes) and (now - ended) < 180:
+        return "passenger boards empty (brief rest for haul fallback)"
     if any("run ended (stop_on_failed_buy)" in n for n in notes) and any(c in n for n in notes for c in FAILED_BUY_CAUSES):
         return "rests after failed buy (wallet floor or refused)"
     if any(NO_FUEL_AT_SELL in n or FUEL_NOT_FLOWN in n for n in notes):     # requests ENT-369: never set out again on a dry tank

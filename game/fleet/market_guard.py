@@ -667,3 +667,5 @@ def safe_buy_ask_cap(iid, ask_price, fair_info, max_mult=1.80):
         cap = max(fp * 3.0, fp + 500.0)
         return ap <= cap
     return True
+
+load_fair_price_map_readonly = read_price_oracle

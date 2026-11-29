@@ -804,7 +804,7 @@ def read_system(sid):
             if _keep_fly_mode and not station_dock_needed(DATA, _bid, SHIP_DOC, fuel()):
                 say(f'skipping redundant dock at {_bid}: fuel healthy and market/missions fresh')
                 continue
-            if goal('prepare-at-station', {'systemId': sid, 'poiId': p['id'], 'baseId': _bid, 'refuel': bool(_bid in OWNED_FUEL_BASES or sid in OWNED_FUEL_BASES)}):
+            if goal('prepare-at-station', {'systemId': sid, 'poiId': p['id'], 'baseId': _bid, 'refuel': bool(_bid not in GOUGE_FUEL_BASES)}):
                 scouting['pois'][p['id']] = raw('get_poi')
                 n_items, n_missions = save_station(_bid, sid)
                 station = _bid
@@ -867,8 +867,10 @@ STATIONS = {s: v for s, v in fuel_stations_fast(DATA).items() if s not in FARS}
 try:
     import fuelplan as _fp_owned
     OWNED_FUEL_BASES = _fp_owned.preferred_fuel_bases(DATA)
+    GOUGE_FUEL_BASES = _fp_owned.gouge_fuel_bases(DATA)
 except Exception:
     OWNED_FUEL_BASES = set()
+    GOUGE_FUEL_BASES = set()
 import fuelplan as _fp
 SHIP_DOC = _ship_f or load_ship_doc(DATA, pilot)
 if isinstance(SHIP_DOC, dict):                                 # home: the pilot's own capital, not ours for all
@@ -883,6 +885,18 @@ WAY = jumps(LANES, HERE, 99).get(system_id) if HERE else None
 if WAY is not None:
     WAY += ONWARD[0] if ONWARD else (HOME_JUMPS.get(system_id) or 0)
 TANK = fuel()
+if TANK is not None and TANK <= 15:
+    try:
+        raw('withdraw', {'item_id': 'fuel_cell', 'quantity': 5, 'target': 'self'}, group='spacemolt_storage')
+        time.sleep(10.5)
+    except Exception:
+        pass
+    try:
+        raw('refuel', {'id': 'fuel_cell', 'quantity': 5})
+        time.sleep(10.5)
+        TANK = fuel()
+    except Exception:
+        pass
 if _fp.fuel_short(TANK, WAY, ship=SHIP_DOC):                     # never fly out on a tank that cannot take the ship on to fuel
     ON = ONWARD[0] if ONWARD else (HOME_JUMPS.get(system_id) or 0)
     MAXF = (SHIP_DOC or {}).get('max_fuel') if isinstance((SHIP_DOC or {}).get('max_fuel'), (int, float)) else TANK

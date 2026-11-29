@@ -780,6 +780,9 @@ def _fly_and_dock(gate_mod, pilot, cur_sys, docked_base, dest_sys, dest_base, gr
         travel_target = (graph.get("base_to_poi") or {}).get(dest_base, dest_base)
         ok_t, _, msg_t = _raw(gate_mod, pilot, "travel", {"id": travel_target}, timeout=120)
         if not ok_t:
+            low_t = msg_t.lower()
+            if "mobile capital" in low_t or "not found" in low_t or "invalid" in low_t:
+                _record_denied_base(data_dir, dest_base, ttl_s=3600)
             return False, cur_sys, docked_base, "travel_fail:" + msg_t[:60]
         time.sleep(10.2)
         ok_d, _, msg_d = _raw(gate_mod, pilot, "dock", {}, timeout=45)

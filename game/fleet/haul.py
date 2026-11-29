@@ -2524,8 +2524,19 @@ def main(argv=None):
                 books_rows = _load_books(DATA)
                 claimed = active_claimed_keys(DATA)
                 _st_now = get_state()
-                _mods_now = [str((m.get("type_id") or m.get("type") or "") if isinstance(m, dict) else m).lower() for m in (_st_now.get("modules") or [])]
+                _raw_mods = list(_st_now.get("modules") or []) + list(((_st_now.get("ship") or {}).get("modules")) or [])
+                _mods_now = [str((m.get("type_id") or m.get("type") or m.get("id") or "") if isinstance(m, dict) else m).lower() for m in _raw_mods]
                 _has_pump = any("refueling_pump" in m for m in _mods_now)
+                if not _has_pump:
+                    try:
+                        import sqlite3 as _sq_p
+                        _cp_p = _sq_p.connect("file:%s?mode=ro&immutable=1" % (DATA / "store" / "read.db"), uri=True, timeout=2.0)
+                        try:
+                            _has_pump = bool(_cp_p.execute("SELECT 1 FROM ship_modules WHERE pilot=? AND LOWER(module) LIKE '%refueling_pump%' LIMIT 1", (pilot,)).fetchone())
+                        finally:
+                            _cp_p.close()
+                    except Exception:
+                        pass
                 resc = _pick_fuel_rescue(DATA, pilot, books_rows, base_map, lanes, cur_sys, hold_cap, avail_cash, policy, claimed, has_pump=_has_pump, exclude_bases=strongholds)
                 if resc and claim_job(DATA, pilot, resc["job_key"]):
                     tp = resc["target_pilot"]
