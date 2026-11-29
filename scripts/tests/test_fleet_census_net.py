@@ -127,6 +127,38 @@ class CensusNetTests(unittest.TestCase):
             w = cn._load_census_world(data, dict(cn.DEFAULT_POLICY), now_t=now_t)
             self.assertLess(w["last_t"]["stale_wn"], now_t - 5 * 3600)
 
+    def test_scoutcache_serves_stale_value_without_blocking(self):
+        import threading
+        import scoutcache
+        key = ("t_swr", str(time.time()))
+        self.assertEqual(scoutcache.swr(key, 0.05, lambda: 1), 1)
+        time.sleep(0.1)
+        gate = threading.Event()
+
+        def slow():
+            gate.wait(2.0)
+            return 2
+        t0 = time.time()
+        self.assertEqual(scoutcache.swr(key, 60.0, slow), 1)      # expired: stale copy served at once
+        self.assertLess(time.time() - t0, 0.5)
+        gate.set()
+        for _ in range(100):
+            if scoutcache.swr(key, 60.0, lambda: 3) == 2:
+                break
+            time.sleep(0.02)
+        self.assertEqual(scoutcache.swr(key, 60.0, lambda: 3), 2)  # background refresh landed
+
+    def test_note_scan_makes_just_read_system_ineligible_instantly(self):
+        import scoutcache
+        now_t = time.time()
+        with tempfile.TemporaryDirectory() as td:
+            data = _make_world(td, now_t)
+            pol = dict(cn.DEFAULT_POLICY)
+            p1 = cn.pick_and_claim_target(data, "Scout Alpha", pol, now_t=now_t, dry=False)
+            self.assertEqual(p1["system"], "never_wn")
+            scoutcache.note_scan(data, "stale_wn", at=now_t)
+            self.assertIsNone(cn.pick_and_claim_target(data, "Scout Beta", pol, now_t=now_t, dry=True))
+
 
 if __name__ == "__main__":
     unittest.main()

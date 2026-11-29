@@ -26,6 +26,7 @@ Usage:
 
 import argparse
 import fcntl
+import heapq
 import json
 import os
 import re
@@ -45,8 +46,16 @@ POLICY_DEFAULT = REPO / "game" / "census-policy.json"
 sys.path.insert(0, str(FLEET))
 import fuelplan as _fp
 import worldcache as _wc
+import scoutcache as _sc
 
-_SURVEY_FLAG_CACHE = {}
+
+def _survey_meta_cache():
+    """Process-wide {(path, mtime, size): (has_survey, scan_t)} shared by every scout thread."""
+    d = _wc.__dict__
+    c = d.get("_census_survey_meta")
+    if c is None:
+        c = d.setdefault("_census_survey_meta", {})
+    return c
 
 
 def _ship_file_name(pilot):
@@ -85,7 +94,6 @@ DEFAULT_POLICY = {
     "peer_repulsion_mult": 0.45,
     "scan_enroute": True,
     "max_enroute_waypoints": 4,
-    "quadrant_balance_bonus": 2500.0,
     "never_scanned_bonus": 100000.0,
     "rival_hub_systems": [
         "arneb", "dheneb", "lhs_1140", "zosma", "cloverfield", "beid", "antares", "segin",
@@ -126,9 +134,14 @@ def _quadrant(x, y):
 
 
 def _pilot_wing(pilot, repo_root=REPO):
+    def _load():
+        try:
+            import upgrades as _upg
+            return dict(_upg._load_manifest_wings(str(repo_root)) or {})
+        except Exception:
+            return {}
     try:
-        import upgrades as _upg
-        wmap = _upg._load_manifest_wings(str(repo_root))
+        wmap = _sc.swr(("census_wings", str(repo_root)), 600.0, _load)
         return str(wmap.get(pilot) or "")
     except Exception:
         return ""
@@ -138,7 +151,9 @@ def _load_census_world(data_dir, policy, now_t=None):
     """Load galaxy graph, system metadata, refuel stations, last-scanned times, fields/herds/rival hubs."""
     now_t = time.time() if now_t is None else float(now_t)
     db_p = Path(data_dir) / "store" / "read.db"
-    ck = ("census_world", str(data_dir), _wc.db_sig(data_dir), bool(policy.get("allow_strongholds", False)))
+    # Keyed WITHOUT read.db's signature: the store republishes read.db every ~90 s, and keying on it made every
+    # scout thread queue behind one GIL-starved rebuild (2026-11-29). scoutcache serves the stale copy meanwhile.
+    ck = ("census_world", str(data_dir), bool(policy.get("allow_strongholds", False)))
 
     def _build():
         systems = {}
@@ -225,6 +240,7 @@ def _load_census_world(data_dir, policy, now_t=None):
         return {
             "systems": systems,
             "adj": {k: sorted(v) for k, v in adj.items()},
+            "adj_sets": {k: set(v) for k, v in adj.items()},
             "refuel_sys": refuel_sys,
             "field_t": field_t,
             "herd_sys": herd_sys,
@@ -233,54 +249,73 @@ def _load_census_world(data_dir, policy, now_t=None):
             "pirate_raided_sys": pirate_raided_sys,
         }
 
-    base = _wc.cached(ck, 25.0, _build)
-    # Overlay fresh scouting/<sys>.json mtimes & survey_system completion outside cache!
-    scout_dir = Path(data_dir) / "scouting"
+    base = _sc.swr(ck, float(policy.get("world_refresh_s") or 90.0), _build)
+    # Overlay scouting/<sys>.json read_at (never mtime: miners rewrite POIs) + survey flags, swept by ONE shared
+    # background thread every few seconds instead of 499 stats per scout per leg, then our own just-read systems.
+    ov_last, ov_survey = _sc.swr(("census_overlay", str(data_dir)), float(policy.get("overlay_refresh_s") or 15.0),
+                                 lambda: _scan_scouting_dir(data_dir))
     last_t = dict(base["field_t"])
-    survey_t = {}
-    if scout_dir.is_dir():
-        try:
-            for ent in os.scandir(scout_dir):
-                if ent.name.endswith(".json"):
-                    sid = ent.name[:-5]
-                    st = ent.stat()
-                    mt = float(st.st_mtime)
-                    ck_s = (ent.path, mt, st.st_size)
-                    cached_meta = _SURVEY_FLAG_CACHE.get(ck_s)
-                    if cached_meta is None:
-                        has_sv = False
-                        scan_t = mt
-                        try:
-                            txt = Path(ent.path).read_text(encoding="utf-8", errors="ignore")
-                            has_sv = ('"survey":' in txt or '"survey" :' in txt)
-                            idx = txt.find('"read_at"')
-                            if idx != -1:
-                                sub = txt[idx:idx + 48]
-                                q1 = sub.find(":", 9)
-                                if q1 != -1:
-                                    q2 = sub.find('"', q1)
-                                    q3 = sub.find('"', q2 + 1) if q2 != -1 else -1
-                                    if q2 != -1 and q3 != -1:
-                                        pt = _parse_iso_ts(sub[q2 + 1:q3])
-                                        if pt > 0.0:
-                                            scan_t = pt
-                        except OSError:
-                            pass
-                        if len(_SURVEY_FLAG_CACHE) > 2000:
-                            _SURVEY_FLAG_CACHE.clear()
-                        cached_meta = (has_sv, scan_t)
-                        _SURVEY_FLAG_CACHE[ck_s] = cached_meta
-                    has_sv, scan_t = cached_meta
-                    if scan_t > last_t.get(sid, 0.0):
-                        last_t[sid] = scan_t
-                    if has_sv:
-                        survey_t[sid] = scan_t
-        except OSError:
-            pass
+    for sid, scan_t in ov_last.items():
+        if scan_t > last_t.get(sid, 0.0):
+            last_t[sid] = scan_t
+    for sid, scan_t in _sc.recent_scans(data_dir).items():
+        if scan_t > last_t.get(sid, 0.0):
+            last_t[sid] = scan_t
     out = dict(base)
     out["last_t"] = last_t
-    out["survey_t"] = survey_t
+    out["survey_t"] = dict(ov_survey)
     return out
+
+
+def _scan_scouting_dir(data_dir):
+    """({system: read_at epoch}, {system: read_at of a surveyed read}) from data/scouting/*.json."""
+    scout_dir = Path(data_dir) / "scouting"
+    meta = _survey_meta_cache()
+    last_t, survey_t = {}, {}
+    if not scout_dir.is_dir():
+        return last_t, survey_t
+    try:
+        for ent in os.scandir(scout_dir):
+            if not ent.name.endswith(".json"):
+                continue
+            sid = ent.name[:-5]
+            try:
+                st = ent.stat()
+            except OSError:
+                continue
+            mt = float(st.st_mtime)
+            ck_s = (ent.path, mt, st.st_size)
+            cached_meta = meta.get(ck_s)
+            if cached_meta is None:
+                has_sv = False
+                scan_t = mt
+                try:
+                    txt = Path(ent.path).read_text(encoding="utf-8", errors="ignore")
+                    has_sv = ('"survey":' in txt or '"survey" :' in txt)
+                    idx = txt.find('"read_at"')
+                    if idx != -1:
+                        sub = txt[idx:idx + 48]
+                        q1 = sub.find(":", 9)
+                        if q1 != -1:
+                            q2 = sub.find('"', q1)
+                            q3 = sub.find('"', q2 + 1) if q2 != -1 else -1
+                            if q2 != -1 and q3 != -1:
+                                pt = _parse_iso_ts(sub[q2 + 1:q3])
+                                if pt > 0.0:
+                                    scan_t = pt
+                except OSError:
+                    pass
+                if len(meta) > 4000:
+                    meta.clear()
+                cached_meta = (has_sv, scan_t)
+                meta[ck_s] = cached_meta
+            has_sv, scan_t = cached_meta
+            last_t[sid] = scan_t
+            if has_sv:
+                survey_t[sid] = scan_t
+    except OSError:
+        pass
+    return last_t, survey_t
 
 
 def _bfs_hops(adj, start, avoid=None):
@@ -391,7 +426,7 @@ def _load_pilot_ship(data_dir, pilot):
     return {}
 
 
-def _busy_order_systems(data_dir):
+def _busy_order_systems_raw(data_dir):
     busy = set()
     odir = Path(data_dir) / "fleet" / "orders"
     if not odir.is_dir():
@@ -411,8 +446,38 @@ def _busy_order_systems(data_dir):
     return busy
 
 
+def _busy_order_systems(data_dir):
+    """Systems named by other pilots' standalone `census <sys>` orders (shared 20 s cache: was ~490 file reads
+    per scout per leg inside the GIL-saturated runhost)."""
+    try:
+        return set(_sc.swr(("census_busy_orders", str(data_dir)), 20.0,
+                           lambda: frozenset(_busy_order_systems_raw(data_dir))))
+    except Exception:
+        return _busy_order_systems_raw(data_dir)
+
+
+def _read_claims(claims_path, pilot, now_t, ttl_s):
+    """Live claims of OTHER pilots (expired ones and this pilot's own dropped)."""
+    raw = read_json(claims_path, {})
+    claims = raw.get("claims") if isinstance(raw, dict) and isinstance(raw.get("claims"), dict) else (raw if isinstance(raw, dict) else {})
+    cleaned = {}
+    for sid, rec in claims.items():
+        if not isinstance(rec, dict):
+            continue
+        at_t = float(rec.get("at") or 0.0)
+        if (now_t - at_t) < ttl_s and rec.get("pilot") != pilot:
+            cleaned[str(sid)] = rec
+    return cleaned
+
+
 def pick_and_claim_target(data_dir, pilot, policy, cur_sys=None, done=None, max_hops=None, now_t=None, dry=False, repo_root=REPO):
-    """Atomically choose and claim the highest-value stale/never-scanned system for `pilot`."""
+    """Atomically choose and claim the highest-value stale/never-scanned system for `pilot`.
+
+    Scoring (2026-11-29, 10-minute galaxy target): staleness dominates -- (age_min ** age_exponent), doubled
+    past target_fresh_hours -- and wing specialties are MULTIPLIERS (rival hubs, battlefronts, frontier, resource
+    systems) instead of flat +1200..+6500 bonuses that pinned scouts on ~150 bonus systems while ~300 rotted.
+    All scoring and fuel reachability run OUTSIDE the claim lock against a lock-free snapshot; the lock only
+    re-reads claims and writes the winner (milliseconds)."""
     now_t = time.time() if now_t is None else float(now_t)
     done = set(done or ())
     if not policy.get("enabled", True):
@@ -436,14 +501,16 @@ def pick_and_claim_target(data_dir, pilot, policy, cur_sys=None, done=None, max_
     avoid = strongholds | exclude
 
     adj = world["adj"]
+    adj_sets = world.get("adj_sets") or {k: set(v) for k, v in adj.items()}
     refuel_sys = world["refuel_sys"] - avoid
     last_t = world["last_t"]
     survey_t = world.get("survey_t") or {}
     rival_hubs = set(str(x) for x in (policy.get("rival_hub_systems") or [])) | world["rival_station_sys"]
     battle_sys = world.get("battle_sys") or set()
     resource_sys = set(world["field_t"].keys()) | world["herd_sys"]
+    pirate_raided = world.get("pirate_raided_sys") or set()
 
-    # Compute 6-hour freshness ratio per quadrant so scouts equalize coverage across EN/ES/WN/WS
+    # 6-hour freshness ratio per quadrant so scouts equalize coverage across EN/ES/WN/WS
     q_tot = {"EN": 0, "ES": 0, "WN": 0, "WS": 0}
     q_fresh = {"EN": 0, "ES": 0, "WN": 0, "WS": 0}
     cut_6h = now_t - 21600.0
@@ -459,10 +526,22 @@ def pick_and_claim_target(data_dir, pilot, policy, cur_sys=None, done=None, max_
 
     dists = _bfs_hops(adj, cur_sys, avoid=avoid) if cur_sys else {}
     min_rescan_s = float(policy.get("min_rescan_minutes") or 45.0) * 60.0
+    surv_min_s = float(policy.get("unsurveyed_7b_min_rescan_minutes") or 15.0) * 60.0
+    riv_min_s = float(policy.get("rival_hub_min_rescan_minutes") or 8.0) * 60.0
     target_fresh_h = float(policy.get("target_fresh_hours") or 4.0)
     never_bonus = float(policy.get("never_scanned_bonus") or 100000.0)
-    quad_bonus = float(policy.get("quadrant_balance_bonus") or 2500.0)
+    age_exp = float(policy.get("age_exponent") or 1.25)
+    stale_mult = float(policy.get("stale_multiplier") or 2.0)
+    quad_w = float(policy.get("quadrant_balance_mult") if policy.get("quadrant_balance_mult") is not None else 0.25)
+    rival_mult = float(policy.get("rival_hub_mult") or 1.5)
+    battle_mult = float(policy.get("battlefront_mult") or 1.25)
+    frontier_mult = float(policy.get("frontier_7a_mult") or 1.15)
+    resource_mult = float(policy.get("resource_7b_mult") or 1.15)
+    survey_mult = float(policy.get("unsurveyed_7b_mult") or 3.0)
     ttl_s = float(policy.get("claim_ttl_s") or 1800.0)
+    hop_decay = float(policy.get("hop_decay") or 0.30)
+    peer_hops = int(policy.get("peer_avoid_hops") if policy.get("peer_avoid_hops") is not None else 2)
+    peer_mult = float(policy.get("peer_repulsion_mult") or 0.45)
 
     busy_orders = _busy_order_systems(data_dir)
     fdir = Path(data_dir) / "fleet"
@@ -470,166 +549,145 @@ def pick_and_claim_target(data_dir, pilot, policy, cur_sys=None, done=None, max_
     claims_path = fdir / "census_claims.json"
     lock_path = fdir / "census_claims.lock"
 
-    with open(lock_path, "w", encoding="ascii") as lfh:
-        fcntl.flock(lfh, fcntl.LOCK_EX)
-        try:
-            raw = read_json(claims_path, {})
-            claims = raw.get("claims") if isinstance(raw, dict) and isinstance(raw.get("claims"), dict) else (raw if isinstance(raw, dict) else {})
-            cleaned = {}
-            for sid, rec in claims.items():
-                if not isinstance(rec, dict):
-                    continue
-                at_t = float(rec.get("at") or 0.0)
-                if (now_t - at_t) < ttl_s and rec.get("pilot") != pilot:
-                    cleaned[str(sid)] = rec
+    snap = _read_claims(claims_path, pilot, now_t, ttl_s)        # lock-free: claims are written by os.replace
+    peer_roots = set(snap.keys()) | busy_orders
+    peer_near = _peer_near_systems(adj, peer_roots, peer_hops, avoid=avoid) if (peer_roots and peer_hops > 0) else set()
 
-            hop_decay = float(policy.get("hop_decay") or 0.30)
-            peer_hops = int(policy.get("peer_avoid_hops") if policy.get("peer_avoid_hops") is not None else 2)
-            peer_mult = float(policy.get("peer_repulsion_mult") or 0.45)
-            pirate_raided = world.get("pirate_raided_sys") or set()
-            peer_roots = set(cleaned.keys()) | busy_orders
-            peer_near = _peer_near_systems(adj, peer_roots, peer_hops, avoid=avoid) if (peer_roots and peer_hops > 0) else set()
+    def _age_score(lt):
+        if lt <= 0.0:
+            return never_bonus
+        age_s = max(0.0, now_t - lt)
+        sc = (age_s / 60.0) ** age_exp
+        if age_s / 3600.0 >= target_fresh_h:
+            sc *= stale_mult
+        return sc
 
-            best = None
-            waypoint_scores = {}
+    cands = []
+    waypoint_scores = {}
+    for sid, meta in systems.items():
+        if sid in avoid or sid in done or sid in snap or sid in busy_orders:
+            continue
+        hops = dists.get(sid) if cur_sys else 0
+        if cur_sys and hops is None:
+            continue
+        lt = last_t.get(sid, 0.0)
+        age_s = (now_t - lt) if lt > 0.0 else 1e9
+        needs_survey = bool(is_surveyor and has_scanner and survey_t.get(sid, 0.0) <= 0.0)
+        is_riv_priority = bool(is_recon and sid in rival_hubs)
+        eff_min_s = surv_min_s if needs_survey else (riv_min_s if is_riv_priority else min_rescan_s)
+        if lt > 0.0 and age_s < eff_min_s:
+            continue
+        mult = 1.0
+        q_gap = max(0.0, (q_ratio.get(meta["quad"], 1.0) - min_q_ratio))
+        if q_gap < 0.05:
+            mult *= 1.0 + quad_w * max(0.0, 1.0 - q_ratio.get(meta["quad"], 1.0))
+        if is_recon:
+            if sid in rival_hubs:
+                mult *= rival_mult
+            if sid in battle_sys:
+                mult *= battle_mult
+            if not meta["empire"]:
+                mult *= frontier_mult
+        elif is_surveyor:
+            if needs_survey:
+                mult *= survey_mult
+            if sid in resource_sys:
+                mult *= resource_mult
+        base_score = _age_score(lt) * mult
+        if sid not in pirate_raided:
+            waypoint_scores[sid] = base_score
+        if max_hops is not None and hops is not None and hops > max_hops:
+            continue
+        if lt > 0.0 and sid in peer_near:
+            base_score *= peer_mult
+        eff_hops = max(0, int(hops or 0))
+        cands.append((base_score / (1.0 + hop_decay * eff_hops), -eff_hops, sid, meta["quad"], lt))
+
+    if not cands:
+        relax_min = policy.get("auto_relax_min_rescan_minutes")
+        if relax_min is not None:
+            relax_s = max(0.0, float(relax_min) * 60.0)
             for sid, meta in systems.items():
-                if sid in avoid or sid in done or sid in cleaned or sid in busy_orders:
+                if sid in avoid or sid in done or sid in snap or sid in busy_orders:
                     continue
                 hops = dists.get(sid) if cur_sys else 0
                 if cur_sys and hops is None:
                     continue
-                lt = last_t.get(sid, 0.0)
-                age_s = (now_t - lt) if lt > 0.0 else 1e9
-                needs_survey = bool(is_surveyor and has_scanner and survey_t.get(sid, 0.0) <= 0.0)
-                is_riv_priority = bool(is_recon and sid in rival_hubs)
-                if needs_survey:
-                    eff_min_s = float(policy.get("unsurveyed_7b_min_rescan_minutes") or 15.0) * 60.0
-                elif is_riv_priority:
-                    eff_min_s = float(policy.get("rival_hub_min_rescan_minutes") or 8.0) * 60.0
-                else:
-                    eff_min_s = min_rescan_s
-                if lt > 0.0 and age_s < eff_min_s:
-                    continue
-
-                if lt <= 0.0:
-                    base_score = never_bonus
-                else:
-                    age_h = age_s / 3600.0
-                    base_score = (age_h ** 1.35) * 100.0
-                    if age_h >= target_fresh_h:
-                        base_score += 2000.0
-
-                q_gap = max(0.0, (q_ratio.get(meta["quad"], 1.0) - min_q_ratio))
-                if q_gap < 0.05:
-                    base_score += quad_bonus * max(0.0, 1.0 - q_ratio.get(meta["quad"], 1.0))
-
-                if is_recon:
-                    if sid in rival_hubs:
-                        base_score += 2400.0
-                    if sid in battle_sys:
-                        base_score += float(policy.get("battlefront_7a_bonus") or 1600.0)
-                    if not meta["empire"]:
-                        base_score += 1200.0
-                elif is_surveyor:
-                    if needs_survey:
-                        base_score += float(policy.get("unsurveyed_7b_bonus") or 6500.0)
-                    if sid in resource_sys or lt <= 0.0:
-                        base_score += 1800.0
-
-                if sid not in pirate_raided:
-                    waypoint_scores[sid] = base_score
-
                 if max_hops is not None and hops is not None and hops > max_hops:
                     continue
-
+                lt = last_t.get(sid, 0.0)
+                age_s = (now_t - lt) if lt > 0.0 else 1e9
+                if lt > 0.0 and age_s < relax_s:
+                    continue
+                b_sc = _age_score(lt)
                 if lt > 0.0 and sid in peer_near:
-                    base_score *= peer_mult
+                    b_sc *= peer_mult
+                eff_h = max(0, int(hops or 0))
+                cands.append((b_sc / (1.0 + hop_decay * eff_h), -eff_h, sid, meta["quad"], lt))
+    if not cands:
+        return None
 
-                eff_hops = max(0, int(hops or 0))
-                score = base_score / (1.0 + hop_decay * eff_hops)
-                cand = (score, -eff_hops, sid, meta["quad"], lt)
-                if best is None or cand > best:
-                    best = cand
+    ranked = heapq.nlargest(max(4, int(policy.get("pick_candidates") or 24)), cands)
 
-            if best is None:
-                relax_min = policy.get("auto_relax_min_rescan_minutes")
-                if relax_min is not None:
-                    relax_s = max(0.0, float(relax_min) * 60.0)
-                    for sid, meta in systems.items():
-                        if sid in avoid or sid in done or sid in cleaned or sid in busy_orders:
-                            continue
-                        hops = dists.get(sid) if cur_sys else 0
-                        if cur_sys and hops is None:
-                            continue
-                        if max_hops is not None and hops is not None and hops > max_hops:
-                            continue
-                        lt = last_t.get(sid, 0.0)
-                        age_s = (now_t - lt) if lt > 0.0 else 1e9
-                        if lt > 0.0 and age_s < relax_s:
-                            continue
-                        b_sc = never_bonus if lt <= 0.0 else (((age_s / 3600.0) ** 1.35) * 100.0)
-                        if lt > 0.0 and sid in peer_near:
-                            b_sc *= peer_mult
-                        eff_h = max(0, int(hops or 0))
-                        sc = b_sc / (1.0 + hop_decay * eff_h)
-                        c_r = (sc, -eff_h, sid, meta["quad"], lt)
-                        if best is None or c_r > best:
-                            best = c_r
-            if best is None:
-                if not dry:
-                    write_json(claims_path, {"updated_at": int(now_t), "claims": cleaned})
-                return None
+    # Fuel reachability, outside the lock. One full tank covering the hops is reachable outright (route_max_gap
+    # can never exceed the hop count); only longer trips pay for the station-gap search, at most 6 of them.
+    mf = float(ship_doc.get("max_fuel") or 0.0) if isinstance(ship_doc, dict) and ship_doc.get("max_fuel") else 0.0
+    pj = _fp.ship_jump_cost(ship_doc) if ship_doc else 3.0
+    reserve = _fp.ship_dock_reserve(ship_doc) if ship_doc else 8.0
+    refuel_map = {s: True for s in refuel_sys} if refuel_sys else {}
+    deep = [0]
 
-            # Verify fuel reachability on chosen candidate (fallback scan if unreachable)
-            chosen_sid = best[2]
-            if cur_sys and refuel_sys and ship_doc:
-                ok_reach = _fp.can_reach_with_refuels(
-                    {k: set(v) for k, v in adj.items()}, cur_sys, chosen_sid, {s: True for s in refuel_sys}, ship=ship_doc, avoid=avoid
-                )
-                if not ok_reach:
-                    # Try nearest reachable stale candidate instead
-                    fallback = None
-                    for sid, meta in systems.items():
-                        if sid in avoid or sid in done or sid in cleaned or sid in busy_orders or sid == chosen_sid:
-                            continue
-                        hops = dists.get(sid)
-                        if hops is None or (max_hops is not None and hops > max_hops):
-                            continue
-                        lt = last_t.get(sid, 0.0)
-                        if lt > 0.0 and (now_t - lt) < min_rescan_s:
-                            continue
-                        if not _fp.can_reach_with_refuels(
-                            {k: set(v) for k, v in adj.items()}, cur_sys, sid, {s: True for s in refuel_sys}, ship=ship_doc, avoid=avoid
-                        ):
-                            continue
-                        sc = (never_bonus if lt <= 0.0 else (((now_t - lt) / 3600.0) ** 1.35) * 100.0) / (1.0 + 0.14 * hops)
-                        c2 = (sc, -hops, sid, meta["quad"], lt)
-                        if fallback is None or c2 > fallback:
-                            fallback = c2
-                    if fallback is None:
-                        return None
-                    best = fallback
-                    chosen_sid = best[2]
+    def _reachable(sid, hops):
+        if not (cur_sys and refuel_sys and ship_doc):
+            return True
+        if mf > 0.0 and mf >= pj * hops + reserve:
+            return True
+        if deep[0] >= 6:
+            return False
+        deep[0] += 1
+        return bool(_fp.can_reach_with_refuels(adj_sets, cur_sys, sid, refuel_map, ship=ship_doc, avoid=avoid))
 
-            enroute = []
-            if bool(policy.get("scan_enroute", True)) and cur_sys and chosen_sid and cur_sys != chosen_sid:
-                max_wp = max(0, int(policy.get("max_enroute_waypoints") or 4))
-                enroute = plan_enroute_path(adj, cur_sys, chosen_sid, waypoint_scores, avoid=avoid, max_waypoints=max_wp)
-            if not dry:
-                cleaned[chosen_sid] = {"pilot": pilot, "at": int(now_t), "wing": wing, "quad": best[3]}
+    ok_list = []
+    for c in ranked:
+        if _reachable(c[2], -c[1]):
+            ok_list.append(c)
+            if len(ok_list) >= 8:
+                break
+    if not ok_list:
+        return None
+
+    best = None
+    if dry:
+        best = ok_list[0]
+    else:
+        with open(lock_path, "w", encoding="ascii") as lfh:
+            fcntl.flock(lfh, fcntl.LOCK_EX)
+            try:
+                cleaned = _read_claims(claims_path, pilot, now_t, ttl_s)
+                best = next((c for c in ok_list if c[2] not in cleaned), None)
+                if best is not None:
+                    cleaned[best[2]] = {"pilot": pilot, "at": int(now_t), "wing": wing, "quad": best[3]}
                 write_json(claims_path, {"updated_at": int(now_t), "claims": cleaned})
-            return {
-                "system": chosen_sid,
-                "hops": -best[1],
-                "quad": best[3],
-                "never_scanned": best[4] <= 0.0,
-                "age_hours": None if best[4] <= 0.0 else round((now_t - best[4]) / 3600.0, 2),
-                "score": round(best[0], 1),
-                "wing": wing,
-                "enroute": enroute,
-            }
-        finally:
-            fcntl.flock(lfh, fcntl.LOCK_UN)
+            finally:
+                fcntl.flock(lfh, fcntl.LOCK_UN)
+    if best is None:
+        return None
+    chosen_sid = best[2]
+
+    enroute = []
+    if bool(policy.get("scan_enroute", True)) and cur_sys and chosen_sid and cur_sys != chosen_sid:
+        max_wp = max(0, int(policy.get("max_enroute_waypoints") or 4))
+        enroute = plan_enroute_path(adj, cur_sys, chosen_sid, waypoint_scores, avoid=avoid, max_waypoints=max_wp)
+    return {
+        "system": chosen_sid,
+        "hops": -best[1],
+        "quad": best[3],
+        "never_scanned": best[4] <= 0.0,
+        "age_hours": None if best[4] <= 0.0 else round((now_t - best[4]) / 3600.0, 2),
+        "score": round(best[0], 1),
+        "wing": wing,
+        "enroute": enroute,
+    }
 
 
 def release_claim(data_dir, pilot, system_id=None):
@@ -721,9 +779,11 @@ def run_pilot(pilot, minutes=35, policy_path=None, route_id="census-network", da
                         print("RESULT %s: census_net: stranded dry at non-refuelable station (fuel=%s, sys=%s); releasing early" % (pilot, _fnow, _cur_s), flush=True)
                         break
             hop_lim = (chain_j * 2) if legs == 0 else chain_j
+            _t_pick = time.time()
             pick = pick_and_claim_target(data, pilot, pol, cur_sys=cur_sys, done=done, max_hops=hop_lim, dry=dry_run)
             if not pick:
                 pick = pick_and_claim_target(data, pilot, pol, cur_sys=cur_sys, done=done, max_hops=None if legs == 0 else chain_j * 3, dry=dry_run)
+            _t_pick = time.time() - _t_pick
             if not pick:
                 if legs == 0:
                     print("RESULT %s: census_net: all reachable systems fresh (0 due)" % pilot, flush=True)
@@ -732,9 +792,9 @@ def run_pilot(pilot, minutes=35, policy_path=None, route_id="census-network", da
             enroute_wps = list(pick.get("enroute") or [])
             wp_str = (" via [%s]" % " -> ".join(enroute_wps)) if enroute_wps else ""
             print(
-                "CENSUS_NET leg %d/%d | %s (%s) -> %s%s [quad=%s, hops=%d, age=%s]"
+                "CENSUS_NET leg %d/%d | %s (%s) -> %s%s [quad=%s, hops=%d, age=%s, pick=%.1fs]"
                 % (legs + 1, max_legs, pilot, pick["wing"] or "Intel", target_sys, wp_str, pick["quad"],
-                   pick["hops"], "NEVER" if pick["never_scanned"] else ("%.1fh" % pick["age_hours"])),
+                   pick["hops"], "NEVER" if pick["never_scanned"] else ("%.1fh" % pick["age_hours"]), _t_pick),
                 flush=True,
             )
             if dry_run:
@@ -764,12 +824,16 @@ def run_pilot(pilot, minutes=35, policy_path=None, route_id="census-network", da
                 if not claim_waypoint(data, pilot, wp, pick["wing"] or "", pick["quad"], pol):
                     continue
                 print("CENSUS_NET enroute | %s -> %s (on shortest path to %s)" % (pilot, wp, target_sys), flush=True)
+                _wp_path = data / "scouting" / ("%s.json" % wp)
+                _wp_before = _wp_path.stat().st_mtime if _wp_path.exists() else 0.0
                 rc_wp = _rh.run_in_thread(
                     FLEET / "census.py",
                     [pilot, wp, "--stay", "--keep-flying", "--route", str(route_id), "--no-order"],
                     pilot, "census_net " + str(route_id),
                     env_extra=env_extra, caller_stdout=sys.stdout, caller_sleep=time.sleep,
                 ) or 0
+                if (_wp_path.stat().st_mtime if _wp_path.exists() else 0.0) > _wp_before:
+                    _sc.note_scan(data, wp)
                 release_claim(data, pilot, wp)
                 done.add(wp)
                 cur_sys = str(_load_pilot_ship(data, pilot).get("system") or wp)
@@ -794,6 +858,8 @@ def run_pilot(pilot, minutes=35, policy_path=None, route_id="census-network", da
             _post_ship = _load_pilot_ship(data, pilot)
             cur_sys = str(_post_ship.get("system") or target_sys)
             _mt_after = _sc_path.stat().st_mtime if _sc_path.exists() else 0.0
+            if _mt_after > _mt_before:
+                _sc.note_scan(data, target_sys)
             legs += 1
             if rc_main != 0:
                 break

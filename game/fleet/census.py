@@ -861,13 +861,30 @@ places = creatures_total = 0
 last_station = None
 done, target, legs = set(), system_id, 0
 leg_started, leg_before = STARTED, WALLET_BEFORE
-LANES, HOME_JUMPS = chart()                    # the chain and the fuel check both fly by the chart
-FARS = strongholds()
-STATIONS = {s: v for s, v in fuel_stations_fast(DATA).items() if s not in FARS}
+try:                                           # one shared, never-blocking copy for every scout thread (2026-11-29)
+    import scoutcache as _scc
+except Exception:
+    _scc = None
+
+
+def _shared(key, ttl_s, loader):
+    """scoutcache.swr when available: the chart, strongholds and fuel stations are the same for every scout, and
+    rebuilding them on every leg inside the GIL-saturated runhost stalled legs for minutes. Read-only results."""
+    if _scc is None:
+        return loader()
+    try:
+        return _scc.swr(key, ttl_s, loader)
+    except Exception:
+        return loader()
+
+
+LANES, HOME_JUMPS = _shared(('census_chart', str(REPO), str(DATA)), 300.0, chart)   # the chain and the fuel check both fly by the chart
+FARS = _shared(('census_strongholds', str(REPO)), 300.0, strongholds)
+STATIONS = {s: v for s, v in _shared(('census_fuel_stations', str(DATA)), 60.0, lambda d=DATA: fuel_stations_fast(d)).items() if s not in FARS}
 try:
     import fuelplan as _fp_owned
-    OWNED_FUEL_BASES = _fp_owned.preferred_fuel_bases(DATA)
-    GOUGE_FUEL_BASES = _fp_owned.gouge_fuel_bases(DATA)
+    OWNED_FUEL_BASES = _shared(('census_pref_fuel', str(DATA)), 60.0, lambda d=DATA, m=_fp_owned: frozenset(m.preferred_fuel_bases(d)))
+    GOUGE_FUEL_BASES = _shared(('census_gouge_fuel', str(DATA)), 60.0, lambda d=DATA, m=_fp_owned: frozenset(m.gouge_fuel_bases(d)))
 except Exception:
     OWNED_FUEL_BASES = set()
     GOUGE_FUEL_BASES = set()
@@ -876,9 +893,27 @@ SHIP_DOC = _ship_f or load_ship_doc(DATA, pilot)
 if isinstance(SHIP_DOC, dict):                                 # home: the pilot's own capital, not ours for all
     HOME = home_of(SHIP_DOC, STATIONS, HOME)
 if HOME['systemId'] != 'nexus_prime':                          # the way home counts to that capital
-    HOME_JUMPS = jumps(LANES, HOME['systemId'], 99)
-_PJ = _fp.ship_jump_cost(SHIP_DOC)
-_SP = max(_fp.SAFE_SPARE, _fp.ship_dock_reserve(SHIP_DOC) * 2.0)
+    HOME_JUMPS = _shared(('census_home_jumps', HOME['systemId']), 300.0, lambda h=HOME['systemId'], l=LANES: jumps(l, h, 99))
+# Scout fuel by what the tank really burns (2026-11-29): live drift showed Cobbles burning ~5 a jump and Absences 6
+# while ship_jump_cost estimated ~2.5-3, so scouts flew out "safe" and ran dry mid-system (Altair, Bellatrix).
+_MAXF_S = float(SHIP_DOC['max_fuel']) if isinstance(SHIP_DOC, dict) and isinstance(SHIP_DOC.get('max_fuel'), (int, float)) and SHIP_DOC['max_fuel'] > 0 else 0.0
+_PJ = max(_fp.ship_jump_cost(SHIP_DOC), 0.055 * _MAXF_S)
+_SP = max(_fp.SAFE_SPARE, _fp.ship_dock_reserve(SHIP_DOC) * 2.0, 0.15 * _MAXF_S)
+
+
+def scout_fuel_short(tank, way, ship=None):
+    """True when `tank` cannot fly `way` jumps plus the in-system POI legs and a dock (calibrated jump cost)."""
+    if tank is None or way is None:
+        return False
+    return tank < _PJ * way + _SP
+
+
+class _ScoutFuel:
+    """fuelplan's face for refuel_hops with the calibrated rule."""
+    jumps = staticmethod(_fp.jumps)
+    fuel_short = staticmethod(scout_fuel_short)
+
+
 HERE = ship_system()
 ONWARD = nearest_fuel(LANES, system_id, STATIONS)          # where the ship takes fuel after its read
 WAY = jumps(LANES, HERE, 99).get(system_id) if HERE else None
@@ -897,10 +932,10 @@ if TANK is not None and TANK <= 15:
         TANK = fuel()
     except Exception:
         pass
-if _fp.fuel_short(TANK, WAY, ship=SHIP_DOC):                     # never fly out on a tank that cannot take the ship on to fuel
+if scout_fuel_short(TANK, WAY):                     # never fly out on a tank that cannot take the ship on to fuel
     ON = ONWARD[0] if ONWARD else (HOME_JUMPS.get(system_id) or 0)
     MAXF = (SHIP_DOC or {}).get('max_fuel') if isinstance((SHIP_DOC or {}).get('max_fuel'), (int, float)) else TANK
-    HOPS = refuel_hops(LANES, HERE, system_id, ON, STATIONS, TANK, MAXF, SHIP_DOC, _fp) if HERE else None
+    HOPS = refuel_hops(LANES, HERE, system_id, ON, STATIONS, TANK, MAXF, SHIP_DOC, _ScoutFuel) if HERE else None
     STOP = nearest_fuel(LANES, HERE, STATIONS)
     STOPS = HOPS if HOPS else ([STOP] if STOP else [])       # a far system by the stations between, else as before
     say(f'fuel {TANK} short of {_PJ * WAY + _SP:.0f} for {system_id} and on to fuel: '
@@ -914,7 +949,7 @@ if _fp.fuel_short(TANK, WAY, ship=SHIP_DOC):                     # never fly out
         HERE = ship_system() or HERE
         WAY2 = jumps(LANES, HERE, 99).get(system_id) if HERE else None
         WAY = None if WAY2 is None else WAY2 + ON
-    if not STOPS or _fp.fuel_short(TANK, WAY, ship=SHIP_DOC) or (TANK is not None and TANK <= 2):
+    if not STOPS or scout_fuel_short(TANK, WAY) or (TANK is not None and TANK <= 2):
         write_row(system_id, STARTED, WALLET_BEFORE, wallet(), 0, 0, [f'fuel {TANK} short for {system_id}: not flown'])
         print(f'RESULT {pilot}: {system_id}: not flown, fuel {TANK} short of the way there and on to fuel', flush=True)
         sys.exit(0)
@@ -934,7 +969,7 @@ while True:
             nxt_leg = nxt_near[0] if nxt_near else (HOME_JUMPS.get(nxt) or 30)
             way = jumps(LANES, target, REACH).get(nxt, REACH) + nxt_leg
             tank = fuel()
-            if tank is None or _fp.fuel_short(tank, way, ship=SHIP_DOC):
+            if tank is None or scout_fuel_short(tank, way):
                 say(f'next {nxt}: fuel {tank} short of {_PJ * way + _SP:.0f} for the way there and fuel: turning home')
                 why, nxt = f'chain ended on fuel {tank}', None
     if not nxt:
@@ -950,12 +985,12 @@ _end_near = None if last_station else nearest_fuel(LANES, target, STATIONS)
 _end_maxf = (SHIP_DOC or {}).get('max_fuel') if isinstance((SHIP_DOC or {}).get('max_fuel'), (int, float)) else None
 if STAY and KEEP_FLYING and not last_station:
     _onward_need = (_end_near[0] if _end_near else (HOME_JUMPS.get(target) or 6)) + 4
-    _low_tank = (_end_tank is None) or _fp.fuel_short(_end_tank, _onward_need, ship=SHIP_DOC) or (
+    _low_tank = (_end_tank is None) or scout_fuel_short(_end_tank, _onward_need) or (
         _end_maxf is not None and _end_maxf > 0 and float(_end_tank) < 0.35 * float(_end_maxf)
     )
     END, STOP = (('fuel', _end_near) if (_low_tank and _end_near) else ('stay', None))
 else:
-    END, STOP = end_stop(STAY, last_station, not last_station and _fp.fuel_short(_end_tank, HOME_JUMPS.get(target), ship=SHIP_DOC), _end_near)
+    END, STOP = end_stop(STAY, last_station, not last_station and scout_fuel_short(_end_tank, HOME_JUMPS.get(target)), _end_near)
 if END in ('fuel', 'fuel-home'):                  # docked nowhere: the nearest station with fuel, and with --stay
     refuel_at(STOP)                               # end docked there, never sent home across the galaxy (2026-11-23)
     last_station = STOP[3] if END == 'fuel' else None
