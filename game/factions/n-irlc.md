@@ -9,13 +9,13 @@ faction: Ironlight Combine
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-28
+updated: 2026-11-29
 ---
 
 # Ironlight Combine [IRLC]
 
 A player faction with 8 base(s) in 5 system(s); the nearest to Nexus Prime is 6 jump(s) away, in LHS 1140 (`lhs_1140`).
-Pilots of it in our space in the last 24 hours: 21.
+Pilots of it in our space in the last 24 hours: 15.
 
 ## Identity
 
@@ -47,26 +47,20 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
+| ILC Bushing | The Experiment (`the_experiment`) | 0 | rock_eater |
 | ILC Chute | Synchrony (`synchrony`) | 0 | junk_convoy |
-| ILC Constellation | Synchrony (`synchrony`) | 0 | concordia |
-| ILC Cope | Synchrony (`synchrony`) | 0 | frankenhauler |
-| ILC Cotter | Synchrony (`synchrony`) | 0 | rock_eater |
 | ILC Flange | Synchrony (`synchrony`) | 0 | syndicate |
-| ILC Gantry | Nexus Prime (`nexus_prime`) | 0 | syndicate |
+| ILC Gantry | Synchrony (`synchrony`) | 0 | syndicate |
 | ILC Gasket | Synchrony (`synchrony`) | 0 | syndicate |
-| ILC Gateway | Nexus Prime (`nexus_prime`) | 0 | concordia |
+| ILC Gateway | Node Alpha (`node_alpha`) | 0 | concordia |
 | ILC Gilt | Synchrony (`synchrony`) | 0 | syndicate |
 | ILC Ladle | Synchrony (`synchrony`) | 0 | syndicate |
-| ILC Mallet | Node Beta (`node_beta`) | 0 | syndicate |
-| ILC Nonstop | Nexus Prime (`nexus_prime`) | 0 | concordia |
-| ILC Penalty | Pherkad (`pherkad`) | 0 | frankenhauler |
-| ILC Rasp | Synchrony (`synchrony`) | 0 | rock_eater |
-| ILC Retort | Node Alpha (`node_alpha`) | 0 | syndicate |
-| ILC Shaft | The Experiment (`the_experiment`) | 0 | rock_eater |
-| ILC Shank | The Experiment (`the_experiment`) | 1 | syndicate |
-| ILC Solder | Node Gamma (`node_gamma`) | 1 | syndicate |
-| ILC Vagabond | Nexus Prime (`nexus_prime`) | 0 | concordia |
-| ILC Verdict | Synchrony (`synchrony`) | 0 | frankenhauler |
+| ILC Mallet | Synchrony (`synchrony`) | 0 | syndicate |
+| ILC Nonstop | Node Alpha (`node_alpha`) | 0 | concordia |
+| ILC Retort | Synchrony (`synchrony`) | 0 | syndicate |
+| ILC Shank | Synchrony (`synchrony`) | 1 | syndicate |
+| ILC Solder | Synchrony (`synchrony`) | 1 | syndicate |
+| ILC Vagabond | Node Alpha (`node_alpha`) | 0 | concordia |
 | ILC Weir | Synchrony (`synchrony`) | 0 | junk_convoy |
 
 ## Standing History
