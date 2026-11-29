@@ -40,10 +40,10 @@
  ],
  "measured": {
   "date": "2026-11-29",
-  "runs": 145,
-  "minutes": 7,
-  "credits_per_run": 410,
-  "cph_per_ship": 2730
+  "runs": 170,
+  "minutes": 9,
+  "credits_per_run": 300,
+  "cph_per_ship": 1880
  },
  "requires": {
   "empire": "solarian"

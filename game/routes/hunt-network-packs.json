@@ -10,12 +10,12 @@
  "standing": true,
  "measured": {
   "date": "2026-11-29",
-  "runs": 735,
-  "minutes": 13,
-  "credits_per_run": -120,
-  "cph_per_ship": -550,
+  "runs": 743,
+  "minutes": 15,
+  "credits_per_run": -90,
+  "cph_per_ship": -390,
   "hours": 12,
-  "last_run": "2026-11-29T09:40:32Z"
+  "last_run": "2026-11-29T11:41:43Z"
  },
  "requires": {
   "wing_prefix": "1A-"
