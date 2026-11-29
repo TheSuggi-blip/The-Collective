@@ -2278,9 +2278,22 @@ def main(argv=None):
         msg = str((ans.get("message") or ans.get("error") or "") if isinstance(ans, dict) else ans)[:100]
         return False, msg
 
+    _cheap_fuel_dock = fuelplan.preferred_fuel_bases(DATA) if hasattr(fuelplan, "preferred_fuel_bases") else set()
+
     def go_dock(loc, refuel=True):
         sys_id, poi_id, base_id = loc[0], loc[1], loc[2]
-        return run_goal("prepare-at-station", {"systemId": sys_id, "poiId": poi_id, "baseId": base_id, "refuel": bool(refuel)})
+        eff_ref = bool(refuel)
+        if eff_ref and base_id not in _cheap_fuel_dock and sys_id not in _cheap_fuel_dock:
+            try:
+                _st_f, _sd_f = _call_json("GET", "/accounts/%s" % p_enc, timeout=20)
+                _sh_f = ((_sd_f.get("state") or {}).get("ship") or {}) if (_st_f == 200 and isinstance(_sd_f, dict)) else {}
+                _cf = float(_sh_f.get("fuel") or 0.0)
+                _mf = float(_sh_f.get("max_fuel") or 0.0)
+                if _mf > 0.0 and _cf >= _mf * 0.55:
+                    eff_ref = False
+            except Exception:
+                pass
+        return run_goal("prepare-at-station", {"systemId": sys_id, "poiId": poi_id, "baseId": base_id, "refuel": eff_ref})
 
     def save_market(base_id, sys_id):
         items = [i for i in (body(raw("view_market", {}, group="spacemolt_market")).get("items") or []) if isinstance(i, dict)]

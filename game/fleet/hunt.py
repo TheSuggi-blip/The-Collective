@@ -670,8 +670,12 @@ if STEP:
 sold = {}
 if MOVED:
     say(MOVED)
-DOCKED = not SHORT and goal('prepare-at-station', {'systemId': sell_at[0], 'poiId': sell_at[1], 'baseId': sell_at[2], 'refuel': True})
-if DOCKED:                                           # requests ENT-369: a sell_at that sold no fuel is said, and the dispatcher rests the pair
+_sell_pref_fn = getattr(fuelplan, 'preferred_fuel_bases', None)
+_sell_pref = _sell_pref_fn(os.path.dirname(os.path.dirname(MARKET))) if callable(_sell_pref_fn) else set()
+_f0, _sz0 = tank()
+_want_refuel = bool(sell_at[2] in _sell_pref or sell_at[0] in _sell_pref or not _sz0 or _f0 is None or float(_f0) < float(_sz0) * 0.55)
+DOCKED = not SHORT and goal('prepare-at-station', {'systemId': sell_at[0], 'poiId': sell_at[1], 'baseId': sell_at[2], 'refuel': _want_refuel})
+if DOCKED and _want_refuel:                          # requests ENT-369: a sell_at that sold no fuel is said, and the dispatcher rests the pair
     FUEL, SIZE = tank()
     if fuelplan.refuelled_short(FUEL, SIZE):
         raw('refuel')

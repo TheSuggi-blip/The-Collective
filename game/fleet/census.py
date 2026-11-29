@@ -804,7 +804,7 @@ def read_system(sid):
             if _keep_fly_mode and not station_dock_needed(DATA, _bid, SHIP_DOC, fuel()):
                 say(f'skipping redundant dock at {_bid}: fuel healthy and market/missions fresh')
                 continue
-            if goal('prepare-at-station', {'systemId': sid, 'poiId': p['id'], 'baseId': _bid, 'refuel': True}):
+            if goal('prepare-at-station', {'systemId': sid, 'poiId': p['id'], 'baseId': _bid, 'refuel': bool(_bid in OWNED_FUEL_BASES or sid in OWNED_FUEL_BASES)}):
                 scouting['pois'][p['id']] = raw('get_poi')
                 n_items, n_missions = save_station(_bid, sid)
                 station = _bid

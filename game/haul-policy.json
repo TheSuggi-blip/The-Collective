@@ -243,7 +243,7 @@
     "nitrogen_bladder": 80,
     "liquid_hydrogen": 100,
     "catalytic_scrubber_cartridge": 450,
-    "coolant_fluid": 180,
+    "coolant_fluid": 300,
     "focused_crystal": 650
   },
   "hub_bunker_fuel_targets": {
