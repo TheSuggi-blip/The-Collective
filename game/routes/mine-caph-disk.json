@@ -10,14 +10,5 @@
  "lift_to": 3,
  "min_left": {
   "iron_ore": 3750
- },
- "measured": {
-  "date": "2026-11-29",
-  "runs": 3,
-  "minutes": 66,
-  "credits_per_run": -360,
-  "cph_per_ship": -360,
-  "hours": 12,
-  "last_run": "2026-11-28T21:09:29Z"
  }
 }
