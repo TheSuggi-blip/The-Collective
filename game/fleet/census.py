@@ -753,15 +753,23 @@ def read_system(sid):
     station = None
     if not goal('navigate-to-system', {'targetSystemId': sid}):
         return False, 0, 0, None
-    if CLOAK:
-        try:
-            raw('cloak', {'enable': True})
-        except Exception:
-            pass
     survey = raw('survey_system') if SCANNER else None          # before get_system: a place it reveals is read too
     if survey is not None:
         say('survey: ' + (str(survey.get('message') or survey.get('result') or '') or 'answer keys ' + ','.join(sorted(survey))[:160])[:240])
     system = raw('get_system').get('system') or {}
+    # Cloak only where no police fly (police_level 0 / no empire), and always drop it before the run ends: an active
+    # cloak drains ~2 fuel every 20 s, and scouts left cloaked between runs burned whole tanks to 0 (2026-11-29:
+    # 14 of 45 scouts stranded dry in space within half an hour).
+    cloaked = False
+    _pol = system.get('police_level')
+    if CLOAK and ((isinstance(_pol, (int, float)) and _pol <= 0) or (_pol is None and not system.get('empire'))):
+        try:
+            raw('cloak', {'enable': True})
+            cloaked = True
+        except Exception:
+            pass
+    elif CLOAK and bool((raw('get_status').get('player') or {}).get('is_cloaked')):
+        decloak()                                 # left cloaked by an earlier run: stop the drain in policed space
     scouting = {'system': system, 'read_at': now(), 'pois': {}}
     if survey:
         scouting['survey'] = survey
@@ -830,7 +838,17 @@ def read_system(sid):
         if survey is not None:
             row['surveyed'] = bool(survey)
         fh.write(json.dumps(row, separators=(',', ':')) + '\n')
+    if cloaked:
+        decloak()
     return True, places, creatures, station
+
+
+def decloak():
+    """Drop an active cloak (it burns fuel every tick); a ship without one answers harmlessly."""
+    try:
+        raw('cloak', {'enable': False})
+    except Exception:
+        pass
 
 
 def write_row(sid, started, before, after, places, creatures, notes):
