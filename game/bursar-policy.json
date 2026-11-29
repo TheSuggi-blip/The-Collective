@@ -3,7 +3,7 @@
   "max_per_station": 1,
   "policed_only": false,
   "stay_in_empire_first": false,
-  "cycle_minutes": 15,
+  "cycle_minutes": 30,
   "poll_interval_s": 30,
   "min_cash_keep": 15000,
   "buy": {

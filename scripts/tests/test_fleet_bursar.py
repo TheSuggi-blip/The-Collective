@@ -49,7 +49,7 @@ class BursarEngineTests(unittest.TestCase):
 
     def test_atomic_station_claim_enforces_one_per_station_and_policed_only(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root, data = self._make_world(tmp)
+            root, data = BursarEngineTests()._make_world(tmp)
             now_t = time.time()
             pol = dict(bursar.DEFAULT_POLICY, max_per_station=1, policed_only=True)
             c1 = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "base": "base_a"}, pol, now_t=now_t)
@@ -441,6 +441,57 @@ class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
             treasury_cr=10000, resort_shortfalls=[("coolant", 10)],
         )
         self.assertTrue(any(a[0] == "resort_buy_ask" and a[1] == "coolant" for a in acts), acts)
+
+
+
+    def test_startup_unwind_skips_when_mm_spread_active_and_protects_rbw_resort(self):
+        # 1. With buy.enabled + mm_spread.enabled, startup unwind must return empty set
+        # so mm_spread/Ridgecrest orders never bypass max_per_station=1 and stack Bursars.
+        pol = json.loads(json.dumps(bursar.DEFAULT_POLICY))
+        pol["buy"]["enabled"] = True
+        pol["buy"]["unwind_excess"] = True
+        pol["mm_spread"] = {"enabled": True}
+        st_buys = {
+            "a2cee88abdcb31db229c04315f0ef6e1": [
+                {"item_id": "nitro_cold_brew", "remaining": 24, "price_each": 2},
+                {"item_id": "weapon_core", "remaining": 10, "price_each": 250},
+            ]
+        }
+        self.assertEqual(bursar.compute_startup_unwind_bases(pol, {}, st_buys, {}), set())
+
+        # 2. With mm_spread disabled, Ridgecrest buy-walls & resort_restock priority items stay protected,
+        # while a genuinely unrequested non-protected item still triggers unwind.
+        pol["mm_spread"] = {"enabled": False}
+        pol["ridgecrest_public_buy_walls"] = {
+            "enabled": True,
+            "base": "a2cee88abdcb31db229c04315f0ef6e1",
+            "items": ["nitro_cold_brew"],
+        }
+        pol["resort_restock"] = {"enabled": True, "priority_items": ["power_cell"]}
+        st_prot = {
+            "a2cee88abdcb31db229c04315f0ef6e1": [
+                {"item_id": "nitro_cold_brew", "remaining": 24},
+                {"item_id": "power_cell", "remaining": 5},
+            ]
+        }
+        self.assertEqual(bursar.compute_startup_unwind_bases(pol, {}, st_prot, {}), set())
+        st_excess = {
+            "other_base": [{"item_id": "random_junk", "remaining": 20}]
+        }
+        self.assertEqual(bursar.compute_startup_unwind_bases(pol, {}, st_excess, {}), {"other_base"})
+
+    def test_refresh_claim_updates_timestamp_without_disturbing_other_stations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, data = self._make_world(tmp)
+            t0 = 1795900000.0
+            pol = dict(bursar.DEFAULT_POLICY, max_per_station=1, policed_only=True)
+            c1 = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_a"}, pol, now_t=t0)
+            self.assertEqual(c1["base"], "base_a")
+            ok = bursar.refresh_claim(data, "trader-1", "base_a", now_t=t0 + 600.0)
+            self.assertTrue(ok)
+            claims = json.loads((data / "fleet" / "bursar_claims.json").read_text())
+            self.assertEqual(claims["base_a"]["claimed_at"], int(t0 + 600))
+            self.assertEqual(claims["base_a"]["holders"]["trader-1"], int(t0 + 600))
 
 
 if __name__ == "__main__":

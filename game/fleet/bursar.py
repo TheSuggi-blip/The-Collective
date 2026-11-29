@@ -297,7 +297,7 @@ def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=N
     lock_path = fdir / "bursar_claims.lock"
     claims_path = fdir / "bursar_claims.json"
     max_per = max(1, int(policy.get("max_per_station") or 1))
-    ttl = max(1800, int(float(policy.get("cycle_minutes") or 30) * 60 * 2.5))
+    ttl = max(3600, int(float(policy.get("cycle_minutes") or 30) * 60 * 3.0))
     exclude = set(str(x) for x in (policy.get("exclude_stations") or []))
     blk_doc = read_json(fdir / "bursar_blocked.json", {})
     if isinstance(blk_doc, dict):
@@ -520,6 +520,108 @@ def release_claim(data, pilot):
                     write_json(claims_path, claims)
         finally:
             fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def refresh_claim(data, pilot, base_id, now_t=None):
+    """Heartbeat an active Bursar claim in bursar_claims.json so live shifts never expire mid-cycle."""
+    if not pilot or not base_id:
+        return False
+    now_t = time.time() if now_t is None else float(now_t)
+    fdir = Path(data) / "fleet"
+    lock_path = fdir / "bursar_claims.lock"
+    claims_path = fdir / "bursar_claims.json"
+    if not claims_path.is_file():
+        return False
+    with open(lock_path, "a+", encoding="utf-8") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            claims = read_json(claims_path, {})
+            if not isinstance(claims, dict):
+                return False
+            rec = claims.get(str(base_id))
+            if not isinstance(rec, dict):
+                return False
+            holders = rec.get("holders") if isinstance(rec.get("holders"), dict) else None
+            if holders is not None and str(pilot) in holders:
+                holders[str(pilot)] = int(now_t)
+                rec["holders"] = holders
+                rec["claimed_at"] = max(int(v or 0) for v in holders.values())
+                write_json(claims_path, claims)
+                return True
+            if str(rec.get("pilot") or "") == str(pilot):
+                rec["claimed_at"] = int(now_t)
+                write_json(claims_path, claims)
+                return True
+            return False
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def compute_startup_unwind_bases(policy, open_needs, station_buy_rows, fleet_others_by_station, owned_station_ids=None):
+    """Return station IDs that genuinely require startup unwind without false-triggering on mm_spread/resort/RBW.
+
+    When buy.enabled AND mm_spread.enabled are both active, returns an empty set: mm_spread and
+    Ridgecrest hospitality orders are maintained and unwound on-station inside plan_bursar_actions(),
+    preventing false-positive cross-station unwind_bases from bypassing max_per_station=1 and stacking
+    multiple Bursars onto already-occupied hubs.
+    """
+    buy_pol = (policy.get("buy") or {}) if isinstance(policy, dict) else {}
+    buy_on = bool(buy_pol.get("enabled", True))
+    mm_cfg = (policy.get("mm_spread") or {}) if isinstance(policy, dict) else {}
+    mm_on = bool(mm_cfg.get("enabled", False))
+    if buy_on and mm_on:
+        return set()
+    if (not buy_on) and (not buy_pol.get("unwind_when_off", True)):
+        return set()
+    if buy_on and (not buy_pol.get("unwind_excess", True)):
+        return set()
+
+    excl0 = set(str(x) for x in (buy_pol.get("exclude_buy_items") or []))
+    max_u0 = int(buy_pol.get("max_units_per_order") or 200)
+    want0 = {k: v for k, v in (open_needs or {}).items() if k not in excl0} if buy_pol.get("use_needs_tsv", True) else {}
+    for extra0 in buy_pol.get("extra_items") or []:
+        if isinstance(extra0, str) and extra0 not in want0 and extra0 not in excl0:
+            want0[extra0] = max_u0
+
+    rbw_cfg = (policy.get("ridgecrest_public_buy_walls") or {}) if isinstance(policy, dict) else {}
+    rbw_on = bool(rbw_cfg.get("enabled", False))
+    rbw_items = {str(x) for x in (rbw_cfg.get("items") or []) if x} if rbw_on else set()
+    rbw_bases = {str(rbw_cfg.get("base") or "a2cee88abdcb31db229c04315f0ef6e1")} if rbw_on else set()
+    if rbw_on and rbw_cfg.get("owned_stations", False) and owned_station_ids:
+        rbw_bases |= {str(x) for x in owned_station_ids if x}
+
+    rc_cfg = (policy.get("resort_restock") or {}) if isinstance(policy, dict) else {}
+    rc_items = {str(x) for x in (rc_cfg.get("priority_items") or []) if x} if rc_cfg.get("enabled", False) else set()
+
+    unwind = set()
+    for st_id, brows in (station_buy_rows or {}).items():
+        if not brows:
+            continue
+        prot = set(rc_items)
+        if str(st_id) in rbw_bases:
+            prot |= rbw_items
+        by_iid = {}
+        for o in brows:
+            if not isinstance(o, dict):
+                continue
+            iid = str(o.get("item_id") or "")
+            rem = int(o.get("remaining") or o.get("quantity") or 0)
+            if iid and rem > 0:
+                by_iid[iid] = by_iid.get(iid, 0) + rem
+        if not by_iid:
+            continue
+        if not buy_on:
+            if any((iid not in prot) and (not (mm_on and iid not in excl0 and iid not in PROTECTED_ITEMS)) for iid in by_iid):
+                unwind.add(str(st_id))
+        else:
+            other0 = (fleet_others_by_station or {}).get(st_id) or {}
+            for iid, lq in by_iid.items():
+                if iid in prot:
+                    continue
+                if _is_excess_buy(lq, want0.get(iid, 0), other0.get(iid, 0), max_u0):
+                    unwind.add(str(st_id))
+                    break
+    return unwind
 
 
 def load_needs_and_reserves(repo_root, data):
@@ -1726,32 +1828,27 @@ def main(argv=None):
         ship_doc = read_json(DATA / "fleet" / "ships" / ship_file_name(pilot), {})
         unwind_bases = set()
         buy_pol = policy.get("buy") or {}
-        if (not buy_pol.get("enabled", True) and buy_pol.get("unwind_when_off", True)) or (buy_pol.get("enabled", True) and buy_pol.get("unwind_excess", True)):
+        _mm_on0 = bool((policy.get("mm_spread") or {}).get("enabled", False))
+        _need_startup_scan = (
+            (not buy_pol.get("enabled", True) and buy_pol.get("unwind_when_off", True))
+            or (buy_pol.get("enabled", True) and buy_pol.get("unwind_excess", True) and not _mm_on0)
+        )
+        if _need_startup_scan:
             open_n0, _, _ = load_needs_and_reserves(REPO, DATA)
-            excl0 = set(str(x) for x in (buy_pol.get("exclude_buy_items") or []))
-            max_u0 = int(buy_pol.get("max_units_per_order") or 200)
-            want0 = {k: v for k, v in (open_n0 or {}).items() if k not in excl0} if buy_pol.get("use_needs_tsv", True) else {}
-            for extra0 in buy_pol.get("extra_items") or []:
-                if isinstance(extra0, str) and extra0 not in want0 and extra0 not in excl0:
-                    want0[extra0] = max_u0
             first = raw("view_orders", {}, group="spacemolt_market")
             n_buy, at = order_stations(body(first).get("hint") or first.get("error") or "")
+            st_buy_rows = {}
+            st_others = {}
             for st_id in at if n_buy > 0 else []:
                 rows = body(raw("view_orders", {"station_id": st_id}, group="spacemolt_market")).get("orders") or []
                 brows = [o for o in rows if isinstance(o, dict) and str(o.get("side") or o.get("order_type") or "").lower() == "buy" and int(o.get("remaining") or 0) > 0]
                 if not brows:
                     continue
-                other0 = sync_fleet_buys(DATA, pilot, st_id, rows)
-                if not buy_pol.get("enabled", True):
-                    unwind_bases.add(st_id)
-                else:
-                    by_iid = {}
-                    for o in brows:
-                        iid = str(o.get("item_id") or "")
-                        if iid:
-                            by_iid[iid] = by_iid.get(iid, 0) + int(o.get("remaining") or 0)
-                    if any(_is_excess_buy(lq, want0.get(iid, 0), other0.get(iid, 0), max_u0) for iid, lq in by_iid.items()):
-                        unwind_bases.add(st_id)
+                st_others[st_id] = sync_fleet_buys(DATA, pilot, st_id, rows)
+                st_buy_rows[st_id] = brows
+            unwind_bases = compute_startup_unwind_bases(
+                policy, open_n0, st_buy_rows, st_others, owned_station_ids=_owned_station_ids(DATA),
+            )
             if unwind_bases:
                 notes.append("unwind %d" % len(unwind_bases))
         claim = claim_station(DATA, REPO, pilot, ship_doc, policy, explicit_station=explicit_station,
@@ -1765,6 +1862,35 @@ def main(argv=None):
         sys_id, poi_id, base_id = claim["system"], claim["poi"], claim["base"]
         say("claimed station %s (%s:%s)" % (base_id, sys_id, poi_id))
         notes.append("station %s" % base_id)
+
+        _cur_dock = str(ship_doc.get("docked") or "").strip()
+        if _cur_dock and _cur_dock != str(base_id):
+            try:
+                _old_ord = body(raw("view_orders", {"station_id": _cur_dock}, group="spacemolt_market")).get("orders") or []
+                _old_buys = [
+                    o for o in _old_ord
+                    if isinstance(o, dict)
+                    and str(o.get("side") or o.get("order_type") or "").lower() == "buy"
+                    and int(o.get("remaining") or 0) > 0
+                    and o.get("order_id")
+                ]
+                _canc_old = set()
+                _rel_cr = 0
+                for _ob in _old_buys:
+                    _oid = str(_ob["order_id"])
+                    _cr = raw("cancel_order", {"order_id": _oid}, group="spacemolt_market")
+                    time.sleep(TICK)
+                    if "error" not in _cr:
+                        _canc_old.add(_oid)
+                        _rel_cr += int(_ob.get("remaining") or 0) * int(_ob.get("price_each") or _ob.get("price") or 0)
+                if _canc_old:
+                    _rem_ord = [o for o in _old_ord if str(o.get("order_id") or "") not in _canc_old]
+                    sync_fleet_buys(DATA, pilot, _cur_dock, _rem_ord, skip_fill_oids=_canc_old, book_fills=False)
+                    if _rel_cr > 0:
+                        _book_escrow(DATA, pilot, "released", _rel_cr)
+                    say("relocate_unwind %d buy orders (%d cr escrow) @ %s -> %s" % (len(_canc_old), _rel_cr, _cur_dock, base_id))
+            except Exception as _re:
+                say("relocate_unwind err: %s" % str(_re)[:80])
 
         ok, msg = run_goal("prepare-at-station", {"systemId": sys_id, "poiId": poi_id, "baseId": base_id, "refuel": True})
         if (not ok) and "insufficient fuel" in str(msg or "").lower():
@@ -1805,9 +1931,16 @@ def main(argv=None):
         until = started + max(2.0, minutes) * 60.0
         poll_s = max(60.0, float(policy.get("poll_interval_s") or 120))
         acted = 0
+        _last_claim_hb = time.time()
 
         while time.time() < until and not stop_requested():
             try:
+                if (time.time() - _last_claim_hb) >= 300.0:
+                    try:
+                        refresh_claim(DATA, pilot, base_id)
+                        _last_claim_hb = time.time()
+                    except Exception:
+                        pass
                 book = save_station(base_id, sys_id)
                 open_needs, reserved, catalog_vals = load_needs_and_reserves(REPO, DATA)
                 hold = get_cargo()
