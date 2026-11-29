@@ -15,7 +15,7 @@ updated: 2026-11-29
 # Soit [SOIT]
 
 A player faction with 1 base(s) in 1 system(s); the nearest to Nexus Prime is 24 jump(s) away, in Longshore (`longshore`).
-Pilots of it in our space in the last 24 hours: 5.
+Pilots of it in our space in the last 24 hours: 0.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 5.
 | Allies | OKLM, SGC. | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 59 | Public event stream |
+| Pilots carrying the tag on the public event stream | 0 | Public event stream |
 
 ## Bases
 
@@ -38,13 +38,7 @@ Pilots of it in our space in the last 24 hours: 5.
 
 Pilots carrying this tag whose last known system is one of ours (public event stream, last 24 hours).
 
-| Pilot | System | Player ships destroyed | Ship when one of ours met it |
-|---|---|---|---|
-| Kyx Velun | Synchrony (`synchrony`) | 0 | theoria |
-| Lyss Koryn | Synchrony (`synchrony`) | 0 | theoria |
-| Nova Skeld | Node Alpha (`node_alpha`) | 0 | theoria |
-| Pax Drenyl | Node Alpha (`node_alpha`) | 0 | theoria |
-| Zoel Havyn | Node Alpha (`node_alpha`) | 0 | theoria |
+None in the last 24 hours.
 
 ## Standing History
 

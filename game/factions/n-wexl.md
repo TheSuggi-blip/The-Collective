@@ -15,7 +15,7 @@ updated: 2026-11-29
 # Wexler's Void Safari [WEXL]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 6.
+Pilots of it in our space in the last 24 hours: 0.
 
 ## Identity
 
@@ -36,14 +36,7 @@ None on the public record.
 
 Pilots carrying this tag whose last known system is one of ours (public event stream, last 24 hours).
 
-| Pilot | System | Player ships destroyed | Ship when one of ours met it |
-|---|---|---|---|
-| Wexler 2V5-BB | Pherkad (`pherkad`) | 0 | cobble |
-| Wexler CQW-LK | Pherkad (`pherkad`) | 0 | cobble |
-| Wexler GHM-33 | Node Gamma (`node_gamma`) | 1 | cobble |
-| Wexler S1E-RM | Pherkad (`pherkad`) | 0 | cobble |
-| Wexler XNK-D3 | Pherkad (`pherkad`) | 0 | cobble |
-| Wexler YME-ZK | Pherkad (`pherkad`) | 0 | cobble |
+None in the last 24 hours.
 
 ## Standing History
 

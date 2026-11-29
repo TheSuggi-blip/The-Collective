@@ -38,7 +38,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Douglas Ludgate | Node Alpha (`node_alpha`) | 0 | junk_convoy |
+| Ronald Mulholland | Node Alpha (`node_alpha`) | 0 | come_along |
 
 ## Standing History
 
