@@ -33,7 +33,7 @@ Pilots of it in our space in the last 24 hours: 0.
 | Base | Kind | System | Space | Jumps from Nexus Prime | Condition |
 |---|---|---|---|---|---|
 | Conjunction Junction | station | Cloverfield (`cloverfield`) | lawless | 19 | thriving |
-| Jim Bob's Backwater Shack | station | Beid (`beid`) | lawless | 20 | operational |
+| Jim Bob's Backwater Shack | station | Beid (`beid`) | lawless | 20 | struggling |
 
 ## Pilots in Our Space
 
