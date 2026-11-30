@@ -228,8 +228,11 @@ mainly about capability, partly about OpSec. Revised rule: credentials, keys
 and secrets never leave the unit; strategy data (routes, prices, KPIs) may go
 to a vetted provider only on a paid tier whose terms exclude training on and
 retention of our data, sent from the separate decide/optimize service, never
-from a runner thread, and never posted anywhere public. Suggi decides this
-relaxation.
+from a runner thread, and never posted anywhere public.
+**Decided by Suggi 2026-11-30:** provider training on game data is acceptable
+(free tiers allowed). Credentials still never leave the unit; the Google AI
+Studio key lives in the unit's data folder outside the repo
+(`data/.secrets/`, mode 600) and is only ever read by code, never printed.
 
 **Which decision model.** Public comparisons are mostly vendor-reported or
 secondary and partly contradictory: accuracy is within a few points;
