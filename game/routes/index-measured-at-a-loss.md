@@ -12,9 +12,8 @@ A route is a task one pilot carries out by itself; its file is `game/routes/<id>
 (`BLUEPRINT.md`). The figures are what our own runs measured. Home space first, then by
 kind and name. Up: [master-index.md](master-index.md).
 
-Routes: 2.
+Routes: 1.
 
 | Route | Kind | Zone | What it is | Open to | Runs | Minutes per run | Credits per run | Credits per ship-hour | Measured |
 |---|---|---|---|---|---|---|---|---|---|
 | [buy-plasma-ammo-central-nexus](buy-plasma-ammo-central-nexus.json) | circuit | home space | Plasma ammunition for the Plasma Cannon II test: four dispersal plasma cell packs at Central Nexus | up to 1 ships, 2 pilots in all, needs plasma_cannon_ii, from 15,000 cr, while central_nexus asks 200 cr or less for dispersal_plasma_cell_pack | 2 | 8 | -630 | -4,770 | 2026-11-30 |
-| [need-melt-frontier](need-melt-frontier.json) | circuit | beyond the border, 17 jumps | Station Need: Crystal Melt at Frontier Station filled from the pilot's melt stored there, and up to 3 sold into its bid at 3,000 or more | up to 1 ships, with 4 crystal_melt stored at frontier_station | 2 | 4 | -20 | -300 | 2026-11-30 |

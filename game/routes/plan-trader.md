@@ -68,7 +68,7 @@ Kept by Mercury. Routes: 88. Ships: 96.
 | 46 | [mission-last-known-position-crimson](mission-last-known-position-crimson.json) | [Once per Pilot](index-once-per-pilot.md) | beyond the border, 21 jumps | once per pilot, up to 15 ships | all 96 |
 | 47 | [mission-filed-in-triplicate-nova](mission-filed-in-triplicate-nova.json) | [Once per Pilot](index-once-per-pilot.md) | beyond the border, 10 jumps | once per pilot, up to 40 ships | all 96 |
 | 48 | [mission-blood-forge-requisition-krynn](mission-blood-forge-requisition-krynn.json) | [Once per Pilot](index-once-per-pilot.md) | beyond the border, 20 jumps | once per pilot, up to 36 ships, empty hold | all 96 |
-| 49 | [need-melt-frontier](need-melt-frontier.json) | [Measured at a Loss](index-measured-at-a-loss.md) | beyond the border, 17 jumps | up to 1 ships, with 4 crystal_melt stored at frontier_station | all 96 |
+| 49 | [need-melt-frontier](need-melt-frontier.json) | [Tests](index-tests.md) | beyond the border, 17 jumps | up to 1 ships, with 4 crystal_melt stored at frontier_station | all 96 |
 | 50 | [need-melt-crucible](need-melt-crucible.json) | [Tests](index-tests.md) | beyond the border, 20 jumps | up to 1 ships, with 12 crystal_melt stored at the_crucible_garrison | all 96 |
 | 51 | [need-ember-gland-krynn](need-ember-gland-krynn.json) | [Tests](index-tests.md) | beyond the border, 20 jumps | up to 1 ships, with 3 ember_gland stored at crimson_war_citadel | all 96 |
 | 52 | [need-ember-gland-crucible](need-ember-gland-crucible.json) | [Tests](index-tests.md) | beyond the border, 20 jumps | up to 1 ships, with 10 ember_gland stored at crimson_war_citadel | all 96 |
