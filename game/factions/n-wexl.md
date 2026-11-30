@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Wexler's Void Safari [WEXL]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 3.
+Pilots of it in our space in the last 24 hours: 0.
 
 ## Identity
 
@@ -36,11 +36,7 @@ None on the public record.
 
 Pilots carrying this tag whose last known system is one of ours (public event stream, last 24 hours).
 
-| Pilot | System | Player ships destroyed | Ship when one of ours met it |
-|---|---|---|---|
-| Wexler 7GE-1S | Synchrony (`synchrony`) | 0 | cobble |
-| Wexler M3M-B1 | Hamal (`hamal`) | 0 | cobble |
-| Wexler ZFU-HK | The Experiment (`the_experiment`) | 0 | cobble |
+None in the last 24 hours.
 
 ## Standing History
 
