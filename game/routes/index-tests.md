@@ -12,7 +12,7 @@ A route is a task one pilot carries out by itself; its file is `game/routes/<id>
 (`BLUEPRINT.md`). The figures are what our own runs measured. Home space first, then by
 kind and name. Up: [master-index.md](master-index.md).
 
-Routes: 132.
+Routes: 133.
 
 | Route | Kind | Zone | What it is | Open to | Runs | Minutes per run | Credits per run | Credits per ship-hour | Measured |
 |---|---|---|---|---|---|---|---|---|---|
@@ -20,6 +20,7 @@ Routes: 132.
 | [bursar-null-matter-central-nexus](bursar-null-matter-central-nexus.json) | circuit | home space | Station Bursar: one resting sell order of the pilot's own null matter at central_nexus, kept at 340 (floor 300) | up to 1 ships, 1 pilots in all, with 50 null_matter stored at central_nexus | TBD | TBD | TBD | TBD | -- |
 | [bursar-null-matter-node-beta](bursar-null-matter-node-beta.json) | circuit | home space | Station Bursar: one resting sell order of the pilot's own null matter at node_beta_industrial_station, kept at 340 (floor 300) | up to 1 ships, 1 pilots in all, with 50 null_matter stored at node_beta_industrial_station | TBD | TBD | TBD | TBD | -- |
 | [bursar-null-matter-synchrony](bursar-null-matter-synchrony.json) | circuit | home space | Station Bursar: one resting sell order of the pilot's own null matter at synchrony_hub, kept at 340 (floor 300) | up to 1 ships, 1 pilots in all, with 50 null_matter stored at synchrony_hub | TBD | TBD | TBD | TBD | -- |
+| [buy-plasma-ammo-central-nexus](buy-plasma-ammo-central-nexus.json) | circuit | home space | Plasma ammunition for the Plasma Cannon II test: four dispersal plasma cell packs at Central Nexus | up to 1 ships, 2 pilots in all, needs plasma_cannon_ii, from 15,000 cr, while central_nexus asks 200 cr or less for dispersal_plasma_cell_pack | TBD | TBD | TBD | TBD | -- |
 | [carry-hydrogen-synchrony-to-experiment](carry-hydrogen-synchrony-to-experiment.json) | circuit | home space | Stored hydrogen_gas carried from synchrony_hub to the the_experiment_research_station bid at 30 cr or more | up to 1 ships, with 1 hydrogen_gas stored at synchrony_hub, while the_experiment_research_station bids 30 cr for hydrogen_gas | TBD | TBD | TBD | TBD | -- |
 | [carry-ice-experiment-nexus](carry-ice-experiment-nexus.json) | circuit | home space | Stored water ice carried from the_experiment_research_station to the Central Nexus bid (3 jumps) | up to 3 ships, with 65 water_ice stored at the_experiment_research_station, while central_nexus bids 25 cr for water_ice | TBD | TBD | TBD | TBD | -- |
 | [carry-ice-node-alpha-nexus](carry-ice-node-alpha-nexus.json) | circuit | home space | Stored water ice carried from node_alpha_processing_station to the Central Nexus bid (1 jumps) | up to 3 ships, with 65 water_ice stored at node_alpha_processing_station, while central_nexus bids 25 cr for water_ice | TBD | TBD | TBD | TBD | -- |
