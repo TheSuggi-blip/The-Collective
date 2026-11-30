@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 5.
+Pilots of it in our space in the last 24 hours: 11.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 5.
 | Allies | HLLW, OLSV | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 122 | Public event stream |
+| Pilots carrying the tag on the public event stream | 121 | Public event stream |
 
 ## Bases
 
@@ -42,11 +42,17 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 0a5266cdbbc00fe268e0948a | The Experiment (`the_experiment`) | 0 | runner |
-| 4d6f9471e894434c818786d4 | Synchrony (`synchrony`) | 0 | shard |
-| a8fcd0ebc05b0bd200499319 | Synchrony (`synchrony`) | 0 | workhorse |
-| ac55ba07be5a48456875b4ff | Node Gamma (`node_gamma`) | 0 | threshold |
-| dd23b0ca1cc14350d2b0b023 | Acubens (`acubens`) | 0 | prospect |
+| 0a5266cdbbc00fe268e0948a | Node Alpha (`node_alpha`) | 0 | runner |
+| 12e40e68ce0cb7189468fecb | Synchrony (`synchrony`) | 0 | runner |
+| 1529c444887f2a8857c3bcd5 | Node Gamma (`node_gamma`) | 0 | theoria |
+| 1db2c542aded106fb4e54a0a | Synchrony (`synchrony`) | 0 | shell_company |
+| 2d6ffeda232aa324424edb53 | Nexus Prime (`nexus_prime`) | 0 | runner |
+| 395530a76c237308aaa5b1dc | Node Beta (`node_beta`) | 0 | gas_tanker |
+| a1ef91887c35ff0652f38f4d | Node Gamma (`node_gamma`) | 0 | congregation |
+| a278e28e139d2e06c6c4d62a | Hamal (`hamal`) | 0 | prospect |
+| b7c76b18032c717a4a84f157 | Hamal (`hamal`) | 0 | prospect |
+| cdecb819d281b0409de31dce | Synchrony (`synchrony`) | 0 | runner |
+| ec43cfe9e4293184f10e08ca | The Experiment (`the_experiment`) | 0 | runner |
 
 ## Standing History
 
