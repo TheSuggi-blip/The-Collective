@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 7.
+Pilots of it in our space in the last 24 hours: 5.
 
 ## Identity
 
@@ -42,13 +42,11 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 2d6ffeda232aa324424edb53 | Nexus Prime (`nexus_prime`) | 0 | runner |
-| 4c671b9675ba73f0025d603d | The Experiment (`the_experiment`) | 0 | runner |
-| 7ae29ec97dfdbf377fe58274 | Node Beta (`node_beta`) | 0 | runner |
-| a1ef91887c35ff0652f38f4d | Node Gamma (`node_gamma`) | 0 | congregation |
-| c63bd4b0d5884bd1bd46657f | Node Gamma (`node_gamma`) | 0 | runner |
-| ddac9c7dba6b0465e059d88b | Hamal (`hamal`) | 0 | deep_survey |
-| f5736d218d41c0675a22c3d6 | Node Alpha (`node_alpha`) | 0 | shell_company |
+| 0a5266cdbbc00fe268e0948a | The Experiment (`the_experiment`) | 0 | runner |
+| 4d6f9471e894434c818786d4 | Synchrony (`synchrony`) | 0 | shard |
+| a8fcd0ebc05b0bd200499319 | Synchrony (`synchrony`) | 0 | workhorse |
+| ac55ba07be5a48456875b4ff | Node Gamma (`node_gamma`) | 0 | threshold |
+| dd23b0ca1cc14350d2b0b023 | Acubens (`acubens`) | 0 | prospect |
 
 ## Standing History
 
