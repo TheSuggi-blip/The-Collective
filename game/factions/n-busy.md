@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 33.
+Pilots of it in our space in the last 24 hours: 4.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 33.
 | Allies | BEIN, DEAD, MOON | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 580 | Public event stream |
+| Pilots carrying the tag on the public event stream | 581 | Public event stream |
 
 ## Bases
 
@@ -47,38 +47,10 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 070 | Node Gamma (`node_gamma`) | 0 | dialectic |
-| Mining Drone 021 | Node Beta (`node_beta`) | 0 | floor_price |
-| Mining Drone 030 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 032 | Node Alpha (`node_alpha`) | 0 | floor_price |
-| Mining Drone 033 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 070 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 113 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 129 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 132 | Node Alpha (`node_alpha`) | 0 | floor_price |
-| Mining Drone 153 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 156 | Node Alpha (`node_alpha`) | 0 | floor_price |
-| Mining Drone 157 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 177 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 190 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 204 | Synchrony (`synchrony`) | 0 | threshold |
-| Mining Drone 210 | Synchrony (`synchrony`) | 0 | theoria |
-| Mining Drone 211 | The Experiment (`the_experiment`) | 0 | prospect |
-| Mining Drone 215 | Node Beta (`node_beta`) | 0 | theoria |
-| Mining Drone 216 | Synchrony (`synchrony`) | 0 | prospect |
-| Mining Drone 225 | Synchrony (`synchrony`) | 0 | theoria |
-| Mining Drone 235 | Node Beta (`node_beta`) | 0 | theoria |
-| Mining Drone 238 | Synchrony (`synchrony`) | 0 | shard |
-| Mining Drone 244 | The Experiment (`the_experiment`) | 0 | threshold |
-| Mining Drone 245 | Node Gamma (`node_gamma`) | 0 | theoria |
-| Mining Drone 248 | Node Gamma (`node_gamma`) | 0 | shard |
-| Mining Drone 249 | The Experiment (`the_experiment`) | 0 | threshold |
-| Mining Drone 255 | Node Gamma (`node_gamma`) | 0 | theoria |
-| Mining Drone 260 | Node Gamma (`node_gamma`) | 0 | theoria |
-| Mining Drone 268 | Node Alpha (`node_alpha`) | 0 | shard |
-| Mining Drone 269 | Synchrony (`synchrony`) | 0 | threshold |
-
-And 3 more.
+| Combat Drone 067 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 093 | Pherkad (`pherkad`) | 1 | dialectic |
+| Combat Drone 166 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 211 | Pherkad (`pherkad`) | 0 | dialectic |
 
 ## Standing History
 
