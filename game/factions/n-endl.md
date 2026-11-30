@@ -15,7 +15,7 @@ updated: 2026-11-30
 # End of Line [ENDL]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 8 jump(s) away, in GSC-0040 (`gsc_0040`).
-Pilots of it in our space in the last 24 hours: 5.
+Pilots of it in our space in the last 24 hours: 7.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 5.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 91 | Public event stream |
+| Pilots carrying the tag on the public event stream | 90 | Public event stream |
 
 ## Bases
 
@@ -47,11 +47,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Bones | Nexus Prime (`nexus_prime`) | 0 | last_drop |
+| CLU | Synchrony (`synchrony`) | 0 | junk_convoy |
 | CombatDummy4 | Node Alpha (`node_alpha`) | 0 | junk_convoy |
-| CombatDummy8 | Synchrony (`synchrony`) | 0 | dirk |
-| HAL 9000 | Node Alpha (`node_alpha`) | 0 | capacity |
-| MrScotty | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| CombatDummy8 | Pherkad (`pherkad`) | 0 | dirk |
+| Django | Node Gamma (`node_gamma`) | 0 | junk_convoy |
+| Ferengi3 | Nexus Prime (`nexus_prime`) | 0 | junk_convoy |
+| JackSparrow | Synchrony (`synchrony`) | 141 | junk_convoy |
+| Quark | Node Gamma (`node_gamma`) | 0 | junk_convoy |
 
 ## Standing History
 

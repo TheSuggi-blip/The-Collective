@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 2.
+Pilots of it in our space in the last 24 hours: 60.
 
 ## Identity
 
@@ -47,8 +47,38 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 160 | Node Gamma (`node_gamma`) | 0 | dialectic |
-| Combat Drone 196 | Synchrony (`synchrony`) | 0 | dialectic |
+| Combat Drone 120 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 136 | Node Beta (`node_beta`) | 0 | dialectic |
+| Combat Drone 166 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 202 | Node Beta (`node_beta`) | 0 | dialectic |
+| Mining Drone 022 | Hamal (`hamal`) | 0 | cobble |
+| Mining Drone 026 | GSC-0027 (`gsc_0027`) | 0 | floor_price |
+| Mining Drone 030 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 033 | Acubens (`acubens`) | 0 | floor_price |
+| Mining Drone 034 | Acubens (`acubens`) | 0 | floor_price |
+| Mining Drone 039 | Hamal (`hamal`) | 0 | threshold |
+| Mining Drone 042 | Node Beta (`node_beta`) | 0 | floor_price |
+| Mining Drone 058 | Hamal (`hamal`) | 0 | shard |
+| Mining Drone 067 | Hamal (`hamal`) | 0 | cobble |
+| Mining Drone 068 | Hamal (`hamal`) | 0 | shard |
+| Mining Drone 073 | Hamal (`hamal`) | 0 | shard |
+| Mining Drone 090 | Hamal (`hamal`) | 0 | theoria |
+| Mining Drone 095 | Hamal (`hamal`) | 0 | theoria |
+| Mining Drone 102 | Synchrony (`synchrony`) | 0 | floor_price |
+| Mining Drone 118 | Acubens (`acubens`) | 0 | floor_price |
+| Mining Drone 125 | Hamal (`hamal`) | 0 | theoria |
+| Mining Drone 142 | Hamal (`hamal`) | 0 | cobble |
+| Mining Drone 147 | Hamal (`hamal`) | 0 | cobble |
+| Mining Drone 162 | Hamal (`hamal`) | 0 | cobble |
+| Mining Drone 175 | Hamal (`hamal`) | 0 | theoria |
+| Mining Drone 185 | Hamal (`hamal`) | 0 | theoria |
+| Mining Drone 190 | Synchrony (`synchrony`) | 0 | floor_price |
+| Mining Drone 199 | Node Alpha (`node_alpha`) | 0 | floor_price |
+| Mining Drone 204 | Synchrony (`synchrony`) | 0 | threshold |
+| Mining Drone 209 | Node Alpha (`node_alpha`) | 0 | threshold |
+| Mining Drone 214 | Pherkad (`pherkad`) | 0 | threshold |
+
+And 30 more.
 
 ## Standing History
 

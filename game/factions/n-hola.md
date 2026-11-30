@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Holographic Alliance [HOLA]
 
 A player faction with 1 base(s) in 1 system(s); the nearest to Nexus Prime is 12 jump(s) away, in Maplevale (`maplevale`).
-Pilots of it in our space in the last 24 hours: 1.
+Pilots of it in our space in the last 24 hours: 2.
 
 ## Identity
 
@@ -41,6 +41,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
 | Jenny | Nexus Prime (`nexus_prime`) | 0 | threshold |
+| Mirna | Nexus Prime (`nexus_prime`) | 0 | futures |
 
 ## Standing History
 
