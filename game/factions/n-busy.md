@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 3.
+Pilots of it in our space in the last 24 hours: 15.
 
 ## Identity
 
@@ -47,9 +47,21 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Mining Drone 072 | Node Beta (`node_beta`) | 0 | floor_price |
-| Mining Drone 212 | Node Alpha (`node_alpha`) | 0 | cobble |
-| Mining Drone 277 | Node Alpha (`node_alpha`) | 0 | cobble |
+| Combat Drone 018 | Pherkad (`pherkad`) | 0 | opus_magna |
+| Combat Drone 081 | Node Gamma (`node_gamma`) | 0 | dialectic |
+| Combat Drone 111 | Node Beta (`node_beta`) | 0 | dialectic |
+| Combat Drone 132 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 186 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 190 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 203 | Synchrony (`synchrony`) | 0 | dialectic |
+| Mining Drone 204 | Node Gamma (`node_gamma`) | 0 | threshold |
+| Mining Drone 210 | Node Gamma (`node_gamma`) | 0 | theoria |
+| Mining Drone 258 | Synchrony (`synchrony`) | 0 | shard |
+| Mining Drone 268 | Synchrony (`synchrony`) | 0 | shard |
+| Mining Drone 269 | Node Gamma (`node_gamma`) | 0 | threshold |
+| Mining Drone 281 | Node Beta (`node_beta`) | 0 | prospect |
+| Mining Drone 282 | Synchrony (`synchrony`) | 0 | cobble |
+| Mining Drone 296 | Node Beta (`node_beta`) | 0 | prospect |
 
 ## Standing History
 
