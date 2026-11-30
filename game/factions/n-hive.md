@@ -9,13 +9,13 @@ faction: Hive Swarm
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 11.
+Pilots of it in our space in the last 24 hours: 4.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 11.
 | Allies | HLLW, OLSV | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 121 | Public event stream |
+| Pilots carrying the tag on the public event stream | 120 | Public event stream |
 
 ## Bases
 
@@ -42,17 +42,10 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 000879643f8e56059852ed87 | Nexus Prime (`nexus_prime`) | 0 | runner |
-| 4011f46410f19d6243276018 | Nexus Prime (`nexus_prime`) | 0 | runner |
-| 52f91c5d19b1895274f62e71 | Hamal (`hamal`) | 0 | shard |
-| 80ec580ea701fcce02ad0a02 | Node Alpha (`node_alpha`) | 0 | runner |
-| 820203467a484fae8d55d5f7 | The Experiment (`the_experiment`) | 0 | runner |
-| 907a7ad5fc57ac61d6e57ad4 | Synchrony (`synchrony`) | 0 | runner |
-| c32239005c3b4341a6edc21e | The Experiment (`the_experiment`) | 0 | runner |
-| c63bd4b0d5884bd1bd46657f | Nexus Prime (`nexus_prime`) | 0 | runner |
-| d51354cee1a550996b1be958 | Acubens (`acubens`) | 0 | workhorse |
-| eabefb578c1ac30a8ecf90a7 | The Experiment (`the_experiment`) | 0 | runner |
-| f5ed1043e8dfe39f58ae0bc5 | Hamal (`hamal`) | 0 | shard |
+| 1529c444887f2a8857c3bcd5 | Node Gamma (`node_gamma`) | 0 | theoria |
+| 721dd9c50961cdb453bf284b | Node Alpha (`node_alpha`) | 0 | runner |
+| 9bc4e44926a5814a4dd091df | Hamal (`hamal`) | 0 | workhorse |
+| fb21ffeebed33a1f8ac75cdf | Node Beta (`node_beta`) | 0 | runner |
 
 ## Standing History
 
