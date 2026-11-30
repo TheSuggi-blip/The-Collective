@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 4.
+Pilots of it in our space in the last 24 hours: 12.
 
 ## Identity
 
@@ -43,9 +43,17 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
 | 0a5266cdbbc00fe268e0948a | Node Alpha (`node_alpha`) | 0 | runner |
-| 9b40227ca3e56fc02503c014 | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 0ef3b4dcf0fd269e9d9d3e88 | Node Beta (`node_beta`) | 0 | theoria |
+| 156157fba86d41c88caea8ab | The Experiment (`the_experiment`) | 0 | shard |
+| 2d6ffeda232aa324424edb53 | The Experiment (`the_experiment`) | 0 | runner |
+| 9bc4e44926a5814a4dd091df | Node Gamma (`node_gamma`) | 0 | workhorse |
+| c32239005c3b4341a6edc21e | Node Gamma (`node_gamma`) | 0 | runner |
+| c36d96dba034b8d254f60b2a | Pherkad (`pherkad`) | 0 | runner |
 | c77475050d36b9648e67b7fb | Synchrony (`synchrony`) | 0 | runner |
-| cb9f390ad124b910d6bb336c | Synchrony (`synchrony`) | 0 | gas_tanker |
+| d48365dfbe9d322efb4559f1 | Node Alpha (`node_alpha`) | 0 | runner |
+| ddac9c7dba6b0465e059d88b | Hamal (`hamal`) | 0 | deep_survey |
+| e039279d45eefa288b1c7717 | Synchrony (`synchrony`) | 0 | shell_company |
+| f202f17f1c83f02a54492789 | Node Beta (`node_beta`) | 0 | runner |
 
 ## Standing History
 
