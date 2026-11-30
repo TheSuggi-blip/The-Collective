@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 4.
+Pilots of it in our space in the last 24 hours: 10.
 
 ## Identity
 
@@ -47,10 +47,16 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 006 | Node Alpha (`node_alpha`) | 0 | opus_magna |
-| Combat Drone 105 | Node Beta (`node_beta`) | 0 | dialectic |
-| Combat Drone 166 | Hamal (`hamal`) | 0 | dialectic |
-| Combat Drone 196 | Synchrony (`synchrony`) | 0 | dialectic |
+| Combat Drone 128 | Node Beta (`node_beta`) | 0 | dialectic |
+| Combat Drone 132 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 190 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 193 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 211 | Node Gamma (`node_gamma`) | 0 | dialectic |
+| Mining Drone 189 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 207 | Synchrony (`synchrony`) | 0 | cobble |
+| Mining Drone 212 | Pherkad (`pherkad`) | 0 | cobble |
+| Mining Drone 237 | Node Alpha (`node_alpha`) | 0 | cobble |
+| Mining Drone 282 | Synchrony (`synchrony`) | 0 | cobble |
 
 ## Standing History
 
