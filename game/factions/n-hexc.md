@@ -9,7 +9,7 @@ faction: Hex Collective
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Hex Collective [HEXC]
@@ -50,8 +50,8 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| HexBot11 | Node Beta (`node_beta`) | 10 | premiere |
-| HexBot6 | Synchrony (`synchrony`) | 9 | premiere |
+| Liora Vessand | Nexus Prime (`nexus_prime`) | 0 | liquidity_event |
+| Mead-brewer | Synchrony (`synchrony`) | 5 | axiomata |
 | Olthoi | The Experiment (`the_experiment`) | 0 | cryogenic_survey |
 
 ## Standing History

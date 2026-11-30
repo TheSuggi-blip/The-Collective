@@ -9,7 +9,7 @@ faction: Our Lord And Savior
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # Our Lord And Savior [OLSV]
@@ -26,14 +26,14 @@ Pilots of it in our space in the last 24 hours: 0.
 | Allies | HIVE | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 215 | Public event stream |
+| Pilots carrying the tag on the public event stream | 186 | Public event stream |
 
 ## Bases
 
 | Base | Kind | System | Space | Jumps from Nexus Prime | Condition |
 |---|---|---|---|---|---|
 | OLSV Merak Bastion | outpost | Merak (`merak`) | lawless | 12 | thriving, wrecked |
-| OLSV Tidewater Citadel | station | Tidewater (`tidewater`) | lawless | 14 | operational |
+| OLSV Tidewater Citadel | station | Tidewater (`tidewater`) | lawless | 14 | operational, wrecked |
 | OLSV Mirfak Sanctum | outpost | Mirfak (`mirfak`) | lawless | 17 | thriving |
 
 ## Pilots in Our Space
