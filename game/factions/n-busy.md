@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 1.
+Pilots of it in our space in the last 24 hours: 8.
 
 ## Identity
 
@@ -47,7 +47,14 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 081 | Node Alpha (`node_alpha`) | 0 | dialectic |
+| Combat Drone 166 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 173 | Synchrony (`synchrony`) | 0 | dialectic |
+| Combat Drone 190 | Pherkad (`pherkad`) | 0 | dialectic |
+| Mining Drone 207 | Node Beta (`node_beta`) | 0 | cobble |
+| Mining Drone 212 | Synchrony (`synchrony`) | 0 | cobble |
+| Mining Drone 217 | The Experiment (`the_experiment`) | 0 | cobble |
+| Mining Drone 247 | The Experiment (`the_experiment`) | 0 | cobble |
+| Mining Drone 282 | Synchrony (`synchrony`) | 0 | cobble |
 
 ## Standing History
 
