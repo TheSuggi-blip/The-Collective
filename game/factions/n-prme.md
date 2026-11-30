@@ -42,7 +42,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 |---|---|---|---|
 | MLM-27603 | Acubens (`acubens`) | 0 | threshold |
 | MLM-39101 | The Experiment (`the_experiment`) | 0 | threshold |
-| MLM-98780 | Nexus Prime (`nexus_prime`) | 0 | bonanza_king |
+| MLM-98780 | Synchrony (`synchrony`) | 0 | bonanza_king |
 
 ## Standing History
 
