@@ -139,9 +139,8 @@ data/comms/messages.jsonl --> comms_guard.py (regex, authoritative)
   Used for Brier score / reliability curves before any gate goes live.
 - Policy file `game/decide-policy.json`: `enabled`, `provider`, `model`,
   `daily_token_cap`, thresholds. `enabled: false` is the kill switch.
-- Data minimization: send only external player text and public game facts.
-  **Never** send treasury figures, pricing math, routes, station plans or
-  internal pilot rosters to a third-party API.
+- Data minimization: see the revised data rule in section 10 (secrets never
+  leave the unit; strategy data only to a vetted no-training provider).
 
 ## 6. Provider choice
 
@@ -187,3 +186,66 @@ agreement with hand labels, latency and cost:
    first is the low-risk start).
 2. Monthly budget cap (expected spend for P1-P3 is cents per day).
 3. Approval for the 7-day shadow period before any model-driven gate acts.
+
+## 10. Addendum (2026-11-30): optimizing routes, pricing and KPIs
+
+Question from Suggi: routes, pricing and the division KPIs are where most of the
+upside is, so why keep them away from the model? Answer: the upside is real, but
+a decision model is the wrong engine for it. What the research says works:
+
+| Source | Finding | What it means for us |
+| :--- | :--- | :--- |
+| Kambhampati et al., "LLMs Can't Plan, But Can Help Planning in LLM-Modulo Frameworks" (ICML 2024) | Language models cannot reliably plan or check their own plans; they work as candidate generators inside a loop with sound external verifiers | Any model-proposed route/price/config must be scored by our own code, never trusted directly |
+| DeepMind AlphaEvolve (2025) | A generative model mutates code; automated evaluators score every variant; an evolutionary archive keeps the best. In production it found a Borg scheduling heuristic recovering ~0.7% of Google's fleet compute | Same shape fits our AutoNet heuristics (scoring, belt choice, pricing rules), with our KPI engine as the evaluator |
+| OpenEvolve / ShinkaEvolve (Sakana AI, 2025), open source | AlphaEvolve-style loops anyone can run; ShinkaEvolve cuts the number of model calls needed | Practical way to try it without building the loop from scratch |
+| OPRO, "Large Language Models as Optimizers" (DeepMind, 2023) | A model reading (candidate, score) history proposes better candidates; works for small black-box problems and prompts, weak on large numeric ones | Fine for a handful of policy knobs, not for 500-ship assignment |
+| OptiMUS (Stanford, 2024) | Models are most reliable when they *write the formal optimization model* and a MILP solver does the math (about 2x more problems solved than plain prompting) | Route assignment and the fuel network are flow/MILP problems: solver does the math, model can help write and debug the formulation |
+| Vendor docs, Jev and Gemini Decision | Not calculators; numbers and dates are read as text; questions answered independently | Cannot compare spreads, fuel costs or margins, so it cannot do the optimizing itself |
+
+**Who does what in the optimization stack:**
+1. **Exact math (deterministic):** min-cost-flow / MILP for hauler and tanker
+   assignment and the fuel network; Bayesian optimization (e.g. Optuna) to tune
+   policy knobs against the KPI objective. The objective already exists:
+   `kpi_engine.py` (operating margin, core profit/h, freshness, fuel KPIs).
+2. **Generative models as proposers (System Two, e.g. Gemini Pro/Flash):**
+   AlphaEvolve-style evolution of heuristic code and policy files, each
+   candidate scored by an evaluator before it goes near the live fleet.
+3. **Decision model as a fast critic/filter in that loop:** cheap screens on
+   candidates ("does this diff change accounting or wallet behaviour", "does this
+   config violate a written invariant"), market regime labels from features our
+   code has already turned into words ("spread widening 3 checks running,
+   book thin"), and the text triage of section 4.
+
+**Prerequisite -- an evaluator.** None of these methods works without a way to
+score a candidate. Two options, both needed eventually:
+- an offline replay simulator built from `read.db` history (books, fields,
+  runs.jsonl, fuel stock), used to screen candidates;
+- live controlled trials on one wing at a time (wing isolation, rule R22) with
+  a fixed window and the KPI engine as judge, used to confirm.
+
+**Data rule, revised.** The earlier line "never send routes or pricing math" was
+mainly about capability, partly about OpSec. Revised rule: credentials, keys
+and secrets never leave the unit; strategy data (routes, prices, KPIs) may go
+to a vetted provider only on a paid tier whose terms exclude training on and
+retention of our data, sent from the separate decide/optimize service, never
+from a runner thread, and never posted anywhere public. Suggi decides this
+relaxation.
+
+**Which decision model.** Public comparisons are mostly vendor-reported or
+secondary and partly contradictory: accuracy is within a few points;
+Gemini Decision 1 is multimodal, takes up to 1,000 questions per request and
+Google reports better calibration; Jev is faster on plain text and pinnable to
+dated snapshots on OpenRouter. Recommendation: **Gemini Decision 1 as primary**
+(same vendor and key as the generative Gemini models the optimization loop
+needs), **Jev 1.14 as the challenger** in the phase-2 benchmark; final choice by
+our own Brier score and accuracy on our labeled data, not vendor charts.
+
+**Updated rollout (adds to section 8):**
+
+| Phase | Work | Exit criterion |
+| :--- | :--- | :--- |
+| O1 | Replay evaluator from `read.db` history for one division (start with haul/fuel lanes) | Evaluator reproduces last week's realized KPI within an agreed tolerance |
+| O2 | Bayesian tuning of that division's policy knobs offline | Candidate beats current policy in replay |
+| O3 | One-wing live trial of the winning config | KPI gain holds over a fixed window vs control wings |
+| O4 | AlphaEvolve-style loop (OpenEvolve/ShinkaEvolve + Gemini) on one AutoNet heuristic, decision model as pre-filter | Evolved heuristic beats baseline in replay, then in a one-wing trial |
+| O5 | Min-cost-flow / MILP assignment for haulers and tankers (separate service; the fleet scripts are stdlib-only) | Assignment beats the current greedy dispatch in replay |
