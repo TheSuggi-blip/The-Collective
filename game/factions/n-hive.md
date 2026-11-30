@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 4.
+Pilots of it in our space in the last 24 hours: 19.
 
 ## Identity
 
@@ -42,10 +42,25 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 188cd6f1e31ebd97644f56e2 | Node Gamma (`node_gamma`) | 0 | prospect |
-| ac55ba07be5a48456875b4ff | Acubens (`acubens`) | 0 | workhorse |
-| e039279d45eefa288b1c7717 | Node Alpha (`node_alpha`) | 0 | shell_company |
-| regodock01 | Node Gamma (`node_gamma`) | 0 | shell_company |
+| 13170464db5eef0043ae9f5e | Node Beta (`node_beta`) | 0 | gas_tanker |
+| 2d6ffeda232aa324424edb53 | Node Beta (`node_beta`) | 0 | runner |
+| 395530a76c237308aaa5b1dc | Node Beta (`node_beta`) | 0 | gas_tanker |
+| 3c0f0d6a314aab433731b717 | Hamal (`hamal`) | 0 | prospect |
+| 4c671b9675ba73f0025d603d | Node Alpha (`node_alpha`) | 0 | runner |
+| 52f91c5d19b1895274f62e71 | Acubens (`acubens`) | 0 | workhorse |
+| 5766f7c87c7f84b6893abd7e | Node Alpha (`node_alpha`) | 0 | gas_tanker |
+| 6ce9fcc5d675364f5a7de638 | Acubens (`acubens`) | 0 | workhorse |
+| 7ae29ec97dfdbf377fe58274 | The Experiment (`the_experiment`) | 0 | runner |
+| 9140cf6907be68f776da37ea | Node Beta (`node_beta`) | 0 | gas_tanker |
+| a1ef91887c35ff0652f38f4d | Node Gamma (`node_gamma`) | 0 | congregation |
+| a8fcd0ebc05b0bd200499319 | Acubens (`acubens`) | 0 | workhorse |
+| c63bd4b0d5884bd1bd46657f | Node Gamma (`node_gamma`) | 0 | runner |
+| cb9f390ad124b910d6bb336c | Node Alpha (`node_alpha`) | 0 | gas_tanker |
+| cbfe6d803a8bd87c4c248852 | Node Gamma (`node_gamma`) | 0 | runner |
+| ed54a64a82f3c4f9990829ad | Node Beta (`node_beta`) | 0 | gas_tanker |
+| f4fb0d5cfa446f5ef0f33b3f | The Experiment (`the_experiment`) | 0 | runner |
+| f5736d218d41c0675a22c3d6 | Node Alpha (`node_alpha`) | 0 | shell_company |
+| fe44618c957a1a1b98a4bc3a | Synchrony (`synchrony`) | 0 | gas_tanker |
 
 ## Standing History
 
