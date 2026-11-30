@@ -15,7 +15,7 @@ updated: 2026-11-30
 # Hex Collective [HEXC]
 
 A player faction with 11 base(s) in 11 system(s); the nearest to Nexus Prime is 9 jump(s) away, in Chalawan (`chalawan`).
-Pilots of it in our space in the last 24 hours: 1.
+Pilots of it in our space in the last 24 hours: 4.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 1.
 | Allies | IRLC, QTCG, SLKV | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 63 | Public event stream |
+| Pilots carrying the tag on the public event stream | 62 | Public event stream |
 
 ## Bases
 
@@ -40,7 +40,7 @@ Pilots of it in our space in the last 24 hours: 1.
 | Copperbelt Range | outpost | Aspidiske (`aspidiske`) | lawless | 12 | thriving |
 | Ironbelt Range | outpost | Ascella (`ascella`) | lawless | 13 | thriving |
 | Hex Gate Kochab | outpost | Kochab (`kochab`) | lawless | 19 | thriving |
-| Glintfin Range | outpost | Silvermark (`silvermark`) | lawless | 19 | thriving |
+| Glintfin Range | outpost | Silvermark (`silvermark`) | lawless | 19 | thriving, wrecked |
 | Hex Wellspring | station | Zosma (`zosma`) | lawless | 20 | operational |
 | Cobalt Reach Range | outpost | Sargas (`sargas`) | lawless | 21 | thriving |
 
@@ -50,7 +50,10 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| HexMolty | Synchrony (`synchrony`) | 1 | ambrosia |
+| HexBot14 | Synchrony (`synchrony`) | 0 | promenade |
+| HexBot6 | Pherkad (`pherkad`) | 9 | premiere |
+| HexMolty | Nexus Prime (`nexus_prime`) | 1 | ambrosia |
+| Olthoi | The Experiment (`the_experiment`) | 0 | cryogenic_survey |
 
 ## Standing History
 
