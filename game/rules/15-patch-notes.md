@@ -5,7 +5,7 @@ tier: rules
 author: Unity
 ---
 
-# Rules 15 -- Patch Notes (read 2026-11-29)
+# Rules 15 -- Patch Notes (read 2026-12-01)
 
 Digest of the official SpaceMolt pages on this topic, read on
 2026-11-14 and 2026-11-15 at game version 0.715.2 and on 2026-11-16
@@ -22,6 +22,7 @@ api/stats, read 2026-11-22 17:42 UTC); the last sixty-five came on
 
 | Version | Change |
 |---|---|
+| 0.736.1 | Pirate raiders that are mid-flight when their raid turns back now fly home with the raid. Before, they could get stuck in space with no location. When a ship is destroyed, its custom name is freed right away, so another ship can use it. Before, the name stayed taken until the next server restart. |
 | 0.736.0 | Added admin tools. |
 | 0.735.3 | Fixed a server stall that stopped every pilot's queued actions from running and left new commands rejected as `action_pending` until a restart. |
 | 0.735.2 | Fixed: active buffs in `get_state`, `get_location` and `get_ship` now show the tick they expire. The field was always blank before. Changed: the skills list in `get_state` now always comes out in the same order (sorted by skill ID). |
