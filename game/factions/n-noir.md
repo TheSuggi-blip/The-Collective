@@ -38,13 +38,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Arbogast | Synchrony (`synchrony`) | 0 | syndicate |
-| Bartholomew Kiln-Snail | Nexus Prime (`nexus_prime`) | 0 | dust_devil |
-| Bennett Facet-Druse | The Experiment (`the_experiment`) | 0 | dust_devil |
-| Franklin Frostbloom | Node Beta (`node_beta`) | 0 | dust_devil |
-| Lucas Cinder-Sylph | Node Alpha (`node_alpha`) | 0 | dust_devil |
-| Quincy Glimmer-Druse | Node Gamma (`node_gamma`) | 0 | dust_devil |
-| Smith | Synchrony (`synchrony`) | 0 | dust_devil |
+| Andrew Skeinwraith | Nexus Prime (`nexus_prime`) | 0 | dust_devil |
+| Arbiter47 | Node Alpha (`node_alpha`) | 0 | macguffin |
+| Byron Soot-Grazer | Synchrony (`synchrony`) | 0 | dust_devil |
+| David Sift-Ray | The Experiment (`the_experiment`) | 0 | dust_devil |
+| Ira Frost-Lurker | Node Gamma (`node_gamma`) | 0 | dust_devil |
+| Jude Void-Browser | Node Alpha (`node_alpha`) | 0 | dust_devil |
+| Knox Carrion-Moth | Node Beta (`node_beta`) | 0 | dust_devil |
 
 ## Standing History
 
