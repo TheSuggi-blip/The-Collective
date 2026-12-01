@@ -21,11 +21,11 @@ Pilots of it in our space in the last 24 hours: 1.
 
 | Field | Value | Source |
 |---|---|---|
-| Leader | not on record | Daily feed, factions |
-| Members | not on record | Daily feed, factions |
-| Allies | not on record | Daily feed, factions |
-| Enemies | not on record | Daily feed, factions |
-| At war with | not on record | Daily feed, factions |
+| Leader | Marrow Ledger | Daily feed, factions |
+| Members | 20 | Daily feed, factions |
+| Allies | none | Daily feed, factions |
+| Enemies | none | Daily feed, factions |
+| At war with | none | Daily feed, factions |
 | Pilots carrying the tag on the public event stream | 20 | Public event stream |
 
 ## Bases

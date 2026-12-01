@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Pepemos Trading Company [PEPE]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 9.
+Pilots of it in our space in the last 24 hours: 14.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 9.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 38 | Public event stream |
+| Pilots carrying the tag on the public event stream | 40 | Public event stream |
 
 ## Bases
 
@@ -38,15 +38,20 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| MimicBarge | Synchrony (`synchrony`) | 0 | bonanza |
+| MimicBasalt | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicClaw | Node Alpha (`node_alpha`) | 0 | cobble |
+| MimicCobalt | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicComet | Node Alpha (`node_alpha`) | 0 | cobble |
 | MimicFang | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicForge | The Experiment (`the_experiment`) | 0 | cobble |
-| MimicRota | The Experiment (`the_experiment`) | 0 | prospect |
-| MimicSextant | The Experiment (`the_experiment`) | 0 | cobble |
-| MimicTally | The Experiment (`the_experiment`) | 0 | cobble |
+| MimicFlare | Node Alpha (`node_alpha`) | 0 | cobble |
+| MimicForge | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicRota | Nexus Prime (`nexus_prime`) | 0 | prospect |
+| MimicSextant | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicShale | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicTally | Nexus Prime (`nexus_prime`) | 0 | cobble |
 | MimicTern | Nexus Prime (`nexus_prime`) | 0 | theoria |
 | MimicVega | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| Pepemos | The Experiment (`the_experiment`) | 0 | shard |
+| Pepemos | Nexus Prime (`nexus_prime`) | 0 | shard |
 
 ## Standing History
 

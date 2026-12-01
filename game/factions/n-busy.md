@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 33.
+Pilots of it in our space in the last 24 hours: 18.
 
 ## Identity
 
@@ -47,38 +47,24 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 049 | Node Alpha (`node_alpha`) | 0 | axiomata |
-| Combat Drone 051 | Node Beta (`node_beta`) | 0 | axiomata |
-| Combat Drone 067 | Node Beta (`node_beta`) | 0 | dialectic |
-| Combat Drone 091 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 155 | Node Beta (`node_beta`) | 0 | dialectic |
-| Combat Drone 186 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 203 | Node Gamma (`node_gamma`) | 0 | dialectic |
-| Mining Drone 042 | Acubens (`acubens`) | 0 | floor_price |
-| Mining Drone 057 | Acubens (`acubens`) | 0 | cobble |
-| Mining Drone 074 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 087 | Acubens (`acubens`) | 0 | cobble |
-| Mining Drone 099 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 107 | Acubens (`acubens`) | 0 | cobble |
-| Mining Drone 113 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 123 | Hamal (`hamal`) | 0 | shard |
-| Mining Drone 154 | Acubens (`acubens`) | 0 | floor_price |
-| Mining Drone 156 | Acubens (`acubens`) | 0 | floor_price |
-| Mining Drone 187 | Hamal (`hamal`) | 0 | cobble |
-| Mining Drone 197 | Acubens (`acubens`) | 0 | cobble |
-| Mining Drone 202 | Acubens (`acubens`) | 0 | cobble |
+| Combat Drone 043 | Pherkad (`pherkad`) | 0 | axiomata |
+| Combat Drone 100 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 116 | The Experiment (`the_experiment`) | 0 | dialectic |
+| Combat Drone 128 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 143 | The Experiment (`the_experiment`) | 0 | dialectic |
+| Combat Drone 159 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 199 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 209 | The Experiment (`the_experiment`) | 0 | dialectic |
+| Mining Drone 026 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 062 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 082 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 203 | Synchrony (`synchrony`) | 0 | shard |
 | Mining Drone 212 | Synchrony (`synchrony`) | 0 | cobble |
-| Mining Drone 217 | Hamal (`hamal`) | 0 | cobble |
-| Mining Drone 221 | Acubens (`acubens`) | 0 | prospect |
-| Mining Drone 222 | Acubens (`acubens`) | 0 | cobble |
-| Mining Drone 227 | Acubens (`acubens`) | 0 | cobble |
-| Mining Drone 228 | Node Beta (`node_beta`) | 0 | shard |
-| Mining Drone 242 | Node Alpha (`node_alpha`) | 0 | cobble |
-| Mining Drone 248 | Node Gamma (`node_gamma`) | 0 | shard |
-| Mining Drone 257 | Acubens (`acubens`) | 0 | cobble |
-| Mining Drone 262 | Acubens (`acubens`) | 0 | cobble |
-
-And 3 more.
+| Mining Drone 232 | Synchrony (`synchrony`) | 0 | cobble |
+| Mining Drone 237 | Node Alpha (`node_alpha`) | 0 | cobble |
+| Mining Drone 248 | Pherkad (`pherkad`) | 0 | shard |
+| Mining Drone 282 | Node Beta (`node_beta`) | 0 | cobble |
+| Mining Drone 293 | Synchrony (`synchrony`) | 0 | shard |
 
 ## Standing History
 
