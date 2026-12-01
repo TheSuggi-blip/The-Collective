@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 3.
+Pilots of it in our space in the last 24 hours: 27.
 
 ## Identity
 
@@ -47,9 +47,33 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 008 | Acubens (`acubens`) | 0 | opus_magna |
-| Combat Drone 167 | Node Gamma (`node_gamma`) | 0 | dialectic |
+| Combat Drone 011 | Node Alpha (`node_alpha`) | 0 | opus_magna |
+| Combat Drone 128 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 143 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 191 | The Experiment (`the_experiment`) | 0 | dialectic |
 | Combat Drone 219 | Pherkad (`pherkad`) | 0 | dialectic |
+| Mining Drone 030 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 044 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 129 | Synchrony (`synchrony`) | 0 | floor_price |
+| Mining Drone 153 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 204 | Node Beta (`node_beta`) | 0 | threshold |
+| Mining Drone 209 | Pherkad (`pherkad`) | 0 | threshold |
+| Mining Drone 210 | Synchrony (`synchrony`) | 0 | theoria |
+| Mining Drone 214 | Pherkad (`pherkad`) | 0 | threshold |
+| Mining Drone 215 | Node Alpha (`node_alpha`) | 0 | theoria |
+| Mining Drone 223 | Node Beta (`node_beta`) | 0 | shard |
+| Mining Drone 225 | Pherkad (`pherkad`) | 0 | theoria |
+| Mining Drone 228 | Node Alpha (`node_alpha`) | 0 | shard |
+| Mining Drone 232 | Synchrony (`synchrony`) | 0 | cobble |
+| Mining Drone 234 | Node Alpha (`node_alpha`) | 0 | threshold |
+| Mining Drone 238 | Node Alpha (`node_alpha`) | 0 | shard |
+| Mining Drone 255 | Node Beta (`node_beta`) | 0 | theoria |
+| Mining Drone 258 | Node Beta (`node_beta`) | 0 | shard |
+| Mining Drone 269 | Pherkad (`pherkad`) | 0 | threshold |
+| Mining Drone 273 | Node Alpha (`node_alpha`) | 0 | shard |
+| Mining Drone 281 | Node Beta (`node_beta`) | 0 | prospect |
+| Mining Drone 282 | Node Beta (`node_beta`) | 0 | cobble |
+| Mining Drone 299 | Pherkad (`pherkad`) | 0 | threshold |
 
 ## Standing History
 

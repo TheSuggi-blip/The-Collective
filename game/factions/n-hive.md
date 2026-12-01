@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 7.
+Pilots of it in our space in the last 24 hours: 13.
 
 ## Identity
 
@@ -42,13 +42,19 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 323b4ce2bdad4743015d68fa | Hamal (`hamal`) | 0 | workhorse |
-| 6ce9fcc5d675364f5a7de638 | Hamal (`hamal`) | 0 | workhorse |
-| 7cef309f38b6626b4f94a9e9 | The Experiment (`the_experiment`) | 0 | runner |
-| a2018b529e00cded2f4e12a2 | Hamal (`hamal`) | 0 | workhorse |
-| a8fcd0ebc05b0bd200499319 | Node Gamma (`node_gamma`) | 0 | workhorse |
-| ac55ba07be5a48456875b4ff | Acubens (`acubens`) | 0 | threshold |
-| d48365dfbe9d322efb4559f1 | Node Beta (`node_beta`) | 0 | runner |
+| 12e40e68ce0cb7189468fecb | The Experiment (`the_experiment`) | 0 | runner |
+| 15d19b56cf753aee3a9bca4e | Nexus Prime (`nexus_prime`) | 0 | runner |
+| 323b4ce2bdad4743015d68fa | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 46d5bcf1ec5a30d92d1093e1 | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 7ae29ec97dfdbf377fe58274 | Node Gamma (`node_gamma`) | 0 | runner |
+| 907a7ad5fc57ac61d6e57ad4 | Synchrony (`synchrony`) | 0 | runner |
+| 9b40227ca3e56fc02503c014 | Hamal (`hamal`) | 0 | workhorse |
+| 9bc4e44926a5814a4dd091df | The Experiment (`the_experiment`) | 0 | workhorse |
+| a8fcd0ebc05b0bd200499319 | The Experiment (`the_experiment`) | 0 | workhorse |
+| cbfe6d803a8bd87c4c248852 | Node Beta (`node_beta`) | 0 | runner |
+| f8c3f4c38ee48a37ee21926b | The Experiment (`the_experiment`) | 0 | prospect |
+| fb21ffeebed33a1f8ac75cdf | Nexus Prime (`nexus_prime`) | 0 | runner |
+| regohunt01 | Node Alpha (`node_alpha`) | 0 | theoria |
 
 ## Standing History
 
