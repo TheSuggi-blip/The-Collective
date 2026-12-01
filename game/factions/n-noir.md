@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Interstellar Continental [NOIR]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 1.
+Pilots of it in our space in the last 24 hours: 7.
 
 ## Identity
 
@@ -38,7 +38,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Arbuckle | Node Alpha (`node_alpha`) | 0 | syndicate |
+| Arbiter59 | Node Beta (`node_beta`) | 0 | syndicate |
+| Calvin Nullbubble | Node Beta (`node_beta`) | 0 | dust_devil |
+| Carson | Synchrony (`synchrony`) | 0 | dust_devil |
+| Cornelius Slag-Tortoise | The Experiment (`the_experiment`) | 0 | dust_devil |
+| Knox Carrion-Moth | Node Alpha (`node_alpha`) | 0 | dust_devil |
+| Stanley | Node Gamma (`node_gamma`) | 0 | dust_devil |
+| Wyatt Pasture-Shrike | Nexus Prime (`nexus_prime`) | 0 | dust_devil |
 
 ## Standing History
 
