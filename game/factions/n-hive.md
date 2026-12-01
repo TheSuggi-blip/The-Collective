@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 10.
+Pilots of it in our space in the last 24 hours: 18.
 
 ## Identity
 
@@ -42,16 +42,24 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 0637bfdf8ba6a997093332c9 | Synchrony (`synchrony`) | 0 | shell_company |
-| 06e20fd51ea77ffedbf1db5b | Hamal (`hamal`) | 0 | workhorse |
+| 09abf314a5981e5bf682e284 | Node Gamma (`node_gamma`) | 0 | workhorse |
 | 0ef3b4dcf0fd269e9d9d3e88 | Node Beta (`node_beta`) | 0 | theoria |
-| 15d19b56cf753aee3a9bca4e | Node Alpha (`node_alpha`) | 0 | runner |
-| 6ce9fcc5d675364f5a7de638 | Node Gamma (`node_gamma`) | 0 | workhorse |
-| 7ae29ec97dfdbf377fe58274 | Synchrony (`synchrony`) | 0 | runner |
-| 820203467a484fae8d55d5f7 | Nexus Prime (`nexus_prime`) | 0 | runner |
+| 15d19b56cf753aee3a9bca4e | Nexus Prime (`nexus_prime`) | 0 | runner |
+| 188cd6f1e31ebd97644f56e2 | Acubens (`acubens`) | 0 | prospect |
+| 4d6f9471e894434c818786d4 | The Experiment (`the_experiment`) | 0 | shard |
+| 553c423820b3e6ea5f477c90 | Synchrony (`synchrony`) | 0 | runner |
+| 67194c43c43f74e1b9267ed5 | Node Beta (`node_beta`) | 0 | runner |
+| 6ce9fcc5d675364f5a7de638 | Hamal (`hamal`) | 0 | workhorse |
+| 87a68f745d07d08857891c39 | Hamal (`hamal`) | 0 | workhorse |
+| 9bc4e44926a5814a4dd091df | Node Gamma (`node_gamma`) | 0 | workhorse |
 | a1ef91887c35ff0652f38f4d | Node Beta (`node_beta`) | 0 | congregation |
-| c560f1f71312e41fa9c0f091 | Nexus Prime (`nexus_prime`) | 0 | runner |
-| f5736d218d41c0675a22c3d6 | Node Beta (`node_beta`) | 0 | shell_company |
+| a61127ef25917281a2f5af9d | Acubens (`acubens`) | 0 | theoria |
+| ac55ba07be5a48456875b4ff | Hamal (`hamal`) | 0 | threshold |
+| da05e295bb15054b8cf81384 | Hamal (`hamal`) | 0 | prospect |
+| dc61d7920d3741518f4eb8ca | Node Beta (`node_beta`) | 0 | congregation |
+| dd23b0ca1cc14350d2b0b023 | Hamal (`hamal`) | 0 | prospect |
+| f4fb0d5cfa446f5ef0f33b3f | Synchrony (`synchrony`) | 0 | runner |
+| hiver | Node Gamma (`node_gamma`) | 0 | prospect |
 
 ## Standing History
 

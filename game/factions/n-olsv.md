@@ -33,7 +33,7 @@ Pilots of it in our space in the last 24 hours: 0.
 | Base | Kind | System | Space | Jumps from Nexus Prime | Condition |
 |---|---|---|---|---|---|
 | OLSV Merak Bastion | outpost | Merak (`merak`) | lawless | 12 | thriving |
-| OLSV Tidewater Citadel | station | Tidewater (`tidewater`) | lawless | 14 | operational, wrecked |
+| OLSV Tidewater Citadel | station | Tidewater (`tidewater`) | lawless | 14 | thriving |
 | OLSV Mirfak Sanctum | outpost | Mirfak (`mirfak`) | lawless | 17 | thriving |
 
 ## Pilots in Our Space
