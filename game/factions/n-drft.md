@@ -38,7 +38,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Ronald Mulholland | Pherkad (`pherkad`) | 0 | come_along |
+| Henry Murillo | Node Beta (`node_beta`) | 0 | shell_company |
 
 ## Standing History
 
