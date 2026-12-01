@@ -9,13 +9,13 @@ faction: Driftline Survey & Salvage
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Driftline Survey & Salvage [DRFT]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 3.
+Pilots of it in our space in the last 24 hours: 1.
 
 ## Identity
 
@@ -38,9 +38,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Kathleen Trapp | Synchrony (`synchrony`) | 0 | junk_convoy |
-| Quentin Mattice | Node Alpha (`node_alpha`) | 0 | junk_convoy |
-| Sandra Coffield | Node Beta (`node_beta`) | 0 | junk_convoy |
+| Ronald Mulholland | Pherkad (`pherkad`) | 0 | come_along |
 
 ## Standing History
 
