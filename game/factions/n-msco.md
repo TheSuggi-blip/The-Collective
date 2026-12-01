@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 3.
 | Allies | not on record | Daily feed, factions |
 | Enemies | not on record | Daily feed, factions |
 | At war with | not on record | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 13 | Public event stream |
+| Pilots carrying the tag on the public event stream | 15 | Public event stream |
 
 ## Bases
 
@@ -38,9 +38,9 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Cassius Brand | Node Alpha (`node_alpha`) | 0 | gauntlet |
-| Lyra Venn | Node Beta (`node_beta`) | 0 | theoria |
-| Rhea Valdane | Nexus Prime (`nexus_prime`) | 0 | broadaxe |
+| Bram Holloway | Synchrony (`synchrony`) | 0 | dirk |
+| Ilsa Moreau | Node Alpha (`node_alpha`) | 0 | dualism |
+| Silas Wynter | The Experiment (`the_experiment`) | 0 | dirk |
 
 ## Standing History
 
