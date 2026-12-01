@@ -9,13 +9,13 @@ faction: The Black Flag
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # The Black Flag [BLCK]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 3.
+Pilots of it in our space in the last 24 hours: 1.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 3.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 16 | Public event stream |
+| Pilots carrying the tag on the public event stream | 12 | Public event stream |
 
 ## Bases
 
@@ -38,9 +38,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Grimzag Bludnob | Nexus Prime (`nexus_prime`) | 0 | shard |
 | Krak Swallo | Synchrony (`synchrony`) | 0 | threshold |
-| Stompgit Blitzgob | Synchrony (`synchrony`) | 0 | prospect |
 
 ## Standing History
 

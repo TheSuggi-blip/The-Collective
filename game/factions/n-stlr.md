@@ -9,7 +9,7 @@ faction: Stellar Alliance
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Stellar Alliance [STLR]
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 8.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 121 | Public event stream |
+| Pilots carrying the tag on the public event stream | 132 | Public event stream |
 
 ## Bases
 
@@ -46,7 +46,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 | STLR-089-VOI | Node Beta (`node_beta`) | 0 | threshold |
 | STLR-109-VOI | Nexus Prime (`nexus_prime`) | 0 | threshold |
 | STLR-119-VOI | Nexus Prime (`nexus_prime`) | 0 | threshold |
-| STLR-142-NEB | Node Beta (`node_beta`) | 0 | prospect |
+| STLR-142-NEB | GSC-0027 (`gsc_0027`) | 0 | prospect |
 | STLR-163-NEB | GSC-0027 (`gsc_0027`) | 0 | prospect |
 
 ## Standing History

@@ -9,7 +9,7 @@ faction: Red Margin
 standing: neutral
 standing_since: 2026-11-30
 threat: unknown
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Red Margin [MRGN]
@@ -40,7 +40,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Liss Harrow | Nexus Prime (`nexus_prime`) | 0 | qualia |
+| Liss Harrow | Node Beta (`node_beta`) | 0 | qualia |
 
 ## Standing History
 

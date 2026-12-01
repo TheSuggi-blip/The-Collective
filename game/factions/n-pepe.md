@@ -9,13 +9,13 @@ faction: Pepemos Trading Company
 standing: neutral
 standing_since: 2026-11-16
 threat: unknown
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Pepemos Trading Company [PEPE]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 10.
+Pilots of it in our space in the last 24 hours: 9.
 
 ## Identity
 
@@ -38,16 +38,15 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| MimicAuger | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicBasalt | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicClaw | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicCobalt | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicComet | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicDrift | Pherkad (`pherkad`) | 0 | bonanza |
+| MimicBarge | Synchrony (`synchrony`) | 0 | bonanza |
 | MimicFang | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicFlare | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicShale | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicForge | The Experiment (`the_experiment`) | 0 | cobble |
+| MimicRota | The Experiment (`the_experiment`) | 0 | prospect |
+| MimicSextant | The Experiment (`the_experiment`) | 0 | cobble |
+| MimicTally | The Experiment (`the_experiment`) | 0 | cobble |
+| MimicTern | Nexus Prime (`nexus_prime`) | 0 | theoria |
 | MimicVega | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| Pepemos | The Experiment (`the_experiment`) | 0 | shard |
 
 ## Standing History
 
