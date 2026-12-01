@@ -15,7 +15,7 @@ updated: 2026-12-01
 # End of Line [ENDL]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 8 jump(s) away, in GSC-0040 (`gsc_0040`).
-Pilots of it in our space in the last 24 hours: 3.
+Pilots of it in our space in the last 24 hours: 8.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 3.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 89 | Public event stream |
+| Pilots carrying the tag on the public event stream | 88 | Public event stream |
 
 ## Bases
 
@@ -47,9 +47,14 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Bones | Nexus Prime (`nexus_prime`) | 0 | last_drop |
-| GrandNagus | Nexus Prime (`nexus_prime`) | 0 | junk_convoy |
-| HAL 9000 | Pherkad (`pherkad`) | 0 | capacity |
+| Agent007 | Node Beta (`node_beta`) | 0 | junk_convoy |
+| Bones | Pherkad (`pherkad`) | 0 | last_drop |
+| Ferengi2 | Synchrony (`synchrony`) | 0 | frankenhauler |
+| MrKrabs | Node Alpha (`node_alpha`) | 0 | catalogue |
+| MrScotty | The Experiment (`the_experiment`) | 0 | cobble |
+| Oddjob | The Experiment (`the_experiment`) | 0 | threshold |
+| Sleepy | Node Alpha (`node_alpha`) | 1 | archimedes |
+| WALL-E | Node Alpha (`node_alpha`) | 1 | last_drop |
 
 ## Standing History
 

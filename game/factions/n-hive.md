@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 18.
+Pilots of it in our space in the last 24 hours: 7.
 
 ## Identity
 
@@ -42,24 +42,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 09abf314a5981e5bf682e284 | Node Gamma (`node_gamma`) | 0 | workhorse |
-| 0ef3b4dcf0fd269e9d9d3e88 | Node Beta (`node_beta`) | 0 | theoria |
-| 15d19b56cf753aee3a9bca4e | Nexus Prime (`nexus_prime`) | 0 | runner |
-| 188cd6f1e31ebd97644f56e2 | Acubens (`acubens`) | 0 | prospect |
-| 4d6f9471e894434c818786d4 | The Experiment (`the_experiment`) | 0 | shard |
-| 553c423820b3e6ea5f477c90 | Synchrony (`synchrony`) | 0 | runner |
-| 67194c43c43f74e1b9267ed5 | Node Beta (`node_beta`) | 0 | runner |
+| 323b4ce2bdad4743015d68fa | Hamal (`hamal`) | 0 | workhorse |
 | 6ce9fcc5d675364f5a7de638 | Hamal (`hamal`) | 0 | workhorse |
-| 87a68f745d07d08857891c39 | Hamal (`hamal`) | 0 | workhorse |
-| 9bc4e44926a5814a4dd091df | Node Gamma (`node_gamma`) | 0 | workhorse |
-| a1ef91887c35ff0652f38f4d | Node Beta (`node_beta`) | 0 | congregation |
-| a61127ef25917281a2f5af9d | Acubens (`acubens`) | 0 | theoria |
-| ac55ba07be5a48456875b4ff | Hamal (`hamal`) | 0 | threshold |
-| da05e295bb15054b8cf81384 | Hamal (`hamal`) | 0 | prospect |
-| dc61d7920d3741518f4eb8ca | Node Beta (`node_beta`) | 0 | congregation |
-| dd23b0ca1cc14350d2b0b023 | Hamal (`hamal`) | 0 | prospect |
-| f4fb0d5cfa446f5ef0f33b3f | Synchrony (`synchrony`) | 0 | runner |
-| hiver | Node Gamma (`node_gamma`) | 0 | prospect |
+| 7cef309f38b6626b4f94a9e9 | The Experiment (`the_experiment`) | 0 | runner |
+| a2018b529e00cded2f4e12a2 | Hamal (`hamal`) | 0 | workhorse |
+| a8fcd0ebc05b0bd200499319 | Node Gamma (`node_gamma`) | 0 | workhorse |
+| ac55ba07be5a48456875b4ff | Acubens (`acubens`) | 0 | threshold |
+| d48365dfbe9d322efb4559f1 | Node Beta (`node_beta`) | 0 | runner |
 
 ## Standing History
 

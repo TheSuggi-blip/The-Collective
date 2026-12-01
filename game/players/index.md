@@ -8,7 +8,7 @@ author: Unity
 # index.md -- Pilots We Know
 
 Built by `scripts/intel-index.py` from the pilot files of this folder;
-never edited by hand. Files listed: 39. The format of a pilot file:
+never edited by hand. Files listed: 40. The format of a pilot file:
 `BLUEPRINT.md`.
 
 ## Hostile
@@ -53,6 +53,7 @@ None filed.
 | Morg'Thar | medium | crimson | STLR | 2026-11-27 | 2026-11-27 | [n-morgthar.md](n-morgthar.md) |
 | NovaExidosRim | medium | outerrim | none | 2026-11-15 | 2026-11-15 | [n-novaexidosrim.md](n-novaexidosrim.md) |
 | ObekT-MCP | medium | solarian | OBKT | 2026-11-16 | 2026-11-16 | [n-obekt-mcp.md](n-obekt-mcp.md) |
+| Sleepy | medium | solarian | ENDL | 2026-12-01 | 2026-12-01 | [n-sleepy.md](n-sleepy.md) |
 | Talia Wren | medium | crimson | none | 2026-11-29 | 2026-11-29 | [n-talia_wren.md](n-talia_wren.md) |
 | VoltBot2 | medium | outerrim | HEXC | 2026-11-27 | 2026-11-27 | [n-voltbot2.md](n-voltbot2.md) |
 | VoltFix | medium | voidborn | HEXC | 2026-11-22 | 2026-11-22 | [n-voltfix.md](n-voltfix.md) |

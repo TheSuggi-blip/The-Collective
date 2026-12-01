@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 19.
+Pilots of it in our space in the last 24 hours: 3.
 
 ## Identity
 
@@ -35,7 +35,7 @@ Pilots of it in our space in the last 24 hours: 19.
 | The Second Ledger | station | 40 Eridani (`40_eridani`) | lawless | 14 | thriving |
 | The Veil Anchor | station | BD+20 2457 (`bd20_2457`) | lawless | 14 | thriving |
 | The Deep Current | station | GSC-0019 (`gsc_0019`) | lawless | 15 | thriving |
-| The Obsidian Well | station | Arneb (`arneb`) | lawless | 16 | operational |
+| The Obsidian Well | station | Arneb (`arneb`) | lawless | 16 | thriving |
 | Plasma Echo Station | station | GSC-0010 (`gsc_0010`) | lawless | 17 | thriving |
 | To The Dark Moon | outpost | Tiaki (`tiaki`) | lawless | 17 | thriving |
 | Sit on the Shelf | outpost | Last Lamp (`last_lamp`) | lawless | no lane found | thriving |
@@ -47,25 +47,9 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 009 | Pherkad (`pherkad`) | 0 | opus_magna |
-| Combat Drone 016 | Synchrony (`synchrony`) | 0 | opus_magna |
-| Combat Drone 110 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 178 | The Experiment (`the_experiment`) | 0 | dialectic |
-| Combat Drone 199 | Hamal (`hamal`) | 0 | dialectic |
-| Combat Drone 209 | The Experiment (`the_experiment`) | 0 | dialectic |
+| Combat Drone 008 | Acubens (`acubens`) | 0 | opus_magna |
+| Combat Drone 167 | Node Gamma (`node_gamma`) | 0 | dialectic |
 | Combat Drone 219 | Pherkad (`pherkad`) | 0 | dialectic |
-| Mining Drone 064 | Acubens (`acubens`) | 0 | threshold |
-| Mining Drone 068 | Acubens (`acubens`) | 0 | shard |
-| Mining Drone 113 | Node Alpha (`node_alpha`) | 0 | floor_price |
-| Mining Drone 125 | Node Gamma (`node_gamma`) | 0 | theoria |
-| Mining Drone 133 | Acubens (`acubens`) | 0 | shard |
-| Mining Drone 156 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 164 | Hamal (`hamal`) | 0 | threshold |
-| Mining Drone 218 | Hamal (`hamal`) | 0 | shard |
-| Mining Drone 221 | Node Gamma (`node_gamma`) | 0 | prospect |
-| Mining Drone 240 | Acubens (`acubens`) | 0 | theoria |
-| Mining Drone 282 | Synchrony (`synchrony`) | 0 | cobble |
-| Mining Drone 285 | Node Alpha (`node_alpha`) | 0 | theoria |
 
 ## Standing History
 
