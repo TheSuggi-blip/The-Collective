@@ -36,7 +36,7 @@ Pilots of it in our space in the last 24 hours: 0.
 | The Half Moon | station | Ross 248 (`ross_248`) | lawless | 16 | thriving |
 | Goldcrest Moon | station | Tiaki (`tiaki`) | lawless | 17 | thriving, mobile |
 | The Full Moon | station | Wealth Lane (`wealth_lane`) | lawless | 19 | thriving |
-| The Dark Moon | station | Spindown (`spindown`) | lawless | no lane found | struggling |
+| The Dark Moon | station | Spindown (`spindown`) | lawless | no lane found | thriving |
 
 ## Pilots in Our Space
 

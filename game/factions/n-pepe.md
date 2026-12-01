@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Pepemos Trading Company [PEPE]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 2.
+Pilots of it in our space in the last 24 hours: 9.
 
 ## Identity
 
@@ -38,8 +38,15 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| MimicFang | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicTern | Synchrony (`synchrony`) | 0 | theoria |
+| MimicBarge | Synchrony (`synchrony`) | 0 | bonanza |
+| MimicBasalt | The Experiment (`the_experiment`) | 0 | cobble |
+| MimicClaw | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicCobalt | The Experiment (`the_experiment`) | 0 | cobble |
+| MimicComet | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicFlare | Nexus Prime (`nexus_prime`) | 0 | cobble |
+| MimicShale | The Experiment (`the_experiment`) | 0 | cobble |
+| MimicTern | Nexus Prime (`nexus_prime`) | 0 | theoria |
+| MimicVent | Nexus Prime (`nexus_prime`) | 0 | cobble |
 
 ## Standing History
 
