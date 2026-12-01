@@ -10,11 +10,11 @@
  "far_ok": true,
  "measured": {
   "date": "2026-12-01",
-  "runs": 13494,
+  "runs": 14217,
   "minutes": 1,
   "credits_per_run": -10,
-  "cph_per_ship": -480,
+  "cph_per_ship": -380,
   "hours": 12,
-  "last_run": "2026-12-01T18:44:23Z"
+  "last_run": "2026-12-01T21:44:42Z"
  }
 }
