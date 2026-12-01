@@ -15,7 +15,7 @@ updated: 2026-12-01
 # The Kingpin Syndicate [KPIN]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 2.
+Pilots of it in our space in the last 24 hours: 3.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 2.
 | Allies | KVO6, PRME | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 4 | Public event stream |
+| Pilots carrying the tag on the public event stream | 5 | Public event stream |
 
 ## Bases
 
@@ -38,7 +38,8 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Orion Veyl | Synchrony (`synchrony`) | 0 | threshold |
+| Cassian Ironwatch | Nexus Prime (`nexus_prime`) | 0 | shard |
+| Josh Haulwright | Node Alpha (`node_alpha`) | 0 | prospect |
 | Sterling Wayfarer | Node Alpha (`node_alpha`) | 0 | prospect |
 
 ## Standing History
