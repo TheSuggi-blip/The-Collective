@@ -31,11 +31,11 @@
  },
  "measured": {
   "date": "2026-12-01",
-  "runs": 8,
-  "minutes": 20,
-  "credits_per_run": -40,
-  "cph_per_ship": -110,
+  "runs": 2,
+  "minutes": 55,
+  "credits_per_run": -60,
+  "cph_per_ship": -60,
   "hours": 12,
-  "last_run": "2026-12-01T00:19:49Z"
+  "last_run": "2026-12-01T02:37:42Z"
  }
 }
