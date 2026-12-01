@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 18.
+Pilots of it in our space in the last 24 hours: 94.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 18.
 | Allies | BEIN, DEAD, MOON | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 589 | Public event stream |
+| Pilots carrying the tag on the public event stream | 587 | Public event stream |
 
 ## Bases
 
@@ -47,24 +47,38 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 043 | Pherkad (`pherkad`) | 0 | axiomata |
-| Combat Drone 100 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 116 | The Experiment (`the_experiment`) | 0 | dialectic |
-| Combat Drone 128 | Hamal (`hamal`) | 0 | dialectic |
-| Combat Drone 143 | The Experiment (`the_experiment`) | 0 | dialectic |
-| Combat Drone 159 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 199 | Hamal (`hamal`) | 0 | dialectic |
-| Combat Drone 209 | The Experiment (`the_experiment`) | 0 | dialectic |
-| Mining Drone 026 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 062 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 082 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 203 | Synchrony (`synchrony`) | 0 | shard |
-| Mining Drone 212 | Synchrony (`synchrony`) | 0 | cobble |
-| Mining Drone 232 | Synchrony (`synchrony`) | 0 | cobble |
-| Mining Drone 237 | Node Alpha (`node_alpha`) | 0 | cobble |
-| Mining Drone 248 | Pherkad (`pherkad`) | 0 | shard |
-| Mining Drone 282 | Node Beta (`node_beta`) | 0 | cobble |
-| Mining Drone 293 | Synchrony (`synchrony`) | 0 | shard |
+| Combat Drone 014 | Pherkad (`pherkad`) | 0 | opus_magna |
+| Combat Drone 083 | Synchrony (`synchrony`) | 0 | dialectic |
+| Combat Drone 115 | Node Beta (`node_beta`) | 0 | dialectic |
+| Combat Drone 143 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 159 | Node Gamma (`node_gamma`) | 0 | dialectic |
+| Mining Drone 021 | Acubens (`acubens`) | 0 | floor_price |
+| Mining Drone 026 | Acubens (`acubens`) | 0 | floor_price |
+| Mining Drone 032 | Acubens (`acubens`) | 0 | floor_price |
+| Mining Drone 033 | Acubens (`acubens`) | 0 | floor_price |
+| Mining Drone 043 | Node Gamma (`node_gamma`) | 0 | shard |
+| Mining Drone 044 | GSC-0027 (`gsc_0027`) | 0 | floor_price |
+| Mining Drone 045 | Synchrony (`synchrony`) | 0 | theoria |
+| Mining Drone 048 | Synchrony (`synchrony`) | 0 | shard |
+| Mining Drone 053 | Node Gamma (`node_gamma`) | 0 | shard |
+| Mining Drone 055 | Synchrony (`synchrony`) | 0 | theoria |
+| Mining Drone 058 | Hamal (`hamal`) | 0 | shard |
+| Mining Drone 059 | GSC-0027 (`gsc_0027`) | 0 | floor_price |
+| Mining Drone 060 | Pherkad (`pherkad`) | 0 | theoria |
+| Mining Drone 062 | Hamal (`hamal`) | 0 | floor_price |
+| Mining Drone 064 | Synchrony (`synchrony`) | 0 | threshold |
+| Mining Drone 065 | Synchrony (`synchrony`) | 0 | theoria |
+| Mining Drone 067 | Pherkad (`pherkad`) | 0 | cobble |
+| Mining Drone 068 | Synchrony (`synchrony`) | 0 | shard |
+| Mining Drone 075 | Node Gamma (`node_gamma`) | 0 | theoria |
+| Mining Drone 076 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 078 | GSC-0027 (`gsc_0027`) | 0 | floor_price |
+| Mining Drone 079 | Hamal (`hamal`) | 0 | threshold |
+| Mining Drone 080 | Synchrony (`synchrony`) | 0 | theoria |
+| Mining Drone 082 | Hamal (`hamal`) | 0 | floor_price |
+| Mining Drone 084 | Node Alpha (`node_alpha`) | 0 | floor_price |
+
+And 64 more.
 
 ## Standing History
 
