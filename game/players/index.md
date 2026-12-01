@@ -8,7 +8,7 @@ author: Unity
 # index.md -- Pilots We Know
 
 Built by `scripts/intel-index.py` from the pilot files of this folder;
-never edited by hand. Files listed: 38. The format of a pilot file:
+never edited by hand. Files listed: 39. The format of a pilot file:
 `BLUEPRINT.md`.
 
 ## Hostile
@@ -32,6 +32,7 @@ None filed.
 | Combat Drone 012 | medium | crimson | BUSY | 2026-11-22 | 2026-11-22 | [n-combat_drone_012.md](n-combat_drone_012.md) |
 | Combat Drone 019 | medium | crimson | BUSY | 2026-11-22 | 2026-11-22 | [n-combat_drone_019.md](n-combat_drone_019.md) |
 | Combat Drone 020 | medium | crimson | BUSY | 2026-11-15 | 2026-11-15 | [n-combat_drone_020.md](n-combat_drone_020.md) |
+| Combat Drone 054 | medium | crimson | BUSY | 2026-12-01 | 2026-12-01 | [n-combat_drone_054.md](n-combat_drone_054.md) |
 | Combat Drone 093 | medium | crimson | BUSY | 2026-11-29 | 2026-11-29 | [n-combat_drone_093.md](n-combat_drone_093.md) |
 | Combat Drone 213 | medium | crimson | BUSY | 2026-11-25 | 2026-11-25 | [n-combat_drone_213.md](n-combat_drone_213.md) |
 | CombatDummy5 | medium | crimson | ENDL | 2026-11-16 | 2026-11-16 | [n-combatdummy5.md](n-combatdummy5.md) |
