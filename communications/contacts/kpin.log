@@ -4,3 +4,4 @@
 # Diplomatic outreach runs solely via game/fleet/diplomacy.py (Rule F4, O10); all other pilots hold radio silence.
 # Form: time UTC | in or out | channel | who | text
 2026-11-27 16:16 UTC | in | private | Josh Haulwright [KPIN] | (private message, 214 characters; the text is in the unit's data folder: `game/fleet/inbox.py show --to-us`)
+2026-12-01 13:02 UTC | in | private | Cassian Ironwatch [KPIN] | (private message, 216 characters; the text is in the unit's data folder: `game/fleet/inbox.py show --to-us`)
