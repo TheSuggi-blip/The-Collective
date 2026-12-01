@@ -15,7 +15,7 @@ updated: 2026-12-01
 # End of Line [ENDL]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 8 jump(s) away, in GSC-0040 (`gsc_0040`).
-Pilots of it in our space in the last 24 hours: 7.
+Pilots of it in our space in the last 24 hours: 6.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 7.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 88 | Public event stream |
+| Pilots carrying the tag on the public event stream | 86 | Public event stream |
 
 ## Bases
 
@@ -47,13 +47,12 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Agent007 | Node Gamma (`node_gamma`) | 0 | junk_convoy |
-| Bootstrap | Pherkad (`pherkad`) | 180 | shard |
-| Calculon | Node Gamma (`node_gamma`) | 0 | junk_convoy |
-| Ferengi1 | Nexus Prime (`nexus_prime`) | 1 | frankenhauler |
-| Ferengi2 | The Experiment (`the_experiment`) | 0 | frankenhauler |
-| HAL 9000 | Synchrony (`synchrony`) | 0 | capacity |
-| WALL-E | Synchrony (`synchrony`) | 1 | last_drop |
+| Bones | Node Alpha (`node_alpha`) | 0 | last_drop |
+| CombatDummy7 | Node Beta (`node_beta`) | 4 | shard |
+| ElonMusk | Nexus Prime (`nexus_prime`) | 0 | junk_convoy |
+| Ferengi4 | Node Beta (`node_beta`) | 0 | catalogue |
+| HAL 9000 | Nexus Prime (`nexus_prime`) | 0 | capacity |
+| Quark | Synchrony (`synchrony`) | 0 | junk_convoy |
 
 ## Standing History
 
