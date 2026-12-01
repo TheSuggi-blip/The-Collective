@@ -21,7 +21,7 @@ file grows with the whole fleet. How a route is written, and what is automatic:
 | [Paying Routes](index-paying-routes.md) | Work that repeats and whose runs of the last 12 hours measured above zero. | 0 | 0 | 0 | -- |
 | [Tests](index-tests.md) | Work that repeats and has no measured figure: new, or no readable run in the last 12 hours. One ship until its first RESULT line is read. | 133 | 58 | 75 | not measured yet |
 | [Fitting](index-fitting.md) | A module bought and fitted: the tool a kind of work needs. | 40 | 17 | 23 | strip-starters-trader-experiment: 14,140 cr per ship-hour |
-| [Standing Work, Reading and Waiting](index-standing-work.md) | Standing work (it trains a skill or gathers into storage and is not judged on its pay), the census and the park route: they keep every ship busy and the picture fresh. | 674 | 127 | 534 | watch-book-crescent-moon: 29,900 cr per ship-hour |
+| [Standing Work, Reading and Waiting](index-standing-work.md) | Standing work (it trains a skill or gathers into storage and is not judged on its pay), the census and the park route: they keep every ship busy and the picture fresh. | 674 | 127 | 534 | mission-old-charts-sol: 4,450 cr per ship-hour |
 | [Measured at a Loss](index-measured-at-a-loss.md) | Work that repeats and whose runs of the last 12 hours measured zero or below. | 1 | 0 | 1 | need-melt-frontier: -110 cr per ship-hour |
 | [Off](index-off.md) | Written down, not flown. | 84 | 24 | 58 | mission-market-participation-nova-terra: 12,000 cr per ship-hour |
 | All | | 1030 | 249 | 766 | |
