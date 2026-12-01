@@ -9,7 +9,7 @@ faction: Holographic Alliance
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Holographic Alliance [HOLA]
@@ -40,7 +40,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Jenny | GSC-0027 (`gsc_0027`) | 0 | threshold |
+| Jenny | Nexus Prime (`nexus_prime`) | 0 | threshold |
 
 ## Standing History
 

@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 31.
+Pilots of it in our space in the last 24 hours: 8.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 31.
 | Allies | BEIN, DEAD, MOON | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 583 | Public event stream |
+| Pilots carrying the tag on the public event stream | 582 | Public event stream |
 
 ## Bases
 
@@ -35,7 +35,7 @@ Pilots of it in our space in the last 24 hours: 31.
 | The Second Ledger | station | 40 Eridani (`40_eridani`) | lawless | 14 | thriving |
 | The Veil Anchor | station | BD+20 2457 (`bd20_2457`) | lawless | 14 | thriving |
 | The Deep Current | station | GSC-0019 (`gsc_0019`) | lawless | 15 | thriving |
-| The Obsidian Well | station | Arneb (`arneb`) | lawless | 16 | operational |
+| The Obsidian Well | station | Arneb (`arneb`) | lawless | 16 | thriving |
 | Plasma Echo Station | station | GSC-0010 (`gsc_0010`) | lawless | 17 | thriving |
 | To The Dark Moon | outpost | Tiaki (`tiaki`) | lawless | 17 | thriving |
 | Sit on the Shelf | outpost | Last Lamp (`last_lamp`) | lawless | no lane found | thriving |
@@ -47,38 +47,14 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
+| Combat Drone 013 | Node Gamma (`node_gamma`) | 0 | opus_magna |
+| Combat Drone 070 | Node Alpha (`node_alpha`) | 0 | dialectic |
+| Combat Drone 105 | Node Beta (`node_beta`) | 0 | dialectic |
+| Combat Drone 128 | Node Alpha (`node_alpha`) | 0 | dialectic |
+| Combat Drone 132 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 153 | Synchrony (`synchrony`) | 0 | dialectic |
+| Combat Drone 186 | Pherkad (`pherkad`) | 0 | dialectic |
 | Combat Drone 190 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 196 | Synchrony (`synchrony`) | 0 | dialectic |
-| Mining Drone 027 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 032 | Node Beta (`node_beta`) | 0 | floor_price |
-| Mining Drone 042 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 044 | Node Beta (`node_beta`) | 0 | floor_price |
-| Mining Drone 118 | Node Beta (`node_beta`) | 0 | floor_price |
-| Mining Drone 129 | Node Alpha (`node_alpha`) | 0 | floor_price |
-| Mining Drone 132 | Node Gamma (`node_gamma`) | 0 | floor_price |
-| Mining Drone 137 | Synchrony (`synchrony`) | 0 | cobble |
-| Mining Drone 153 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 154 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 156 | Synchrony (`synchrony`) | 0 | floor_price |
-| Mining Drone 157 | Node Beta (`node_beta`) | 0 | floor_price |
-| Mining Drone 177 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 189 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 190 | Node Alpha (`node_alpha`) | 0 | floor_price |
-| Mining Drone 199 | Pherkad (`pherkad`) | 0 | floor_price |
-| Mining Drone 204 | Node Alpha (`node_alpha`) | 0 | threshold |
-| Mining Drone 209 | Pherkad (`pherkad`) | 0 | threshold |
-| Mining Drone 214 | Node Alpha (`node_alpha`) | 0 | threshold |
-| Mining Drone 215 | Node Alpha (`node_alpha`) | 0 | theoria |
-| Mining Drone 216 | Node Alpha (`node_alpha`) | 0 | prospect |
-| Mining Drone 236 | Pherkad (`pherkad`) | 0 | prospect |
-| Mining Drone 237 | The Experiment (`the_experiment`) | 0 | cobble |
-| Mining Drone 238 | Node Beta (`node_beta`) | 0 | shard |
-| Mining Drone 244 | Pherkad (`pherkad`) | 0 | threshold |
-| Mining Drone 263 | Pherkad (`pherkad`) | 0 | shard |
-| Mining Drone 272 | Node Beta (`node_beta`) | 0 | cobble |
-| Mining Drone 282 | Node Gamma (`node_gamma`) | 0 | cobble |
-
-And 1 more.
 
 ## Standing History
 
