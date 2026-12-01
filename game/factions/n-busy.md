@@ -15,7 +15,7 @@ updated: 2026-12-01
 # Busy Being Dead [BUSY]
 
 A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 6.
+Pilots of it in our space in the last 24 hours: 14.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 6.
 | Allies | BEIN, DEAD, MOON | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 587 | Public event stream |
+| Pilots carrying the tag on the public event stream | 550 | Public event stream |
 
 ## Bases
 
@@ -47,12 +47,20 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 143 | Pherkad (`pherkad`) | 0 | dialectic |
-| Combat Drone 159 | Node Beta (`node_beta`) | 0 | dialectic |
-| Combat Drone 209 | The Experiment (`the_experiment`) | 0 | dialectic |
-| Combat Drone 219 | Pherkad (`pherkad`) | 0 | dialectic |
-| Mining Drone 033 | The Experiment (`the_experiment`) | 0 | floor_price |
-| Mining Drone 288 | Pherkad (`pherkad`) | 0 | shard |
+| Combat Drone 095 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 207 | Node Beta (`node_beta`) | 0 | dialectic |
+| Mining Drone 042 | Node Gamma (`node_gamma`) | 0 | floor_price |
+| Mining Drone 177 | Node Gamma (`node_gamma`) | 0 | floor_price |
+| Mining Drone 199 | Pherkad (`pherkad`) | 0 | floor_price |
+| Mining Drone 206 | Synchrony (`synchrony`) | 0 | prospect |
+| Mining Drone 209 | Node Beta (`node_beta`) | 0 | threshold |
+| Mining Drone 211 | Synchrony (`synchrony`) | 0 | prospect |
+| Mining Drone 214 | Node Beta (`node_beta`) | 0 | threshold |
+| Mining Drone 223 | Node Beta (`node_beta`) | 0 | shard |
+| Mining Drone 235 | Synchrony (`synchrony`) | 0 | theoria |
+| Mining Drone 236 | Node Alpha (`node_alpha`) | 0 | prospect |
+| Mining Drone 258 | Node Beta (`node_beta`) | 0 | shard |
+| Mining Drone 269 | Node Beta (`node_beta`) | 0 | threshold |
 
 ## Standing History
 
