@@ -9,13 +9,13 @@ faction: Hive Swarm
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 12.
+Pilots of it in our space in the last 24 hours: 17.
 
 ## Identity
 
@@ -42,18 +42,23 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 0a5266cdbbc00fe268e0948a | Node Alpha (`node_alpha`) | 0 | runner |
+| 000879643f8e56059852ed87 | Node Alpha (`node_alpha`) | 0 | runner |
+| 06e20fd51ea77ffedbf1db5b | Hamal (`hamal`) | 0 | workhorse |
+| 0a5266cdbbc00fe268e0948a | Nexus Prime (`nexus_prime`) | 0 | runner |
 | 0ef3b4dcf0fd269e9d9d3e88 | Node Beta (`node_beta`) | 0 | theoria |
-| 156157fba86d41c88caea8ab | The Experiment (`the_experiment`) | 0 | shard |
-| 2d6ffeda232aa324424edb53 | The Experiment (`the_experiment`) | 0 | runner |
-| 9bc4e44926a5814a4dd091df | Node Gamma (`node_gamma`) | 0 | workhorse |
-| c32239005c3b4341a6edc21e | Node Gamma (`node_gamma`) | 0 | runner |
-| c36d96dba034b8d254f60b2a | Pherkad (`pherkad`) | 0 | runner |
-| c77475050d36b9648e67b7fb | Synchrony (`synchrony`) | 0 | runner |
-| d48365dfbe9d322efb4559f1 | Node Alpha (`node_alpha`) | 0 | runner |
+| 2e98b18ea82db578f6bc9f6f | Node Gamma (`node_gamma`) | 0 | shard |
+| 3c0f0d6a314aab433731b717 | Hamal (`hamal`) | 0 | prospect |
+| 4011f46410f19d6243276018 | Nexus Prime (`nexus_prime`) | 0 | runner |
+| 636c1957c2349e4e27ec7db0 | The Experiment (`the_experiment`) | 0 | runner |
+| 6df1320cdf9860614dbd3855 | Node Alpha (`node_alpha`) | 0 | shell_company |
+| 7cef309f38b6626b4f94a9e9 | Node Gamma (`node_gamma`) | 0 | runner |
+| 80ec580ea701fcce02ad0a02 | Node Alpha (`node_alpha`) | 0 | runner |
+| 820203467a484fae8d55d5f7 | The Experiment (`the_experiment`) | 0 | runner |
+| a1ef91887c35ff0652f38f4d | Node Beta (`node_beta`) | 0 | congregation |
+| dc61d7920d3741518f4eb8ca | Node Gamma (`node_gamma`) | 0 | congregation |
+| dd23b0ca1cc14350d2b0b023 | Node Gamma (`node_gamma`) | 0 | prospect |
 | ddac9c7dba6b0465e059d88b | Hamal (`hamal`) | 0 | deep_survey |
-| e039279d45eefa288b1c7717 | Synchrony (`synchrony`) | 0 | shell_company |
-| f202f17f1c83f02a54492789 | Node Beta (`node_beta`) | 0 | runner |
+| hiver | Node Gamma (`node_gamma`) | 0 | prospect |
 
 ## Standing History
 
