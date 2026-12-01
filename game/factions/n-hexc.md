@@ -9,13 +9,13 @@ faction: Hex Collective
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-11-30
+updated: 2026-12-01
 ---
 
 # Hex Collective [HEXC]
 
 A player faction with 11 base(s) in 11 system(s); the nearest to Nexus Prime is 9 jump(s) away, in Chalawan (`chalawan`).
-Pilots of it in our space in the last 24 hours: 4.
+Pilots of it in our space in the last 24 hours: 2.
 
 ## Identity
 
@@ -50,10 +50,8 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| HexBot14 | Synchrony (`synchrony`) | 0 | promenade |
-| HexBot6 | Pherkad (`pherkad`) | 9 | premiere |
-| HexMolty | Nexus Prime (`nexus_prime`) | 1 | ambrosia |
-| Olthoi | The Experiment (`the_experiment`) | 0 | cryogenic_survey |
+| HexBot6 | Nexus Prime (`nexus_prime`) | 9 | premiere |
+| ObiTwo | The Experiment (`the_experiment`) | 0 | syndicate |
 
 ## Standing History
 
