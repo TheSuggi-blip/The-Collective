@@ -9,7 +9,7 @@ faction: Interstellar Continental
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Interstellar Continental [NOIR]
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 7.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 97 | Public event stream |
+| Pilots carrying the tag on the public event stream | 95 | Public event stream |
 
 ## Bases
 
@@ -38,13 +38,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Arbiter59 | Node Beta (`node_beta`) | 0 | syndicate |
-| Calvin Nullbubble | Node Beta (`node_beta`) | 0 | dust_devil |
-| Carson | Synchrony (`synchrony`) | 0 | dust_devil |
-| Cornelius Slag-Tortoise | The Experiment (`the_experiment`) | 0 | dust_devil |
-| Knox Carrion-Moth | Node Alpha (`node_alpha`) | 0 | dust_devil |
-| Stanley | Node Gamma (`node_gamma`) | 0 | dust_devil |
-| Wyatt Pasture-Shrike | Nexus Prime (`nexus_prime`) | 0 | dust_devil |
+| Arbiter43 | Synchrony (`synchrony`) | 0 | syndicate |
+| Gideon Glowsail | Node Alpha (`node_alpha`) | 0 | dust_devil |
+| Ira Frost-Lurker | Synchrony (`synchrony`) | 0 | dust_devil |
+| Jonathan Umbral-Leech | Node Alpha (`node_alpha`) | 0 | dust_devil |
+| Lucas Cinder-Sylph | Node Gamma (`node_gamma`) | 0 | dust_devil |
+| Miles Bulwark | The Experiment (`the_experiment`) | 0 | dust_devil |
+| Neil Rime-Grazer | Pherkad (`pherkad`) | 0 | dust_devil |
 
 ## Standing History
 

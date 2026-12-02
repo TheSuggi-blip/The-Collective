@@ -9,13 +9,13 @@ faction: Soit
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Soit [SOIT]
 
 A player faction with 1 base(s) in 1 system(s); the nearest to Nexus Prime is 24 jump(s) away, in Longshore (`longshore`).
-Pilots of it in our space in the last 24 hours: 0.
+Pilots of it in our space in the last 24 hours: 5.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 0.
 | Allies | OKLM, SGC. | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 53 | Public event stream |
+| Pilots carrying the tag on the public event stream | 54 | Public event stream |
 
 ## Bases
 
@@ -38,7 +38,13 @@ Pilots of it in our space in the last 24 hours: 0.
 
 Pilots carrying this tag whose last known system is one of ours (public event stream, last 24 hours).
 
-None in the last 24 hours.
+| Pilot | System | Player ships destroyed | Ship when one of ours met it |
+|---|---|---|---|
+| Arix Senn | Node Beta (`node_beta`) | 0 | archimedes |
+| Colos Copik | Node Alpha (`node_alpha`) | 0 | bonanza |
+| Jesus Crie | Node Beta (`node_beta`) | 0 | bonanza |
+| KellyDiote | Node Beta (`node_beta`) | 0 | bonanza |
+| Selection Naturelle | Node Beta (`node_beta`) | 0 | bonanza |
 
 ## Standing History
 
