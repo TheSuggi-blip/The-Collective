@@ -1,6 +1,8 @@
 {
   "policed_only": true,
   "exclude_strongholds": true,
+  "supply_own_hubs_in_stronghold_systems": true,
+  "own_hub_stronghold_quiet_hours": 6,
   "max_jumps_pickup": 16,
   "max_jumps_delivery": 32,
   "min_cr_per_jump": 250,
@@ -335,6 +337,9 @@
   "fuel_rescue_max_jumps": 32,
   "fuel_rescue_cells": 5,
   "fuel_rescue_max_cell_price": 150,
+  "fuel_rescue_stranded_docked": true,
+  "fuel_rescue_stranded_max_per_base": 3,
+  "fuel_rescue_stranded_max_per_run": 6,
   "allow_owned_stations_in_arb": true,
   "spine_inward_items": [
     "raw_grazer_meat",
@@ -364,5 +369,19 @@
     "plasma_gas"
   ],
   "hub_upkeep_max_fair_mult": 1.35,
-  "hub_upkeep_crit_fair_mult": 1.6
+  "hub_upkeep_crit_fair_mult": 1.6,
+  "hub_upkeep_wreck_repair_urgency": 30.0,
+  "liquidate_fair_floor_ratio": 0.72,
+  "liquidate_ask_cap_min_stations": 3,
+  "liquidate_collapsed_fair_max_cr": 10.0,
+  "liquidate_collapsed_min_base_value": 50.0,
+  "liquidate_collapsed_catalog_ratio": 0.5,
+  "liquidate_untrusted_fair_risks": [],
+  "liquidate_min_bid_age_minutes": 30,
+  "liquidate_bid_age_free_hops": 1,
+  "arb_min_bid_age_minutes": 60,
+  "arb_min_sell_vs_cost": 1.0,
+  "bid_age_exempt_damaged_npc": true,
+  "npc_repair_max_value_mult": 10.0,
+  "market_guard_note": "2026-12-02 (Trinity, market-guard package 2): liquidation floor = 0.72 x min(oracle fair, ask consensus of >= 3 stations); collapsed fair (< 10 cr, catalog >= 50) floors at 0.5 x catalog; arbitrage plans at the destination bid that has stood 60 min (moves), long liquidation trips at the bid that has stood 30 min, trips of <= 1 jump exempt; arbitrage sells on arrival only at >= 1.00 x the buy cost (was 0.92)."
 }

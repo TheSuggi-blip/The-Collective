@@ -86,6 +86,33 @@ def cmd_network(data_dir=DATA_DEFAULT, repo_root=REPO_DEFAULT, include_rivals=Tr
             else:
                 riv_rows.append(rec)
 
+    # A wrecked base of ours gives no service: station_telemetry.condition is the service-upkeep condition and reads
+    # 'thriving' through a wreck, so the wreck comes from the public station list (view our_stations), with what the
+    # store knows of the repair (damaged facilities, repair goods held). The repair bill itself is read by get_base only.
+    wrecked = {}
+    if conn is not None:
+        try:
+            for w_base, w_name, w_sys in conn.execute(
+                "SELECT base, name, system FROM our_stations WHERE COALESCE(wrecked, 0) = 1 AND base IS NOT NULL"
+            ).fetchall():
+                wrecked[str(w_base)] = {"name": w_name, "system": w_sys, "lacks": []}
+        except sqlite3.Error:
+            wrecked = {}
+        for w_base, w_rec in wrecked.items():
+            try:
+                if "faction_facilities" in tbls:
+                    dmg = [str(n or t) for n, t in conn.execute(
+                        "SELECT name, type FROM faction_facilities WHERE base = ? AND COALESCE(damaged, 0) = 1", (w_base,)).fetchall()]
+                    if dmg:
+                        w_rec["lacks"].append("damaged: " + ", ".join(dmg))
+                if "faction_storage" in tbls:
+                    held = dict(conn.execute(
+                        "SELECT item, units FROM faction_storage WHERE base = ? AND item IN ('steel_plate', 'circuit_board')", (w_base,)).fetchall())
+                    w_rec["lacks"].append("holds steel_plate %s, circuit_board %s" % (_fmt(held.get("steel_plate") or 0), _fmt(held.get("circuit_board") or 0)))
+            except sqlite3.Error:
+                pass
+            w_rec["lacks"].append("repair bill not in store")
+
     # Facility health flags (power_throttled, damaged, under_construction, arrears)
     fac_alerts = []
     if conn is not None and "faction_facilities" in tbls:
@@ -106,11 +133,16 @@ def cmd_network(data_dir=DATA_DEFAULT, repo_root=REPO_DEFAULT, include_rivals=Tr
     except Exception:
         sp = {}
 
-    lines.append("\n1. OWNED STATIONS & OUTPOSTS LIVE TELEMETRY (%d bases)" % len(own_rows))
+    lines.append("\n1. OWNED STATIONS & OUTPOSTS LIVE TELEMETRY (%d bases%s)" % (len(own_rows), (", %d WRECKED" % len(wrecked)) if wrecked else ""))
     if not own_rows:
         lines.append("  (No station_telemetry rows yet -- run `empire.py telemetry` and let store refresh)")
+    for w_base, w_rec in wrecked.items():
+        lines.append("  WRECKED: %s @ %s -- no services, no fuel until repaired (%s)" % (
+            w_rec["name"] or w_base, w_rec["system"] or "?", "; ".join(w_rec["lacks"])))
     for r in own_rows:
         bid = r["base"]
+        if bid in wrecked:
+            r = dict(r, condition="WRECKED")
         age_m = max(0, int((now - (r["t"] or now)) / 60))
         sp_s = pnl_by_base.get(bid) or {}
         venues = sp_s.get("venues") or []

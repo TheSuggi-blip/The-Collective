@@ -71,6 +71,19 @@ DEFAULT_POLICY = {
     "min_arb_bid_qty": 1,
     "liquidate_min_revenue_cr": 300,
     "home_bases": ["node_beta_industrial_station", "central_nexus", "the_experiment_research_station"],
+    # Market-guard package 2 (forensic review 2026-12-02): liquidation floor on the price oracle, phantom-bid age rule.
+    "liquidate_fair_floor_ratio": 0.72,
+    "liquidate_ask_cap_min_stations": 3,
+    "liquidate_collapsed_fair_max_cr": 10.0,
+    "liquidate_collapsed_min_base_value": 50.0,
+    "liquidate_collapsed_catalog_ratio": 0.5,
+    "liquidate_untrusted_fair_risks": [],          # oracle spoof_risk values whose fair is ignored (LOW, THIN, SINGLE_HUB)
+    "liquidate_min_bid_age_minutes": 30,
+    "liquidate_bid_age_free_hops": 1,
+    "arb_min_bid_age_minutes": 60,
+    "arb_min_sell_vs_cost": 1.0,
+    "bid_age_exempt_damaged_npc": True,
+    "npc_repair_max_value_mult": 10.0,
 }
 
 
@@ -351,6 +364,102 @@ def _owned_station_bases(data):
     return out
 
 
+# Outpost wreck-repair bill the lane already assumes (_below_repair_bill): the store holds no live bill (get_base only).
+WRECK_REPAIR_BILL = {"steel_plate": 180, "circuit_board": 45}
+
+
+def load_wrecked_own_bases(data):
+    """Base ids of our own bases that the public station list reads wrecked (read.db view our_stations).
+
+    A wrecked base gives no service at all: its bunker answers `no_fuel_source` whatever it holds."""
+    import worldcache as _wc
+    return set(_wc.cached(("haul_wrecked_own", str(data), _wc.db_sig(data)), 60.0,
+                          lambda: _load_wrecked_own_bases_uncached(data)))
+
+
+def _load_wrecked_own_bases_uncached(data):
+    out = set()
+    db = Path(data) / "store" / "read.db"
+    if not db.is_file():
+        return out
+    con = None
+    try:
+        import worldcache as _wc
+        con = _wc.ro_db(db, timeout=3.0)
+        names = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')").fetchall()}
+        rows = []
+        if "our_stations" in names:
+            try:
+                rows = con.execute("SELECT base FROM our_stations WHERE COALESCE(wrecked, 0) = 1").fetchall()
+            except sqlite3.Error:
+                rows = []
+        if not rows and {"stations", "bases"} <= names:
+            if "wrecked" in {c[1] for c in con.execute("PRAGMA table_info(stations)").fetchall()}:
+                rows = con.execute(
+                    "SELECT b.base FROM stations st JOIN bases b ON b.system = st.system AND b.name = st.name "
+                    "WHERE COALESCE(st.wrecked, 0) = 1"
+                ).fetchall()
+        for (b_id,) in rows:
+            if b_id:
+                out.add(str(b_id))
+    except sqlite3.Error:
+        pass
+    finally:
+        if con is not None:
+            con.close()
+    return out
+
+
+def recent_pirate_systems(data, hours=6.0):
+    """Systems with a pirate reading within `hours`: the readings main() adds to the stronghold set
+    (observations kind 'pirate', subject `system[:poi]`; public_battles category 'pirate')."""
+    import worldcache as _wc
+    return set(_wc.cached(("haul_pirate_recent", str(data), _wc.db_sig(data), float(hours)), 60.0,
+                          lambda: _recent_pirate_systems_uncached(data, hours)))
+
+
+def _recent_pirate_systems_uncached(data, hours):
+    out = set()
+    db = Path(data) / "store" / "read.db"
+    if not db.is_file():
+        return out
+    cut = time.time() - float(hours) * 3600.0
+    con = None
+    try:
+        import worldcache as _wc
+        con = _wc.ro_db(db, timeout=3.0)
+        tbls = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "observations" in tbls:
+            for (subj,) in con.execute("SELECT DISTINCT subject FROM observations WHERE kind = 'pirate' AND t >= ?", (cut,)).fetchall():
+                if subj:
+                    out.add(str(subj).split(":", 1)[0].strip())
+        if "public_battles" in tbls:
+            for (p_sys,) in con.execute("SELECT DISTINCT system FROM public_battles WHERE category = 'pirate' AND t >= ?", (cut,)).fetchall():
+                if p_sys:
+                    out.add(str(p_sys).strip())
+    except sqlite3.Error:
+        pass
+    finally:
+        if con is not None:
+            con.close()
+    return out
+
+
+def own_hub_supply_blocked(data, base_id, system_id, exclude_bases, policy):
+    """True when an own base may not be supplied: it or its system stands in the stronghold set and, with
+    `supply_own_hubs_in_stronghold_systems` on, a pirate was read in its system within
+    `own_hub_stronghold_quiet_hours`. A stronghold next door alone no longer cuts our own base off."""
+    sh = exclude_bases or ()
+    if str(base_id) not in sh and str(system_id) not in sh:
+        return False
+    if not policy.get("supply_own_hubs_in_stronghold_systems", True):
+        return True
+    try:
+        return str(system_id) in recent_pirate_systems(data, float(policy.get("own_hub_stronghold_quiet_hours") or 6.0))
+    except Exception:
+        return True
+
+
 def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap, avail_cash, policy, claimed_keys, has_pump=False, exclude_bases=None):
     """Find a stranded CLTV ship at fuel <= fuel_rescue_max_fuel and build a rescue plan.
 
@@ -358,6 +467,10 @@ def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_ca
       Rescuer withdraws/buys `fuel_cell`s, docks at target base, and gifts them via spacemolt_storage:deposit.
     Mode 2 (`pump_poi`): stranded ship is undocked at a real POI and rescuer carries an operational `refueling_pump`.
       Rescuer ensures tank reserve, navigates to target (system, poi), and calls refuel(target=stranded_pilot).
+    A ship docked at an own base that gives no fuel (bunker under fuelplan.owned_fuel_depots' floor, or the base
+    wrecked) is a target too when its tank does not reach the nearest working fuel station by fuelplan's reach test
+    (fuel_rescue_stranded_docked): at most fuel_rescue_stranded_max_per_base rescues at one base at a time, and
+    fuel_rescue_stranded_max_per_run such ships weighed per pick, nearest and emptiest first.
     """
     if not policy.get("fuel_rescue_enabled", True) or not cur_sys:
         return None
@@ -365,6 +478,19 @@ def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_ca
     max_j = int(policy.get("fuel_rescue_max_jumps") or 16)
     cells_q = max(2, min(int(policy.get("fuel_rescue_cells") or 5), max(2, int(hold_cap or 5))))
     max_cell_p = float(policy.get("fuel_rescue_max_cell_price") or 150.0)
+    stuck_on = bool(policy.get("fuel_rescue_stranded_docked", True))
+    stuck_per_base = max(1, int(policy.get("fuel_rescue_stranded_max_per_base") or 3))
+    stuck_per_run = max(1, int(policy.get("fuel_rescue_stranded_max_per_run") or 6))
+    try:
+        wrecked = load_wrecked_own_bases(data)
+    except Exception:
+        wrecked = set()
+    try:
+        own_hubs = load_cltv_owned_hubs(data)
+    except Exception:
+        own_hubs = {}
+    dead_bases = set()
+    stuck_rows = []
     db = Path(data) / "store" / "read.db"
     if not db.is_file():
         return None
@@ -391,6 +517,19 @@ def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_ca
             WHERE COALESCE(max_fuel, 0) >= 20 AND COALESCE(fuel, 0) <= ?
               AND LOWER(COALESCE(status, '')) != 'in_battle'
         """, (max_f,)).fetchall()
+        if stuck_on and own_hubs and lanes:
+            try:
+                working = {str(pb[1]) for pb in (fuelplan.owned_fuel_depots(data) or {}).values()}
+            except Exception:
+                working = set()
+            dead_bases = {b for b in own_hubs if b in wrecked or b not in working}
+            if dead_bases:
+                stuck_rows = [r for r in con.execute("""
+                    SELECT pilot, system, poi, docked, base, COALESCE(fuel, 0), COALESCE(max_fuel, 0), COALESCE(status, '')
+                    FROM ships
+                    WHERE COALESCE(docked, 0) = 1 AND COALESCE(max_fuel, 0) >= 20 AND COALESCE(fuel, 0) > ?
+                      AND LOWER(COALESCE(status, '')) != 'in_battle'
+                """, (max_f,)).fetchall() if str(r[4] or "") in dead_bases]
     except Exception:
         return None
     finally:
@@ -399,6 +538,46 @@ def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_ca
                 con.close()
             except Exception:
                 pass
+
+    # Docked at an own base that gives no fuel, tank short of the nearest working fuel station: stranded too.
+    stuck_frac = {}
+    if stuck_rows:
+        try:
+            import worldcache as _wc_r
+            _far_r = fuelplan.strongholds(REPO / "game")
+            # fuel_stations reads every scouting file (0.26 s measured 2026-12-02): one read per two minutes per process.
+            _all_r = _wc_r.cached(("haul_fuel_stations", str(data), _wc_r.db_sig(data)), 120.0, lambda: fuelplan.fuel_stations(data),
+                                  stale_s=_wc_r.STALE_S, family=("haul_fuel_stations", str(data)))
+            _fst_r = {s: v for s, v in (_all_r or {}).items() if s not in _far_r}
+        except Exception:
+            _fst_r = {}
+        _skip_r = set(dead_bases) | set(wrecked)
+        _claimed_at = {}
+        for r in list(rows) + list(stuck_rows):
+            if int(r[3] or 0) and ("rescue:%s" % r[0]) in claimed_keys:
+                _claimed_at[str(r[4] or "")] = _claimed_at.get(str(r[4] or ""), 0) + 1
+        _cands_r = []
+        for r in (stuck_rows if _fst_r else []):
+            s_tp, s_ts, s_tb = str(r[0] or ""), str(r[1] or ""), str(r[4] or "")
+            if not s_tp or s_tp == pilot or not s_ts or s_ts not in lanes or ("rescue:%s" % s_tp) in claimed_keys:
+                continue
+            if _claimed_at.get(s_tb, 0) >= stuck_per_base or s_tb not in base_map:
+                continue
+            if own_hub_supply_blocked(data, s_tb, s_ts, exclude_bases, policy):
+                continue
+            s_ship = read_json(Path(data) / "fleet" / "ships" / ship_file_name(s_tp), {})
+            if not isinstance(s_ship, dict) or not s_ship.get("max_fuel"):
+                s_ship = {"max_fuel": int(r[6] or 0)}
+            s_near = fuelplan.nearest_fuel(lanes, s_ts, _fst_r, skip=_skip_r)
+            if s_near is not None and not fuelplan.fuel_short(int(r[5] or 0), s_near[0], ship=s_ship):
+                continue
+            s_h = _bfs_hops(lanes, cur_sys, s_ts)
+            _cands_r.append((s_h if s_h is not None else 999, float(r[5] or 0) / float(max(1, int(r[6] or 1))), r))
+        _cands_r.sort(key=lambda c: (c[0], c[1]))
+        rows = list(rows)
+        for _h_r, s_frac, r in _cands_r[:stuck_per_run]:
+            stuck_frac[str(r[0])] = s_frac
+            rows.append(r)
 
     # Build fuel_cell policed market asks fallback
     cell_asks = []
@@ -425,8 +604,10 @@ def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_ca
         if not tp or tp == pilot or not ts:
             continue
         if exclude_bases and (ts in exclude_bases or tb in exclude_bases):
-            continue
-        if int(t_docked or 0) and tb in owned_fueled:
+            # A ship docked at an own base is reached like the base's supply (own_hub_supply_blocked).
+            if not (int(t_docked or 0) and tb in own_hubs) or own_hub_supply_blocked(data, tb, ts, exclude_bases, policy):
+                continue
+        if int(t_docked or 0) and tb in owned_fueled and tb not in wrecked:
             continue
         jk = "rescue:%s" % tp
         if jk in claimed_keys:
@@ -456,7 +637,7 @@ def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_ca
             if pick is None:
                 continue
             tot_h, src_mode, oloc, ask_p = pick
-            sc = 1000.0 / float(max(1, tot_h))
+            sc = 1000.0 / float(max(1, tot_h)) * (1.0 - 0.25 * stuck_frac.get(tp, 0.0))
             if best is None or sc > best[0]:
                 best = (sc, {
                     "job_key": jk, "mode": "gift_cells", "source_mode": src_mode,
@@ -498,6 +679,13 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
     max_age_s = float(policy.get("max_book_age_minutes") or 45) * 60.0
     max_spend = min(float(policy.get("max_buy_spend_cr") or 15000), max(0.0, float(avail_cash or 0)))
     sh_set = set(exclude_bases or ())
+    # A wrecked own base gives no fuel at all: its repair outranks every fuel job (urgency above the bunker's 10.0).
+    try:
+        wrecked_own = load_wrecked_own_bases(data)
+    except Exception:
+        wrecked_own = set()
+    wreck_urg = float(policy.get("hub_upkeep_wreck_repair_urgency") or 30.0)
+    wreck_jobs = {}
 
     can_fac = _pilot_can_withdraw_faction(data, pilot)
     stor = read_json(Path(data) / "stock" / "storage.json", {})
@@ -575,7 +763,7 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
 
     best = None
     for hub_id, hinfo in owned_hubs.items():
-        if hub_id in sh_set or hinfo["system"] in sh_set:
+        if own_hub_supply_blocked(data, hub_id, hinfo["system"], sh_set, policy):
             continue
         dloc = base_map.get(hub_id) or (hinfo["system"], hinfo["poi"], hub_id, "")
         if not dloc or not str(dloc[1] or "").strip() or str(dloc[1]) == str(hub_id):
@@ -583,6 +771,13 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
         hub_kind = hinfo.get("kind") or "outpost"
         tgts = targets_cfg.get(hub_kind) or {}
         cur_inv = fac_by_base.get(hub_id) or {}
+        _hub_wrecked = hub_id in wrecked_own
+        # Fuel put into a wrecked base's bunker stays locked until the repair: none before its repair job is claimed or done.
+        _repair_open = _hub_wrecked and any(
+            int(tgts.get(_ri) or 0) > 0 and int(cur_inv.get(_ri) or 0) < _rb
+            and not any(str(_ck).startswith("upkeep:%s:%s" % (hub_id, _ri)) for _ck in claimed_keys)
+            for _ri, _rb in WRECK_REPAIR_BILL.items()
+        )
 
 
         # Build prioritized demand list: (item_id, deficit_units, urgency, job_key, bunker_fill_bool, eff_max_pick)
@@ -590,7 +785,7 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
         _cap_here = int(bunker_cap_by_base.get(hub_id) or 0)
         btgt = min(int(bunker_tgts.get(hub_kind) or 0), _cap_here) if _cap_here > 0 else int(bunker_tgts.get(hub_kind) or 0)
         b_reorder = float(policy.get("hub_bunker_reorder_pct") or 0.98)
-        if btgt > 0 and hub_id in has_bunker_bases:
+        if btgt > 0 and hub_id in has_bunker_bases and not _repair_open:
             have_f = int(bunker_fuel_by_base.get(hub_id, cur_inv.get("fuel") or 0))
             fill_r = float(have_f) / float(btgt)
             if fill_r < b_reorder:
@@ -634,9 +829,12 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                 _station_needs_refuel
                 and ((iid == "fuel_cell" and have_here < 2100) or (iid == "steel_plate" and have_here < 850))
             )
-            if have_here >= int(round(tgt * reorder_pct)) and not _refuel_bill_short:
+            _wreck_fix = _hub_wrecked and iid in WRECK_REPAIR_BILL and have_here < WRECK_REPAIR_BILL[iid]
+            if have_here >= int(round(tgt * reorder_pct)) and not _refuel_bill_short and not _wreck_fix:
                 continue
             deficit = max(1, tgt - have_here)
+            if _wreck_fix:
+                deficit = max(deficit, WRECK_REPAIR_BILL[iid] - have_here)
             # Outpost wreck-repair readiness guard (UNCHANGED): full self-repair bill is 180 steel_plate + 45 circuit_board.
             _below_repair_bill = (
                 hub_kind == "outpost"
@@ -660,7 +858,10 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                     break
             if not jkey:
                 continue
-            if _refuel_bill_short:
+            if _wreck_fix:
+                wreck_jobs[jkey] = WRECK_REPAIR_BILL[iid] - have_here
+                urgency = wreck_urg
+            elif _refuel_bill_short:
                 urgency = 9.0 if iid == "fuel_cell" else 7.5
             elif _below_repair_bill:
                 urgency = 1.15
@@ -678,6 +879,9 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
             # Keep steady fuel_cell trickles flowing (10+ cells) to top outpost bunkers continuously
             lot_floor = 10 if iid in ("fuel_cell", "circuit_board") else 20
             min_lot = min(deficit, int(hold_cap), lot_floor)
+            if jkey in wreck_jobs:
+                # A wreck repair lacking 5 units must find a 5-unit source: the lot is the shortfall, at most 5.
+                min_lot = max(1, min(wreck_jobs[jkey], int(hold_cap), 5))
             # Local bunker conversion: if this outpost ALREADY holds >=15 fuel_cell in faction_storage AND pilot can withdraw,
             # convert directly into its fuel bunker at 0 jumps!
             if bunker_fill and can_fac and iid == "fuel_cell" and int(cur_inv.get("fuel_cell") or 0) >= 15:
@@ -699,13 +903,22 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
             _upk_srcs = (("faction", fac_by_base), ("self", self_by_base)) if can_fac else (("self", self_by_base),)
             for src_t, src_map in _upk_srcs:
                 for sb_id, sitems in src_map.items():
-                    if sb_id in owned_hubs or sb_id in sh_set or sb_id not in base_map:
+                    # A wreck repair may draw on another own hub's faction storage that is not wrecked itself and
+                    # keeps its own repair bill (WRECK_REPAIR_BILL) after the withdrawal.
+                    _own_src = sb_id in owned_hubs
+                    if _own_src and not (jkey in wreck_jobs and src_t == "faction" and sb_id != hub_id and sb_id not in wrecked_own):
+                        continue
+                    if sb_id not in base_map or (sb_id in sh_set and not _own_src):
                         continue
                     sq = int((sitems or {}).get(iid) or 0)
+                    if _own_src:
+                        sq = max(0, sq - int(WRECK_REPAIR_BILL.get(iid) or 0))
+                        if own_hub_supply_blocked(data, sb_id, base_map[sb_id][0], sh_set, policy):
+                            continue
                     if sq < min_lot:
                         continue
                     oloc = base_map[sb_id]
-                    if policy.get("policed_only", True) and not oloc[3]:
+                    if policy.get("policed_only", True) and not oloc[3] and not _own_src:
                         continue
                     _hg = fuelplan.load_gates(data, max_toll=int(policy.get("max_gate_toll_cr") or 500)) if policy.get("use_jumpgates", True) else {}
                     _hcpj = float(policy.get("gate_cr_per_jump") or 120.0)
@@ -1065,8 +1278,12 @@ def active_claimed_pilots(data, ttl_s=2400, now_t=None):
             if isinstance(v, dict) and v.get("pilot") and (now_t - float(v.get("at") or 0)) < ttl_s}
 
 
-def assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed_keys, now_t=None, exclude_bases=None, fair_prices=None, cltv_buy_keys=None, owned_bases=None):
-    """Global greedy 1-to-1 optimal matcher across available haulers and fresh arbitrage spreads."""
+def assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed_keys, now_t=None, exclude_bases=None, fair_prices=None, cltv_buy_keys=None, owned_bases=None, bid_hist=None, base_values=None):
+    """Global greedy 1-to-1 optimal matcher across available haulers and fresh arbitrage spreads.
+
+    With `bid_hist` (_load_bid_history) every destination bid is planned at the price that has stood
+    arb_min_bid_age_minutes (phantom-bid rule, forensic review 2026-12-02: 161 of 173 vanished destination bids were
+    under 60 minutes old at dispatch); without it the rule is off, as before."""
     now_t = time.time() if now_t is None else float(now_t)
     if not peers:
         return {}
@@ -1122,17 +1339,26 @@ def assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed
             hop_cache[k] = _bfs_hops(lanes, a, b) if (a and b and lanes) else (0 if a == b else 1)
         return hop_cache[k]
 
+    arb_age_s = _pol(policy, "arb_min_bid_age_minutes") * 60.0 if bid_hist is not None else 0.0
     for iid, entries in by_item.items():
         asks = [e for e in entries if e[2] > 0 and e[3] > 0]
         bids = [e for e in entries if e[4] > 0 and e[5] > 0]
         if not asks or not bids:
             continue
         _fp_i = (fair_prices or {}).get(iid)
+        _aged_i, _bv_i = {}, float((base_values or {}).get(iid) or 0.0)
         for ab, aloc, ask_p, ask_q, _, _ in asks:
             unit_cost = ask_p * 1.05
             for bb, bloc, _, _, bid_p, bid_q in bids:
                 if ab == bb or bid_q < min_bid_qty or bid_p < ask_p * (1.0 + min_margin) or bid_p <= unit_cost:
                     continue
+                if arb_age_s > 0:
+                    # Phantom-bid rule: plan at the price this destination bid has held for arb_min_bid_age_minutes.
+                    if bb not in _aged_i:
+                        _aged_i[bb] = _aged_bid(bid_hist, bb, iid, bid_p, arb_age_s, now_t, _bv_i, policy)
+                    bid_p = _aged_i[bb]
+                    if bid_p < ask_p * (1.0 + min_margin) or bid_p <= unit_cost:
+                        continue
                 if isinstance(cltv_buy_keys, dict):
                     _cq = int(cltv_buy_keys.get((bb, iid), 0))
                     _net_bq = max(0, int(bid_q) - _cq)
@@ -1383,8 +1609,9 @@ def pick_freight_contract(entries, cur_sys, base_map, lanes, policy, avail_cash,
     return best[1] if best else None
 
 
-def pick_arbitrage_job(books_rows, base_map, lanes, cur_sys, hold_cap, avail_cash, policy, claimed_keys, now_t=None, exclude_bases=None, fair_prices=None, cltv_buy_keys=None, data_dir=None):
-    """Pure selector: returns best safe fresh cross-station arbitrage job dict or None."""
+def pick_arbitrage_job(books_rows, base_map, lanes, cur_sys, hold_cap, avail_cash, policy, claimed_keys, now_t=None, exclude_bases=None, fair_prices=None, cltv_buy_keys=None, data_dir=None, bid_hist=None, base_values=None):
+    """Pure selector: returns best safe fresh cross-station arbitrage job dict or None (phantom-bid rule as in
+    assign_optimal_arbitrage when `bid_hist` is given)."""
     now_t = time.time() if now_t is None else now_t
     policed = bool(policy.get("policed_only", True))
     max_pick = int(policy.get("max_jumps_pickup") or 12)
@@ -1417,16 +1644,24 @@ def pick_arbitrage_job(books_rows, base_map, lanes, cur_sys, hold_cap, avail_cas
                                             float(r.get("bid") or 0), int(r.get("bid_qty") or 0)))
 
     best = None
+    arb_age_s = _pol(policy, "arb_min_bid_age_minutes") * 60.0 if bid_hist is not None else 0.0
     for iid, entries in by_item.items():
         asks = [e for e in entries if e[2] > 0 and e[3] > 0]
         bids = [e for e in entries if e[4] > 0 and e[5] > 0]
         if not asks or not bids:
             continue
         _fp_i = (fair_prices or {}).get(iid)
+        _aged_i, _bv_i = {}, float((base_values or {}).get(iid) or 0.0)
         for ab, aloc, ask_p, ask_q, _, _ in asks:
             for bb, bloc, _, _, bid_p, bid_q in bids:
                 if ab == bb or bid_q < min_bid_qty or bid_p < ask_p * (1.0 + min_margin):
                     continue
+                if arb_age_s > 0:
+                    if bb not in _aged_i:
+                        _aged_i[bb] = _aged_bid(bid_hist, bb, iid, bid_p, arb_age_s, now_t, _bv_i, policy)
+                    bid_p = _aged_i[bb]
+                    if bid_p < ask_p * (1.0 + min_margin):
+                        continue
                 if isinstance(cltv_buy_keys, dict):
                     _cq = int(cltv_buy_keys.get((bb, iid), 0))
                     _net_bq = max(0, int(bid_q) - _cq)
@@ -1531,6 +1766,179 @@ def _load_books_uncached(data):
     finally:
         if con is not None:
             con.close()
+
+
+def _pol(policy, key):
+    """A numeric policy setting: the policy's own value when it names one (an explicit 0 included), else the default."""
+    v = (policy or {}).get(key)
+    if v is None:
+        v = DEFAULT_POLICY.get(key)
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return float(DEFAULT_POLICY.get(key) or 0.0)
+
+
+def _oracle_fair_map(data):
+    """{item: oracle record} of data/fleet/price_oracle.json through market_guard.read_price_oracle (read-only: it never
+    writes the oracle), shared process-wide and read again when the file changes; {} when it cannot be read."""
+    if not data:
+        return {}
+    try:
+        import market_guard as _mg_o
+        import worldcache as _wc_o
+        op = Path(data) / "fleet" / "price_oracle.json"
+        return _wc_o.cached(("haul_oracle_fair", str(data), _wc_o.file_sig(op)), 30.0,
+                            lambda: dict(_mg_o.read_price_oracle(data) or {}))
+    except Exception:
+        return {}
+
+
+def _load_item_base_values(data):
+    """{item: catalog base_value} from read.db `items` (the catalog changes with a game release: kept 10 minutes)."""
+    import worldcache as _wc
+    return _wc.cached(("haul_item_base_values", str(data)), 600.0, lambda: _load_item_base_values_uncached(data),
+                      stale_s=_wc.STALE_S, family=("haul_item_base_values", str(data)))
+
+
+def _load_item_base_values_uncached(data):
+    out = {}
+    db = Path(data) / "store" / "read.db"
+    if not db.is_file():
+        return out
+    con = None
+    try:
+        import worldcache as _wc
+        con = _wc.ro_db(db, timeout=3.0)
+        for iid, bv in con.execute("SELECT id, base_value FROM items WHERE base_value > 0").fetchall():
+            if iid:
+                out[str(iid)] = float(bv or 0)
+    except sqlite3.Error:
+        pass
+    finally:
+        if con is not None:
+            con.close()
+    return out
+
+
+def _liq_floor(fair_rec, base_value, spot_vwm, policy):
+    """(floor_cr, why, ref_fair): the lowest bid a surplus liquidation may sell `fair_rec`'s item into.
+
+    The reference is the price oracle's fair_price (TWAP-collared, cross-station), capped by the multi-hub ask
+    consensus `ask_ref` when at least `liquidate_ask_cap_min_stations` stations ask (nobody pays more than many sellers
+    ask; a thin bid-side fair such as crystal_melt's stays anchored by its asks). Floor = liquidate_fair_floor_ratio x
+    reference. A fair that collapsed to penny bids (under liquidate_collapsed_fair_max_cr while the catalog base value
+    is liquidate_collapsed_min_base_value or more), or an item with no trusted fair and such a catalog value, is not
+    sold under liquidate_collapsed_catalog_ratio x the catalog value: stock costs nothing to hold, a 2 cr sale cannot be
+    undone. With no oracle entry (older than a day, or never seen) the live cross-station median of the books stands
+    in, under the old rule (0.70 x it when it is 20 cr or more) and the same collapsed-catalog guard; with neither, an
+    item of such a catalog value keeps the catalog guard and any other has no floor."""
+    ratio = _pol(policy, "liquidate_fair_floor_ratio")
+    coll_max = _pol(policy, "liquidate_collapsed_fair_max_cr")
+    coll_base = _pol(policy, "liquidate_collapsed_min_base_value")
+    coll_ratio = _pol(policy, "liquidate_collapsed_catalog_ratio")
+    ask_min_n = int(_pol(policy, "liquidate_ask_cap_min_stations"))
+    untrusted = (policy or {}).get("liquidate_untrusted_fair_risks")
+    untrusted = set(str(x) for x in (untrusted if isinstance(untrusted, list) else DEFAULT_POLICY["liquidate_untrusted_fair_risks"]))
+    rec = fair_rec if isinstance(fair_rec, dict) else {}
+    fp = float(rec.get("fair_price") or 0.0)
+    if str(rec.get("spoof_risk") or "") in untrusted:
+        fp = 0.0
+    from_spot = fp <= 0.0
+    if from_spot:
+        fp = max(0.0, float(spot_vwm or 0.0))
+    bv = float(base_value or 0.0)
+    if bv >= coll_base > 0.0 and fp < coll_max:
+        return coll_ratio * bv, ("collapsed" if fp > 0.0 else "no_fair_catalog"), fp
+    if from_spot:
+        return ((0.70 * fp, "spot", fp) if fp >= 20.0 else (0.0, "none", fp))
+    ref = fp
+    why = "fair"
+    ar = float(rec.get("ask_ref") or 0.0)
+    if 0.0 < ar < ref and int(rec.get("ask_stations") or 0) >= ask_min_n:
+        ref, why = ar, "fair_askcap"
+    return ratio * ref, why, fp
+
+
+BID_HIST_WINDOW_S = 6 * 3600
+
+
+def _load_bid_history(data):
+    """The best-bid changes per (base, item) of the last BID_HIST_WINDOW_S from read.db `moves` (ledger.py writes one
+    row whenever a read book's best bid or ask changed), each key led by its last change before the window: computed
+    once per store copy and shared process-wide (worldcache), so no ship scans `moves`. None when it cannot be read."""
+    import worldcache as _wc
+    return _wc.cached(("haul_bid_hist", str(data), _wc.db_sig(data)), 300.0, lambda: _load_bid_history_uncached(data),
+                      stale_s=_wc.STALE_S, family=("haul_bid_hist", str(data)))
+
+
+def _load_bid_history_uncached(data, now_t=None):
+    db = Path(data) / "store" / "read.db"
+    if not db.is_file():
+        return None
+    now_t = time.time() if now_t is None else float(now_t)
+    w0 = int(now_t - BID_HIST_WINDOW_S)
+    con = None
+    try:
+        import worldcache as _wc
+        con = _wc.ro_db(db, timeout=3.0)
+        tbls = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        if "moves" not in tbls:
+            return None
+        rows = {}
+        latest = 0
+        for b_id, iid, t, bid in con.execute("SELECT base, item, t, bid FROM moves WHERE t >= ? ORDER BY t", (w0,)):
+            rows.setdefault((b_id, iid), []).append((int(t or 0), float(bid or 0.0)))
+            latest = max(latest, int(t or 0))
+        # The bid each changed key had when the window opened: one primary-key seek per key (a GROUP BY over the whole
+        # table fetched every older row and took 5-8 s on the store copy, measured 2026-12-02).
+        for (b_id, iid), seq in rows.items():
+            prev = con.execute("SELECT t, bid FROM moves WHERE base = ? AND item = ? AND t < ? ORDER BY t DESC LIMIT 1", (b_id, iid, w0)).fetchone()
+            if prev:
+                seq.insert(0, (int(prev[0] or 0), float(prev[1] or 0.0)))
+        npc_damaged = set()
+        if {"stations", "places"} <= tbls:
+            bases_by_sys = {}
+            for s_id, b_id, nm in con.execute("SELECT system, base, COALESCE(name, '') FROM places WHERE COALESCE(base, '') != ''"):
+                bases_by_sys.setdefault(str(s_id), {})[str(b_id)] = str(nm or "").strip().lower()
+            for s_id, nm in con.execute("SELECT system, COALESCE(name, '') FROM stations WHERE COALESCE(tag, '') = '' AND (COALESCE(wrecked, 0) = 1 OR condition IN ('struggling', 'critical'))"):
+                cand = bases_by_sys.get(str(s_id)) or {}
+                named = [b for b, pn in cand.items() if pn and pn == str(nm or "").strip().lower()]
+                npc_damaged.update(named or (list(cand) if len(cand) == 1 else []))
+        return {"w0": w0, "latest": latest, "rows": {(str(k[0]), str(k[1])): tuple(v) for k, v in rows.items()},
+                "npc_damaged": frozenset(npc_damaged)}
+    except sqlite3.Error:
+        return None
+    finally:
+        if con is not None:
+            con.close()
+
+
+def _aged_bid(hist, base, item, cur_bid, min_age_s, now_t, base_value=0.0, policy=None):
+    """The highest price at which a bid of `base` for `item` has stood for `min_age_s` (at most `cur_bid`, the book's
+    bid now): the lowest best bid our reads saw from `min_age_s` ago to now, the bid in force then included. 0.0 when
+    the history cannot vouch for it (every change we hold is younger, so the earlier bid is unknown); `cur_bid` when the
+    rule is off, no history could be read (the old behaviour), the key never changed in the store's `moves` (a bid
+    standing longer than the store keeps), or the station is a damaged NPC station whose repair buyer legitimately
+    bids up to npc_repair_max_value_mult x the item's catalog value (stations.condition/wrecked; its material bill is
+    not stored, so the whole station counts)."""
+    cur = float(cur_bid or 0.0)
+    if min_age_s <= 0 or cur <= 0.0 or not isinstance(hist, dict):
+        return cur
+    if base in (hist.get("npc_damaged") or ()) and bool((policy or {}).get("bid_age_exempt_damaged_npc", DEFAULT_POLICY["bid_age_exempt_damaged_npc"])):
+        bv = float(base_value or 0.0)
+        if bv > 0.0 and cur <= bv * _pol(policy, "npc_repair_max_value_mult"):
+            return cur
+    seq = (hist.get("rows") or {}).get((str(base), str(item)))
+    if not seq:
+        return cur
+    cut = float(now_t) - min(float(min_age_s), float(BID_HIST_WINDOW_S))
+    lo = cur
+    for t, b in reversed(seq):
+        lo = min(lo, b)
+        if t <= cut:
+            return max(0.0, lo)
+    return 0.0
 
 
 def _storage_stations(entry):
@@ -1998,8 +2406,15 @@ def _pick_internal_supply(data, pilot, base_map, lanes, cur_sys, hold_cap, polic
 
 
 
-def _pick_surplus_liquidation(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap, policy, claimed_keys, now_t=None, exclude_bases=None, item_sizes=None):
-    """Carry pilot's own non-reserved stored items to the best reachable policed live bid to convert surplus to cash."""
+def _pick_surplus_liquidation(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap, policy, claimed_keys, now_t=None, exclude_bases=None, item_sizes=None, stats=None):
+    """Carry pilot's own non-reserved stored items to the best reachable policed live bid to convert surplus to cash.
+
+    A destination bid under the item's floor (_liq_floor: the price oracle's fair, the ask consensus, the catalog guard
+    for collapsed fairs) is never a candidate, and a trip of more than liquidate_bid_age_free_hops jumps plans at the
+    bid that has stood liquidate_min_bid_age_minutes (_aged_bid). `stats`, when a dict, receives every candidate job
+    (`events`, with the verdict ok, ok_aged, floor or young and whether the old spot rule passed it) and the counts
+    `floor`, `floor_new` (removed by the floor though the old rule passed it) and `young`: read-only analysis, the pick
+    is the same."""
     if hold_cap < 1:
         return None
     now_t = time.time() if now_t is None else float(now_t)
@@ -2028,15 +2443,25 @@ def _pick_surplus_liquidation(data, pilot, books_rows, base_map, lanes, cur_sys,
     bw_min_bid = float(policy.get("buywall_min_bid") or 50.0)
     bw_min_qty = int(policy.get("buywall_min_qty") or 200)
     cltv_buy_qty = _load_cltv_open_buy_qty(data, now_t=now_t)
-    # Anti-lowball reference: never liquidate high-value items (>= 20 cr fair) into a < 70% scam bid!
+    # Anti-lowball floor on the price oracle (forensic review 2026-12-02: a raw spot median let 1,208 crystal_melt go
+    # into 54 cr walls while the oracle's fair stood at 330-1,580). The live cross-station median of the books is
+    # computed only for the items the oracle does not hold, where it stands in as the reference.
+    oracle_l = _oracle_fair_map(data)
+    base_vals_l = _load_item_base_values(data)
     fair_by_item = {}
     try:
         import market_guard as _mg_l
-        _vwm_l = _mg_l.compute_book_vwm_map(books_rows, cltv_buy_qty=cltv_buy_qty, now_t=now_t)
+        _spot_rows = [r for r in (books_rows or []) if str(r.get("item") or "") not in oracle_l]
+        _vwm_l = _mg_l.compute_book_vwm_map(_spot_rows, cltv_buy_qty=cltv_buy_qty, now_t=now_t) if _spot_rows else {}
         for _k, _v in _vwm_l.items():
             fair_by_item[_k] = float(_v.get("vwm") or 0.0)
     except Exception:
         pass
+    floor_by_item = {}
+    bid_hist_l = _load_bid_history(data)
+    liq_age_s = _pol(policy, "liquidate_min_bid_age_minutes") * 60.0
+    age_free_hops = int(_pol(policy, "liquidate_bid_age_free_hops"))
+    st = stats if isinstance(stats, dict) else None
     bids_by_item = {}
     for r in books_rows or []:
         b_id = str(r.get("base") or "")
@@ -2057,13 +2482,21 @@ def _pick_surplus_liquidation(data, pilot, books_rows, base_map, lanes, cur_sys,
         if not (iid and bp >= 1.0 and _net_bq_l >= 1) or (_cq_l > 0 and _net_bq_l < 200):
             continue
         bq = _net_bq_l
-        _fv_l = float(fair_by_item.get(iid) or 0.0)
-        if _fv_l >= 20.0 and bp < _fv_l * 0.70:
+        if iid not in floor_by_item:
+            floor_by_item[iid] = _liq_floor(oracle_l.get(iid), base_vals_l.get(iid), fair_by_item.get(iid), policy)
+        if st is None and bp < floor_by_item[iid][0]:
             continue
         if policed and not loc[3]:
             if not (allow_bw and bp >= bw_min_bid and bq >= bw_min_qty):
                 continue
         bids_by_item.setdefault(iid, []).append((b_id, loc, bp, bq))
+    old_spot = {}
+    if st is not None:
+        try:
+            import market_guard as _mg_s
+            old_spot = {k: float(v.get("vwm") or 0.0) for k, v in _mg_s.compute_book_vwm_map(books_rows, cltv_buy_qty=cltv_buy_qty, now_t=now_t).items()}
+        except Exception:
+            old_spot = {}
 
     owned_outposts = load_cltv_outposts(data)
     owned_hubs = load_cltv_owned_hubs(data)
@@ -2110,6 +2543,7 @@ def _pick_surplus_liquidation(data, pilot, books_rows, base_map, lanes, cur_sys,
                 q -= int((policy.get("central_depot_targets") or {}).get(iid) or 0)
             if q < 1 or iid in reserved or iid not in bids_by_item:
                 continue
+            fl_cr, fl_why, fl_ref = floor_by_item.get(iid) or (0.0, "none", 0.0)
             for sb, sloc, bid_p, bid_q in bids_by_item[iid]:
                 d_hops = _bfs_hops(lanes, oloc[0], sloc[0]) if lanes else (0 if oloc[0] == sloc[0] else 1)
                 if d_hops is None or d_hops > max_del:
@@ -2119,12 +2553,11 @@ def _pick_surplus_liquidation(data, pilot, books_rows, base_map, lanes, cur_sys,
                 if take_q < 1:
                     continue
                 tot_hops = max(1, p_hops + d_hops)
-                est_rev = take_q * bid_p - tot_hops * 45.0
                 # Allow clearing huge excess gluts (>=500 units) into live 1-4 cr buy-walls whenever net revenue >= 250 cr!
                 eff_min_rev = 250.0 if (q >= 500 and bid_p >= 1.0) else min_rev
                 if bid_p < 5.0 and q < 500:
                     continue
-                if est_rev < eff_min_rev:
+                if take_q * bid_p - tot_hops * 45.0 < eff_min_rev:
                     continue
                 max_slots = min(int(policy.get('liquidate_max_slots') or 8), max(1, min(q, int(bid_q)) // max(1, _eff_cap)))
                 jkey = None
@@ -2135,14 +2568,39 @@ def _pick_surplus_liquidation(data, pilot, books_rows, base_map, lanes, cur_sys,
                         break
                 if not jkey:
                     continue
-                _exotic_m = 1.75 if bid_p >= 200.0 else (1.25 if bid_p >= 60.0 else 1.0)
+                if st is not None:          # analysis only: every candidate job with the verdict of the new rules
+                    _ov = float(old_spot.get(iid) or 0.0)
+                    _ev = {"src": src_target, "origin": b_id, "dest": sb, "item": iid, "take_q": take_q, "bid": bid_p,
+                           "depth_q": min(q, int(bid_q)), "floor": round(fl_cr, 2), "why": fl_why, "hops": p_hops + d_hops,
+                           "old_ok": not (_ov >= 20.0 and bid_p < _ov * 0.70), "verdict": "ok"}
+                    st.setdefault("events", []).append(_ev)
+                if bid_p < fl_cr:
+                    if st is not None:
+                        _ev["verdict"] = "floor"
+                        st["floor"] = st.get("floor", 0) + 1
+                        st["floor_new"] = st.get("floor_new", 0) + (1 if _ev["old_ok"] else 0)
+                    continue
+                # Phantom-bid rule: a trip of more than `age_free_hops` jumps plans at the bid that has stood liq_age_s.
+                bid_use = bid_p
+                if liq_age_s > 0 and (p_hops + d_hops) > age_free_hops:
+                    bid_use = _aged_bid(bid_hist_l, sb, iid, bid_p, liq_age_s, now_t, base_vals_l.get(iid, 0.0), policy)
+                est_rev = take_q * bid_use - tot_hops * 45.0
+                if bid_use < bid_p and (bid_use < max(1.0, fl_cr) or (bid_use < 5.0 and q < 500) or est_rev < eff_min_rev):
+                    if st is not None:
+                        _ev["verdict"] = "young"
+                        st["young"] = st.get("young", 0) + 1
+                    continue
+                if st is not None and bid_use < bid_p:
+                    _ev["verdict"] = "ok_aged"
+                _exotic_m = 1.75 if bid_use >= 200.0 else (1.25 if bid_use >= 60.0 else 1.0)
                 score = (est_rev / float(tot_hops)) * _exotic_m
                 if best is None or score > best[0]:
                     best = (score, {
                         "job_key": jkey, "item": iid, "qty": take_q,
                         "source_target": src_target,
-                        "origin": oloc, "dest": sloc, "est_bid": int(round(bid_p)),
+                        "origin": oloc, "dest": sloc, "est_bid": int(round(bid_use)),
                         "est_rev": int(round(est_rev)),
+                        "floor_bid": round(fl_cr, 2), "floor_why": fl_why, "ref_fair": round(fl_ref, 2),
                     })
     return best[1] if best else None
 
@@ -2276,6 +2734,18 @@ def main(argv=None):
     def body(d):
         sc = d.get("structuredContent") if isinstance(d, dict) else None
         return sc if isinstance(sc, dict) else {}
+
+    def log_fills(resp, iid, side, lane, base_id, ref_bid=None, ref_ask=None, ref_fair=None, fallback=None):
+        """One line per fill of a sell or buy answer in data/fleet/fills.jsonl (fills_log.py), with the book and the
+        oracle fair we traded against; never raises."""
+        try:
+            import fills_log as _fl_h
+            if ref_fair is None:
+                ref_fair = (_oracle_fair_map(DATA).get(iid) or {}).get("fair_price")
+            _fl_h.record(DATA, pilot, base_id, iid, side, resp, ref={"fair": ref_fair, "bid": ref_bid, "ask": ref_ask},
+                         lane=lane, fallback=fallback)
+        except Exception:
+            pass
 
     def get_state():
         _, d = _call_json("GET", "/accounts/%s" % p_enc, timeout=60)
@@ -2438,15 +2908,20 @@ def main(argv=None):
             _mb = save_market(_cur_base, base_map[_cur_base][0])
             _ora_f = (read_json(Path(DATA) / "fleet" / "price_oracle.json", {}) or {}).get("items") or {}
             import market_guard as _mg_f
+            _ora_lf = _oracle_fair_map(DATA)
+            _bv_lf = _load_item_base_values(DATA)
             for _iid, _qty in list(_cur_cargo.items()):
                 _row = _mb.get(_iid) or {}
                 _bq = int(_row.get("best_buy_qty") or _row.get("buy_quantity") or 0)
                 _bp = float(_row.get("best_buy") or 0)
                 _fv_f = float((_ora_f.get(_iid) or {}).get("twap") or 0.0)
                 _sfloor_f = _mg_f.safe_sell_floor(_iid, _bp, float(_row.get("best_sell") or 0), _fv_f)
-                if _bp >= max(10, _sfloor_f) and _bq > 0:
+                # The liquidation floor applies to a leftover too (oracle fair, ask consensus, collapsed-catalog guard).
+                _lfl_f = _liq_floor(_ora_lf.get(_iid), _bv_lf.get(_iid), 0.0, policy)
+                if _bp >= max(10, _sfloor_f, _lfl_f[0]) and _bq > 0:
                     _sq = min(_qty, _bq)
-                    raw("sell", {"item_id": _iid, "quantity": _sq}, group="spacemolt")
+                    _rs_f = raw("sell", {"item_id": _iid, "quantity": _sq}, group="spacemolt")
+                    log_fills(_rs_f, _iid, "sell", "flush", _cur_base, ref_bid=_bp, ref_ask=_row.get("best_sell"))
                     time.sleep(TICK)
                     say("flushed %d leftover %s @ ~%d cr at %s" % (_sq, _iid, int(_bp), _cur_base))
                 _left = get_cargo().get(_iid, 0)
@@ -2582,7 +3057,8 @@ def main(argv=None):
                             row = mb.get("fuel_cell") or {}
                             live_ask = float(row.get("best_sell") or 0)
                             if 0 < live_ask <= float(resc["max_unit_price"]):
-                                raw("buy", {"item_id": "fuel_cell", "quantity": rqty}, group="spacemolt_market")
+                                _rb_r = raw("buy", {"item_id": "fuel_cell", "quantity": rqty}, group="spacemolt_market")
+                                log_fills(_rb_r, "fuel_cell", "buy", "fuel_rescue", oloc[2], ref_bid=row.get("best_buy"), ref_ask=live_ask)
                                 time.sleep(TICK)
                         have_c = get_cargo().get("fuel_cell", 0)
                         if have_c > 0:
@@ -2632,7 +3108,8 @@ def main(argv=None):
                         if live_ask > 0 and live_ask <= float(upk.get("max_unit_price") or 0) and live_aq > 0:
                             buy_q = min(qty, live_aq, int(max(0, get_credits() - int(policy.get("fuel_reserve_cr") or 6000)) // (live_ask * 1.02)))
                             if buy_q >= 1:
-                                raw("buy", {"item_id": iid, "quantity": buy_q, "auto_list": False}, group="spacemolt")
+                                _rb_u = raw("buy", {"item_id": iid, "quantity": buy_q, "auto_list": False}, group="spacemolt")
+                                log_fills(_rb_u, iid, "buy", "hub_upkeep", oloc[2], ref_bid=row.get("best_buy"), ref_ask=live_ask)
                                 time.sleep(TICK)
                                 have = get_cargo().get(iid, 0)
                     if have <= 0:
@@ -2880,11 +3357,12 @@ def main(argv=None):
                 _fair_p_a = None
                 try:
                     import market_guard as _mg_h
-                    _vwm_a = _mg_h.compute_book_vwm_map(books_rows, cltv_buy_qty=_cltv_buys_a)
+                    _vwm_a = _mg_h.compute_book_vwm_map(books_rows, cltv_buy_qty=_cltv_buys_a, cltv_sell_prices=_mg_h.load_cltv_sell_prices(DATA))
                     _fair_p_a = _mg_h.update_price_oracle(DATA, _vwm_a)
                 except Exception:
                     _fair_p_a = None
-                job = assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed, exclude_bases=strongholds, fair_prices=_fair_p_a, cltv_buy_keys=_cltv_buys_a, owned_bases=_owned_station_bases(DATA)).get(pilot)
+                job = assign_optimal_arbitrage(books_rows, base_map, lanes, peers, policy, claimed, exclude_bases=strongholds, fair_prices=_fair_p_a, cltv_buy_keys=_cltv_buys_a, owned_bases=_owned_station_bases(DATA),
+                                               bid_hist=_load_bid_history(DATA), base_values=_load_item_base_values(DATA)).get(pilot)
                 if job and claim_job(DATA, pilot, job["job_key"]):
                     iid, bloc, sloc = job["item"], job["buy_loc"], job["sell_loc"]
                     say("arb %s: %d units %s (%d cr) -> %s (%d cr) | est +%d cr" % (
@@ -2904,7 +3382,8 @@ def main(argv=None):
                         notes.append("arb live ask shifted")
                         release_job(DATA, pilot)
                         continue
-                    buy_q = min(job["qty"], live_ask_q, max(0, int((get_credits() - int(policy.get("fuel_reserve_cr") or 6000)) // (live_ask * 1.05))))
+                    _cr_pre_a = get_credits()
+                    buy_q = min(job["qty"], live_ask_q, max(0, int((_cr_pre_a - int(policy.get("fuel_reserve_cr") or 6000)) // (live_ask * 1.05))))
                     if buy_q < 1:
                         release_job(DATA, pilot)
                         continue
@@ -2916,6 +3395,15 @@ def main(argv=None):
                         notes.append("arb buy got 0")
                         release_job(DATA, pilot)
                         continue
+                    # The engine goal returns no fills: log the units the hold gained at the credits the wallet lost.
+                    _spent_a = _cr_pre_a - get_credits()
+                    _cost_u_a = live_ask
+                    if _spent_a > 0:
+                        log_fills({}, iid, "buy", "arbitrage", bloc[2], ref_bid=row_b.get("best_buy"), ref_ask=live_ask,
+                                  fallback={"qty": got, "price": _spent_a / float(got), "how": "goal_credits_delta"})
+                        # the measured unit cost (tax included) when it is plausible; a wallet sweep in between is not
+                        if 0.8 * live_ask <= _spent_a / float(got) <= 1.3 * live_ask:
+                            _cost_u_a = _spent_a / float(got)
                     ok_s, msg_s = go_dock(sloc)
                     if not ok_s:
                         notes.append("arb sell dock err: %s" % msg_s[:40])
@@ -2926,8 +3414,11 @@ def main(argv=None):
                     live_bid = float(row_s.get("best_buy") or 0)
                     live_bid_q = int(row_s.get("best_buy_qty") or row_s.get("buy_quantity") or 0)
                     sell_q = min(got, live_bid_q) if live_bid_q > 0 else 0
-                    if live_bid >= live_ask * 0.92 and sell_q > 0:
+                    # Sell on arrival only at or above what the units cost (arb_min_sell_vs_cost, 1.00; it was 0.92 x the ask
+                    # since 2026-11-25 without a stated reason); else the units go to the Bursar, a listing or storage below.
+                    if live_bid >= _cost_u_a * _pol(policy, "arb_min_sell_vs_cost") and sell_q > 0:
                         d = raw("sell", {"item_id": iid, "quantity": sell_q}, group="spacemolt")
+                        log_fills(d, iid, "sell", "arbitrage", sloc[2], ref_bid=live_bid, ref_ask=row_s.get("best_sell"))
                         time.sleep(TICK)
                         say("arb sold %d %s at %s @ ~%d cr%s" % (sell_q, iid, sloc[2], int(live_bid), " ERR" if "error" in d else ""))
                         notes.append("arb sold %d %s %s->%s" % (sell_q, iid, bloc[2], sloc[2]))
@@ -3013,8 +3504,9 @@ def main(argv=None):
                         continue
                     ok_d, _ = go_dock(dloc)
                     if ok_d:
-                        # Floor-protected multi-tier live bid liquidation: NEVER dump into 1-cr penny scrapers!
-                        min_ok_bid = max(5.0, float(liq.get("est_bid") or 0) * 0.55)
+                        # Floor-protected multi-tier live bid liquidation: NEVER dump into 1-cr penny scrapers, nor under
+                        # the oracle floor the pick computed (floor_bid: fair x 0.72, ask consensus, collapsed catalog).
+                        min_ok_bid = max(5.0, float(liq.get("est_bid") or 0) * 0.55, float(liq.get("floor_bid") or 0))
                         for _tier_try in range(3):
                             cur_have = get_cargo().get(iid, 0)
                             if cur_have <= 0:
@@ -3026,7 +3518,9 @@ def main(argv=None):
                             if lb_p < min_ok_bid or lb_q <= 0:
                                 break
                             sell_n = min(cur_have, lb_q)
-                            raw("sell", {"item_id": iid, "quantity": sell_n}, group="spacemolt")
+                            _rs_l = raw("sell", {"item_id": iid, "quantity": sell_n}, group="spacemolt")
+                            log_fills(_rs_l, iid, "sell", "liquidate_surplus", dloc[2], ref_bid=lb_p, ref_ask=rd_row.get("best_sell"),
+                                      ref_fair=(liq.get("ref_fair") or None))
                             time.sleep(TICK)
                         rem = get_cargo().get(iid, 0)
                         if rem < have:
@@ -3120,6 +3614,7 @@ def main(argv=None):
                         release_job(DATA, pilot)
                         continue
                     rb = raw("buy", {"item_id": iid, "quantity": qty, "auto_list": False}, group="spacemolt")
+                    log_fills(rb, iid, "buy", "backhaul_mission", bloc[2], ref_ask=est_u)
                     time.sleep(TICK)
                     got = get_cargo().get(iid, 0)
                     if "error" in rb or got < qty:
@@ -3152,7 +3647,8 @@ def main(argv=None):
                                         raw("abandon_mission", {"mission_id": comp_mid})
                                         time.sleep(TICK)
                         if not done_m:
-                            raw("sell", {"item_id": iid, "quantity": got}, group="spacemolt")
+                            _rs_b = raw("sell", {"item_id": iid, "quantity": got}, group="spacemolt")
+                            log_fills(_rs_b, iid, "sell", "backhaul_mission", dloc[2])
                             time.sleep(TICK)
                             rem = get_cargo().get(iid, 0)
                             if rem > 0:

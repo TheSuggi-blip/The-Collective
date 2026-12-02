@@ -642,11 +642,17 @@ def _compute_bunker_and_supply_sla(conn, data_dir):
                 str(r[0]): int(r[1] or 0)
                 for r in conn.execute("SELECT base, units FROM faction_storage WHERE item = 'fuel'").fetchall()
             }
+            # A wrecked base's bunker gives no fuel (refuel answers no_fuel_source): it scores empty (view our_stations).
+            try:
+                wrecked = {str(r[0]) for r in conn.execute("SELECT base FROM our_stations WHERE COALESCE(wrecked, 0) = 1").fetchall() if r[0]}
+            except sqlite3.Error:
+                wrecked = set()
             for bid, bname, bsys in b_rows:
                 u = fuel_map.get(str(bid), 0)
                 tgt = 50000
-                pct = round(min(100.0, 100.0 * u / float(tgt)), 1)
-                bunkers.append({"base": str(bid), "name": str(bname or bsys), "system": str(bsys), "fuel": u, "target": tgt, "pct": pct})
+                pct = 0.0 if str(bid) in wrecked else round(min(100.0, 100.0 * u / float(tgt)), 1)
+                bunkers.append({"base": str(bid), "name": str(bname or bsys), "system": str(bsys), "fuel": u, "target": tgt, "pct": pct,
+                                "wrecked": str(bid) in wrecked})
         if "need_status" in tbls:
             for prio, cov in conn.execute("SELECT priority, covered FROM need_status WHERE COALESCE(stands, 0) = 0").fetchall():
                 if str(prio or "").strip().upper() in ("1", "2", "P1", "P2") and cov is not None:
@@ -659,6 +665,7 @@ def _compute_bunker_and_supply_sla(conn, data_dir):
         "bunkers": bunkers,
         "bunker_avg_pct": bunker_avg,
         "low_bunker_bases": low_bunkers,
+        "wrecked_bases": [b["base"] for b in bunkers if b.get("wrecked")],
         "supply_sla_pct": supply_avg,
         "p1_p2_needs_count": len(supply_covs),
     }
@@ -1257,7 +1264,7 @@ def _compute_window_wing_kpis(conn, ships_list, pilot_wing, pilot_div, acc_win, 
             s_resc = max(0.0, 100.0 - 15.0 * stranded_zero_fuel)
             scores.extend([(s_bnk, 0.40), (s_rn, 0.25), (s_resc, 0.15)])
             kpis = [
-                {"k": "Outpost Bunkers", "v": "%.1f%%" % b_pct, "sub": "%d active bunkers (50k tgt)" % b_cnt, "score": round(s_bnk)},
+                {"k": "Outpost Bunkers", "v": "%.1f%%" % b_pct, "sub": "%d active bunkers (50k tgt)%s" % (b_cnt, (" | %d WRECKED" % len(infra.get("wrecked_bases") or [])) if infra.get("wrecked_bases") else ""), "score": round(s_bnk)},
                 {"k": "Tender Runs / h", "v": "%.1f/h" % runs_h, "sub": "%s fuel | %s" % (format(int(fuel_h), ","), _fmt_frontier("%.0f/h" % par_runs, hwm_runs, br_rn, "/h")), "score": round(s_rn), "breakout": br_rn},
                 {"k": "Fleet Fuel Rescue", "v": "%d dry" % stranded_zero_fuel, "sub": ("0 stranded | salvage %s" % ("ON" if salvage_enabled else "staged")) if stranded_zero_fuel == 0 else "fuel_rescue tanker active", "score": round(s_resc)},
                 {"k": "Idle Rate", "v": "%.1f%%" % idle_pct, "sub": idle_sub, "score": round(s_idle)},

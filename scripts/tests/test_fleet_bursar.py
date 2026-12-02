@@ -92,8 +92,9 @@ class BursarEngineTests(unittest.TestCase):
             {"order_id": "b1", "item_id": "foil_scale", "side": "buy", "remaining": 200, "price_each": 41},
             {"order_id": "s1", "item_id": "surplus_widget", "side": "sell", "remaining": 12, "price_each": 119},
         ]
+        # The 12 listed units are escrowed out of storage (Markets & Orders): storage holds 0 of them.
         acts = bursar.plan_bursar_actions(
-            book, {"surplus_widget": 12}, own_orders, {"foil_scale": 200}, {"foil_scale"},
+            book, {}, own_orders, {"foil_scale": 200}, {"foil_scale"},
             {"foil_scale": 50, "surplus_widget": 100}, 80000, bursar.DEFAULT_POLICY,
         )
         # Already best bid (41) and best ask (119) -> zero modify/create calls!
@@ -304,7 +305,7 @@ class TestBursarItemSizes(unittest.TestCase):
 
 
 class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
-    def test_flex_polymer_resort_buy_ask_ignores_passive_fleet_open_buys(self):
+    def test_flex_polymer_resort_buy_ask_is_deduplicated_and_buys_only_at_the_resort(self):
         book = {"flex_polymer": {"best_buy": 60, "best_buy_qty": 100, "best_sell": 80, "best_sell_qty": 200}}
         pol = {
             "min_cash_keep": 20000,
@@ -321,10 +322,33 @@ class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
                 "priority_items": ["flex_polymer"],
             },
         }
+        rc = "a2cee88abdcb31db229c04315f0ef6e1"
+        # 1. Away from the resort and from every lockbox hub: no restock buy at all (goods would strand there).
+        acts = bursar.plan_bursar_actions(
+            book, {}, [], {}, set(), {"flex_polymer": 80}, 50000, pol,
+            fleet_open_buys={}, treasury_cr=600000,
+            resort_shortfalls=[("flex_polymer", 24)], base_id="confederacy_central_command",
+        )
+        self.assertFalse(any(a[0] in ("resort_buy_ask", "buy_create") for a in acts), acts)
+        # 2. At the resort, the fleet already bids for 200: the critical item is de-duplicated too.
         acts = bursar.plan_bursar_actions(
             book, {}, [], {}, set(), {"flex_polymer": 80}, 50000, pol,
             fleet_open_buys={"flex_polymer": 200}, treasury_cr=600000,
-            resort_shortfalls=[("flex_polymer", 24)], base_id="confederacy_central_command",
+            resort_shortfalls=[("flex_polymer", 24)], base_id=rc,
+        )
+        self.assertFalse(any(a[0] in ("resort_buy_ask", "buy_create") for a in acts), acts)
+        # 3. At the resort with no open buys anywhere: buys the shortfall from the ask.
+        acts = bursar.plan_bursar_actions(
+            book, {}, [], {}, set(), {"flex_polymer": 80}, 50000, pol,
+            fleet_open_buys={}, treasury_cr=600000,
+            resort_shortfalls=[("flex_polymer", 24)], base_id=rc,
+        )
+        self.assertIn(("resort_buy_ask", "flex_polymer", 24, 80), acts)
+        # 4. At a lockbox hub the haulers collect from: allowed.
+        acts = bursar.plan_bursar_actions(
+            book, {}, [], {}, set(), {"flex_polymer": 80}, 50000, pol,
+            fleet_open_buys={}, treasury_cr=600000, resort_shortfalls=[("flex_polymer", 24)],
+            base_id="node_beta_industrial_station", restock_buy_bases={"node_beta_industrial_station"},
         )
         self.assertIn(("resort_buy_ask", "flex_polymer", 24, 80), acts)
 
@@ -438,7 +462,7 @@ class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
         book = {"coolant": {"best_buy": 80, "best_buy_qty": 5, "best_sell": 100, "best_sell_qty": 20}}
         acts = bursar.plan_bursar_actions(
             book, {}, [], {}, set(), {"coolant": 100}, 45000, pol,
-            treasury_cr=10000, resort_shortfalls=[("coolant", 10)],
+            treasury_cr=10000, resort_shortfalls=[("coolant", 10)], base_id="a2cee88abdcb31db229c04315f0ef6e1",
         )
         self.assertTrue(any(a[0] == "resort_buy_ask" and a[1] == "coolant" for a in acts), acts)
 
@@ -492,6 +516,260 @@ class TestRidgecrestCriticalInfraAndPublicWalls(unittest.TestCase):
             claims = json.loads((data / "fleet" / "bursar_claims.json").read_text())
             self.assertEqual(claims["base_a"]["claimed_at"], int(t0 + 600))
             self.assertEqual(claims["base_a"]["holders"]["trader-1"], int(t0 + 600))
+
+
+class TestDeskTenureFuelAndBackoff(unittest.TestCase):
+    """Package 3: desks keep their station, never fly without fuel, and back off instead of retrying."""
+
+    def setUp(self):
+        self._orig_stock = bursar._stock_values
+        self.stock = ({}, {})
+        bursar._stock_values = lambda data: self.stock
+
+    def tearDown(self):
+        bursar._stock_values = self._orig_stock
+
+    def _world(self, tmp):
+        return BursarEngineTests()._make_world(tmp)
+
+    def _pol(self):
+        return dict(json.loads(json.dumps(bursar.DEFAULT_POLICY)), max_per_station=1, policed_only=False)
+
+    def test_docked_desk_with_work_stays_put(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, data = self._world(tmp)
+            now_t = time.time()
+            (data / "fleet" / "bursar_sells.json").write_text(json.dumps({"entries": {"trader-1": {"base_b": {
+                "at": int(now_t), "items": {"gold_ore": 5}, "orders": {}}}}}))
+            # base_c scores higher on depth, and own stock elsewhere is large: a desk with open orders still stays.
+            self.stock = ({"trader-1": {"base_a": 90000.0}}, {})
+            diag = {}
+            c = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_b", "system": "sys_b"},
+                                     self._pol(), now_t=now_t, diag=diag)
+            self.assertEqual(c["base"], "base_b")
+            self.assertEqual(c.get("stay"), "open sell orders")
+            # No work and no unserved stock anywhere: stays as well (no musical chairs).
+            self.stock = ({}, {})
+            (data / "fleet" / "bursar_sells.json").write_text(json.dumps({"entries": {}}))
+            c = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_b", "system": "sys_b"},
+                                     self._pol(), now_t=now_t)
+            self.assertEqual(c["base"], "base_b")
+            self.assertEqual(c.get("stay"), "no unserved stock in reach")
+
+    def test_idle_desk_relocates_only_toward_unserved_stock_by_value(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, data = self._world(tmp)
+            now_t = time.time()
+            self.stock = ({"trader-1": {"base_a": 30000.0, "base_c": 60000.0}}, {})
+            c = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_b", "system": "sys_b"},
+                                     self._pol(), now_t=now_t)
+            self.assertEqual(c["base"], "base_c")
+            self.assertTrue(c.get("relocate"))
+            # The richest station already has a desk: the next one by value is taken.
+            bursar.release_claim(data, "trader-1")
+            bursar.claim_station(data, root, "trader-9", {"empire": "voidborn", "docked": "base_c"}, self._pol(), now_t=now_t)
+            c = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_b", "system": "sys_b"},
+                                     self._pol(), now_t=now_t)
+            self.assertEqual(c["base"], "base_a")
+            # Stock under relocate_min_stock_cr never pulls a desk away.
+            bursar.release_claim(data, "trader-1")
+            self.stock = ({"trader-1": {"base_a": 900.0}}, {})
+            c = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_b", "system": "sys_b"},
+                                     self._pol(), now_t=now_t)
+            self.assertEqual(c["base"], "base_b")
+
+    def test_no_relocation_when_fuel_does_not_cover_the_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, data = self._world(tmp)
+            now_t = time.time()
+            diag = {}
+            # In space with 2 fuel: even a 0-jump station needs the dock reserve plus one reserve jump (9).
+            c = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "system": "sys_a", "fuel": 2, "max_fuel": 110},
+                                     self._pol(), now_t=now_t, diag=diag)
+            self.assertIsNone(c)
+            self.assertGreater(diag.get("fuel_skipped", 0), 0)
+            self.assertEqual(diag.get("fuel"), 2.0)
+            claims = json.loads((data / "fleet" / "bursar_claims.json").read_text())
+            self.assertFalse(any("trader-1" in json.dumps(v) for v in claims.values()))
+            c = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "system": "sys_a", "fuel": 110, "max_fuel": 110},
+                                     self._pol(), now_t=now_t)
+            self.assertIsNotNone(c)
+            # Docked at its own station with an empty tank: staying costs no fuel and is allowed.
+            bursar.release_claim(data, "trader-1")
+            c = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_b", "system": "sys_b", "fuel": 0, "max_fuel": 110},
+                                     self._pol(), now_t=now_t)
+            self.assertEqual(c["base"], "base_b")
+
+    def test_backoff_doubles_caps_and_clears(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            pol = {"backoff": {"base_s": 300, "max_s": 1000}}
+            t0 = 1796000000.0
+            r1 = bursar._backoff_set(data, "trader-1", "unreachable", pol, now_t=t0)
+            self.assertEqual(r1["until"] - t0, 300)
+            r2 = bursar._backoff_set(data, "trader-1", "unreachable", pol, now_t=t0 + 310)
+            self.assertEqual(r2["until"] - (t0 + 310), 600)
+            r3 = bursar._backoff_set(data, "trader-1", "unreachable", pol, now_t=t0 + 920)
+            self.assertEqual(r3["until"] - (t0 + 920), 1000)
+            self.assertIsNotNone(bursar._backoff_get(data, "trader-1", now_t=t0 + 930))
+            self.assertIsNone(bursar._backoff_get(data, "trader-1", now_t=t0 + 2000))
+            bursar._backoff_clear(data, "trader-1")
+            self.assertIsNone(bursar._backoff_get(data, "trader-1", now_t=t0 + 930))
+            # base_s 0 turns back-off off (0 is a valid value, not a default)
+            self.assertIsNone(bursar._backoff_set(data, "trader-2", "x", {"backoff": {"base_s": 0}}, now_t=t0))
+
+    def test_parked_claim_holds_the_station_between_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, data = self._world(tmp)
+            t0 = time.time()
+            c1 = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_b"}, self._pol(), now_t=t0)
+            self.assertEqual(c1["base"], "base_b")
+            self.assertTrue(bursar.park_claim(data, "trader-1", "base_b", ttl_s=600, now_t=t0))
+            # 2 minutes later (no order file, past the 90 s grace) another desk does not take the parked station.
+            c2 = bursar.claim_station(data, root, "trader-2", {"empire": "voidborn"}, self._pol(), now_t=t0 + 120)
+            self.assertNotEqual(c2["base"], "base_b")
+            bursar.release_claim(data, "trader-2")
+            # The owner's next run takes it back.
+            c3 = bursar.claim_station(data, root, "trader-1", {"empire": "voidborn", "docked": "base_b"}, self._pol(), now_t=t0 + 130)
+            self.assertEqual(c3["base"], "base_b")
+            claims = json.loads((data / "fleet" / "bursar_claims.json").read_text())
+            self.assertNotIn("parked", claims["base_b"])
+            # Parked and never back: the station frees after park_ttl_s.
+            bursar.park_claim(data, "trader-1", "base_b", ttl_s=600, now_t=t0 + 200)
+            c4 = bursar.claim_station(data, root, "trader-2", {"empire": "voidborn", "docked": "base_b"}, self._pol(), now_t=t0 + 900)
+            self.assertEqual(c4["base"], "base_b")
+
+
+class TestSellLifeCycle(unittest.TestCase):
+    """Package 3: first_seen is written and kept; stale asks step down slowly and never under the floor."""
+
+    def _pol(self):
+        pol = json.loads(json.dumps(bursar.DEFAULT_POLICY))
+        pol["buy"]["enabled"] = False
+        pol["sell"].update({"stale_step_minutes": 45, "stale_step_pct": 0.04, "stale_step_jitter": 0.2,
+                            "reprice_above_fair_mult": 1.5, "min_price_ratio": 0.65})
+        return pol
+
+    def test_sync_fleet_sells_writes_and_keeps_first_seen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t0 = 1796000000
+            o = {"order_id": "o1", "side": "sell", "item_id": "widget", "remaining": 10, "price_each": 100}
+            bursar.sync_fleet_sells(tmp, "trader-1", "base_a", [o], now_t=t0)
+            led = lambda: json.loads((Path(tmp) / "fleet" / "bursar_sells.json").read_text())["entries"]["trader-1"]["base_a"]["orders"]["o1"]
+            self.assertEqual((led()["first_seen"], led()["priced_at"]), (t0, t0))
+            bursar.sync_fleet_sells(tmp, "trader-1", "base_a", [o], now_t=t0 + 600)
+            self.assertEqual((led()["first_seen"], led()["priced_at"]), (t0, t0))
+            bursar.sync_fleet_sells(tmp, "trader-1", "base_a", [dict(o, price_each=96)], now_t=t0 + 1200)
+            self.assertEqual((led()["first_seen"], led()["priced_at"]), (t0, t0 + 1200))
+            bursar.sync_fleet_sells(tmp, "trader-1", "base_a", [dict(o, price_each=96, remaining=7)], now_t=t0 + 1800)
+            self.assertEqual(led()["filled_at"], t0 + 1800)
+            self.assertEqual(led()["first_seen"], t0)
+            # A long ledger TTL keeps the record of an unvisited station; the 6 h default drops it.
+            bursar.sync_fleet_sells(tmp, "trader-1", "base_b", [], now_t=t0 + 8 * 3600, ttl_s=172800)
+            self.assertIn("base_a", json.loads((Path(tmp) / "fleet" / "bursar_sells.json").read_text())["entries"]["trader-1"])
+
+    def _plan(self, own_price, age_s, stored=None, fair=100.0, bid=50, risk="LOW", pol=None):
+        now_t = 1796000000.0
+        book = {"widget": {"best_buy": bid, "best_buy_qty": 20, "best_sell": own_price, "best_sell_qty": 10}}
+        own = [{"order_id": "s1", "item_id": "widget", "side": "sell", "remaining": 10, "price_each": own_price}]
+        meta = {"s1": {"first_seen": int(now_t - age_s), "priced_at": int(now_t - age_s)}}
+        fmap = {"widget": {"fair_price": fair, "twap": fair, "spoof_risk": risk, "stations": 6}}
+        return bursar.plan_bursar_actions(book, stored or {}, own, {}, set(), {"widget": fair}, 80000, pol or self._pol(),
+                                          now_t=now_t, fair_price_map=fmap, order_meta=meta)
+
+    def test_stale_ask_steps_down_slowly_and_never_below_the_floor(self):
+        # Fresh quote (10 min): untouched, even though it is fully listed (storage 0).
+        self.assertEqual(self._plan(140, 600), [])
+        # Stale (70 min > 45 min x 1.2): one 4% step.
+        self.assertEqual(self._plan(140, 4200), [("sell_modify", "widget", "s1", 134)])
+        # Near the floor (0.72 x fair = 72): the step stops at the floor.
+        self.assertEqual(self._plan(73, 4200), [("sell_modify", "widget", "s1", 72)])
+        # At the floor: nothing more.
+        self.assertEqual(self._plan(72, 99999), [])
+        # Staging switch: manage_listed=false restores the old reach (fully listed items are not revisited).
+        pol = self._pol()
+        pol["sell"]["manage_listed"] = False
+        self.assertEqual(self._plan(140, 4200, pol=pol), [])
+
+    def test_overpriced_listing_reprices_to_the_guard_ask(self):
+        acts = self._plan(400, 4200)
+        self.assertEqual(acts, [("sell_modify", "widget", "s1", 150)])
+        # A thin/spoofable fair value never drives the big cut: the slow step applies instead.
+        acts = self._plan(400, 4200, risk="THIN")
+        self.assertEqual(acts, [("sell_modify", "widget", "s1", 384)])
+
+    def test_thin_rival_ask_does_not_drag_a_standing_listing_down(self):
+        now_t = 1796000000.0
+        own = [{"order_id": "s1", "item_id": "widget", "side": "sell", "remaining": 40, "price_each": 140}]
+        meta = {"s1": {"first_seen": int(now_t - 600), "priced_at": int(now_t - 600)}}
+        fmap = {"widget": {"fair_price": 100.0, "twap": 100.0, "spoof_risk": "LOW", "stations": 6}}
+        def plan(ask_q):
+            book = {"widget": {"best_buy": 50, "best_buy_qty": 20, "best_sell": 90, "best_sell_qty": ask_q}}
+            return bursar.plan_bursar_actions(book, {}, own, {}, set(), {"widget": 100.0}, 80000, self._pol(),
+                                              now_t=now_t, fair_price_map=fmap, order_meta=meta)
+        # 1 unit at 90 under our 40 @ 140: ignored (fresh quote stays).
+        self.assertEqual(plan(1), [])
+        # 50 units at 90: a real ask, undercut by 1 (above the 72 floor).
+        self.assertEqual(plan(50), [("sell_modify", "widget", "s1", 89)])
+
+    def test_collapsed_fair_floor_blocks_penny_dumps(self):
+        pol = self._pol()
+        book = {"relic": {"best_buy": 3, "best_buy_qty": 1000, "best_sell": 0, "best_sell_qty": 0}}
+        fmap = {"relic": {"fair_price": 2.0, "twap": 2.0, "spoof_risk": "LOW", "stations": 5}}
+        acts = bursar.plan_bursar_actions(book, {"relic": 50}, [], {}, set(), {"relic": 2.0}, 80000, pol,
+                                          fair_price_map=fmap, catalog_base_values={"relic": 200})
+        self.assertEqual(acts, [("sell_create", "relic", 50, 100)])
+        # Without the catalog value the old behaviour stands (dump into the bid).
+        acts = bursar.plan_bursar_actions(book, {"relic": 50}, [], {}, set(), {"relic": 2.0}, 80000, pol, fair_price_map=fmap)
+        self.assertTrue(all(a[3] < 10 for a in acts if a[0] in ("sell_bid", "sell_create")), acts)
+
+    def test_new_stock_is_listed_beside_escrowed_listings(self):
+        acts = self._plan(140, 600, stored={"widget": 12})
+        self.assertEqual(acts, [("sell_create", "widget", 12, 140)])
+        pol = self._pol()
+        pol["sell"]["storage_holds_listed"] = True
+        self.assertEqual(self._plan(140, 600, stored={"widget": 12}, pol=pol), [("sell_create", "widget", 2, 140)])
+
+
+class TestRestockFailClosedAndFleetWide(unittest.TestCase):
+    def _pol(self):
+        return {"min_cash_keep": 20000, "sell": {"enabled": False}, "buy": {"enabled": False},
+                "resort_restock": {"enabled": True, "base": "a2cee88abdcb31db229c04315f0ef6e1", "min_treasury_cr": 0,
+                                   "max_spend_per_pass_cr": 20000, "max_unit_price_cr": 1200, "max_fair_mult": 1.35,
+                                   "target_stock_per_item": 16, "priority_items": ["power_cell"]}}
+
+    def test_restock_fails_closed_without_a_guard_ceiling(self):
+        # No fair value anywhere and a one-sided ask: safe_buy_ceiling is 0 -> no buy (it bought at 1,200 before).
+        book = {"power_cell": {"best_buy": 0, "best_buy_qty": 0, "best_sell": 1100, "best_sell_qty": 50}}
+        acts = bursar.plan_bursar_actions(book, {}, [], {}, set(), {}, 90000, self._pol(), treasury_cr=900000,
+                                          resort_shortfalls=[("power_cell", 16)], base_id="a2cee88abdcb31db229c04315f0ef6e1")
+        self.assertEqual(acts, [])
+
+    def test_shortfall_counts_stock_held_anywhere_in_the_fleet(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp)
+            (data / "store").mkdir(parents=True)
+            con = sqlite3.connect(str(data / "store" / "read.db"))
+            con.executescript("""
+                CREATE TABLE holdings (pilot TEXT, member TEXT, place TEXT, item TEXT, units INT, t INT);
+                CREATE TABLE faction_storage (base TEXT, item TEXT, units INT, t INT);
+                INSERT INTO holdings VALUES ('IFV A', 'Trade', 'procyon_colonial_station', 'power_cell', 9, 1);
+                INSERT INTO holdings VALUES ('Faction', 'Faction', 'a2cee88abdcb31db229c04315f0ef6e1', 'power_cell', 4, 1);
+                INSERT INTO faction_storage VALUES ('a2cee88abdcb31db229c04315f0ef6e1', 'power_cell', 4, 1);
+            """)
+            con.close()
+            # 9 in a desk's storage + 4 at the resort = 13 of 16: 3 short (the old measure said 12).
+            self.assertEqual(bursar._load_resort_shortfalls(data, self._pol()), [("power_cell", 3)])
+
+    def test_restock_reservation_caps_the_item_fleet_wide(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            t0 = 1796000000.0
+            self.assertEqual(bursar._restock_reserve(tmp, "IFV A", "b1", "power_cell", 20, 32, now_t=t0), 20)
+            self.assertEqual(bursar._restock_reserve(tmp, "IFV B", "b2", "power_cell", 20, 32, now_t=t0 + 5), 12)
+            self.assertEqual(bursar._restock_reserve(tmp, "IFV C", "b3", "power_cell", 20, 32, now_t=t0 + 9), 0)
+            # Reservations lapse after 10 minutes when no buy was booked.
+            self.assertEqual(bursar._restock_reserve(tmp, "IFV C", "b3", "power_cell", 20, 32, now_t=t0 + 700), 20)
+
 
 
 if __name__ == "__main__":

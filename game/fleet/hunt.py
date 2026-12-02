@@ -708,6 +708,12 @@ if DOCKED and '--keep' not in args:
         _hunt_fair = _mg_hunt.load_fair_price_map_readonly(os.path.dirname(os.path.dirname(MARKET)))
     except Exception:
         _mg_hunt = None
+    _hunt_cat = {}                                   # catalog values: the floor tells a collapsed reference from a trusted one
+    if _mg_hunt is not None:
+        try:
+            _hunt_cat = _mg_hunt.load_catalog_values(os.path.dirname(os.path.dirname(MARKET))) or {}
+        except Exception:
+            _hunt_cat = {}
     for item, qty in saleable(cargo(), KEPT, AMMO).items():
         row = book.get(item) or {}
         bid = row.get('best_buy') or 0
@@ -717,7 +723,7 @@ if DOCKED and '--keep' not in args:
         _fv = float(_frec.get('fair_price') if isinstance(_frec, dict) else (_frec or 0.0))
         _eff_min = min_bid
         if _mg_hunt is not None and _fv >= 10.0:
-            _eff_min = max(_eff_min, _mg_hunt.safe_sell_floor(item, bid, ask, _fv, min_ratio=0.65, fair_floor_ratio=0.72))
+            _eff_min = max(_eff_min, _mg_hunt.safe_sell_floor(item, bid, ask, _fv, min_ratio=0.65, fair_floor_ratio=0.72, catalog_value=float(_hunt_cat.get(item) or 0.0)))
         if isinstance(bid, (int, float)) and bid >= _eff_min and depth:
             n = min(qty, depth)
             c0 = credits()

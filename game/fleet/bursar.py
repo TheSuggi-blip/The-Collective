@@ -37,6 +37,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -75,6 +76,31 @@ DEFAULT_POLICY = {
         "min_price_ratio": 0.75,
         "instant_hit_bid_ratio": 0.85,
         "respect_reserve": True,
+        "stale_step_minutes": 45,
+        "stale_step_pct": 0.04,
+        "stale_step_jitter": 0.2,
+        "reprice_above_fair_mult": 1.5,
+        "collapsed_fair_max": 10.0,
+        "collapsed_catalog_min": 50,
+        "collapsed_floor_catalog_ratio": 0.5,
+        "cancel_sells_on_relocate": True,
+        "manage_listed": True,
+        "undercut_min_qty": 5,
+        "undercut_min_share": 0.15,
+        "ledger_ttl_s": 172800,
+        "remote_sync_minutes": 60,
+    },
+    "station_tenure": {
+        "enabled": True,
+        "park_ttl_s": 600,
+        "mm_role_min_book_items": 5,
+        "stay_min_stock_cr": 500,
+        "relocate_min_stock_cr": 20000,
+        "fuel_reserve_jumps": 1,
+    },
+    "backoff": {
+        "base_s": 300,
+        "max_s": 3600,
     },
     "exclude_stations": [],
     "priority_stations": [],
@@ -291,8 +317,30 @@ def order_stations(text):
     return int(m.group(1)), [s.strip() for s in m.group(2).split(",") if s.strip()]
 
 
-def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=None, now_t=None, unwind_bases=None):
+def _fuel_reach(pilot_info, policy):
+    """(fuel or None, fuel per jump, fuel kept for docking plus reserve jumps) of a desk from its ship file."""
+    info = pilot_info if isinstance(pilot_info, dict) else {}
+    fuel = info.get("fuel")
+    if isinstance(fuel, bool) or not isinstance(fuel, (int, float)):
+        return None, 0.0, 0.0
+    ten = (policy.get("station_tenure") or {}) if isinstance(policy, dict) else {}
+    per_jump = float(fuelplan.ship_jump_cost(info))
+    res_j = float(ten.get("fuel_reserve_jumps") if ten.get("fuel_reserve_jumps") is not None else 1)
+    return float(fuel), per_jump, float(fuelplan.ship_dock_reserve(info)) + per_jump * max(0.0, res_j)
+
+
+def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=None, now_t=None, unwind_bases=None, diag=None):
+    """Claim one station for this desk; None when none can be served.
+
+    Tenure rule (policy.station_tenure): a desk docked at a valid exchange station with a free seat keeps it
+    while it has work there (our open orders, its own sellable stock, or a market-making role); with no work it
+    keeps a seat it holds alone unless unserved stock of value (>= relocate_min_stock_cr) is in reach, and then
+    relocates toward that stock, largest value first. An idle desk on a shared seat takes the normal scoring.
+    A desk in space (stranded, new) takes the best station its fuel reaches. No candidate is ever chosen
+    whose trip needs more fuel than the tank holds (jumps x per-jump fuel + dock reserve + reserve jumps).
+    `diag` (a dict) receives why: stay / fuel_skipped / need_min / fuel."""
     now_t = time.time() if now_t is None else now_t
+    diag = diag if isinstance(diag, dict) else {}
     fdir = Path(data) / "fleet"
     fdir.mkdir(parents=True, exist_ok=True)
     lock_path = fdir / "bursar_claims.lock"
@@ -343,6 +391,27 @@ def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=N
         except Exception:
             lanes = {}
 
+    # Station tenure inputs, also read OUTSIDE the lock: work at the current dock and unserved stock values.
+    ten = (policy.get("station_tenure") or {}) if isinstance(policy, dict) else {}
+    ten_on = bool(ten.get("enabled", True)) if isinstance(ten, dict) else False
+    reloc_min = float(ten.get("relocate_min_stock_cr") if ten.get("relocate_min_stock_cr") is not None else 20000)
+    st_by_base = {s["base"]: s for s in stations}
+    cur_base0 = str((pilot_info or {}).get("base") or (pilot_info or {}).get("docked") or "")
+    stay_why = ""
+    own_vals, fac_vals = {}, {}
+    if ten_on and stations:
+        if cur_base0 and cur_base0 in st_by_base:
+            try:
+                stay_why = _desk_work_here(data, pilot, cur_base0, policy, st_by_base.get(cur_base0))
+            except Exception:
+                stay_why = ""
+        try:
+            _own_all, fac_vals = _stock_values(data)
+            own_vals = dict((_own_all or {}).get(str(pilot)) or {})
+        except Exception:
+            own_vals, fac_vals = {}, {}
+    fuel_now, per_jump, fuel_res = _fuel_reach(pilot_info, policy) if ten_on else (None, 0.0, 0.0)
+
     with open(lock_path, "a+", encoding="utf-8") as lf:
         fcntl.flock(lf, fcntl.LOCK_EX)
         try:
@@ -358,13 +427,15 @@ def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=N
                     h0 = str(rec.get("pilot") or "")
                     at0 = float(rec.get("claimed_at") or 0)
                     raw_holders = {h0: at0} if h0 else {}
+                parked_r = rec.get("parked") if isinstance(rec.get("parked"), dict) else {}
                 kept_h = {}
                 for h_nm, h_at in raw_holders.items():
                     h_s = str(h_nm or "")
                     at_f = float(h_at or 0)
-                    if not h_s or h_s == pilot or (now_t - at_f) > ttl:
+                    is_parked = float(parked_r.get(h_s) or 0) > now_t
+                    if not h_s or h_s == pilot or ((now_t - at_f) > ttl and not is_parked):
                         continue
-                    if str(orders.get(h_s) or "").startswith("bursar ") or (now_t - at_f) < 90:
+                    if str(orders.get(h_s) or "").startswith("bursar ") or (now_t - at_f) < 90 or is_parked:
                         kept_h[h_s] = int(at_f)
                 if kept_h and _is_officer and str(b_id) in _owned_station_bases and not any(h in _officers_set for h in kept_h):
                     kept_h = {}
@@ -374,6 +445,11 @@ def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=N
                     crec["pilot"] = prim
                     crec["claimed_at"] = max(kept_h.values())
                     crec["holders"] = kept_h
+                    kp = {h: int(parked_r[h]) for h in kept_h if float(parked_r.get(h) or 0) > now_t}
+                    if kp:
+                        crec["parked"] = kp
+                    else:
+                        crec.pop("parked", None)
                     cleaned[str(b_id)] = crec
 
             def _used_at(bid):
@@ -394,6 +470,10 @@ def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=N
                 stored = dict(rec_out)
                 stored["pilot"] = min(holders.items(), key=lambda kv: (kv[1], kv[0]))[0]
                 stored["holders"] = holders
+                prev_parked = dict((prev or {}).get("parked") or {}) if isinstance(prev, dict) and isinstance(prev.get("parked"), dict) else {}
+                prev_parked.pop(pilot, None)
+                if prev_parked:
+                    stored["parked"] = prev_parked
                 cleaned[bid] = stored
                 return rec_out
 
@@ -434,13 +514,76 @@ def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=N
                 return any(h != pilot and _bursar_can_withdraw_faction(data, h) for h in cands_c)
 
             unwind = set(str(x) for x in (unwind_bases or ()))
+
+            def _cap_of(bid):
+                return max(max_per, int(policy.get("priority_max_per_station") or max_per)) if bid in priority else max_per
+
+            def _trip_ok(bid, hops_n):
+                # No relocation attempt when the tank does not cover the trip (jumps x per-jump fuel + dock reserve).
+                if fuel_now is None or (cur_base and bid == cur_base):
+                    return True
+                need = float(hops_n or 0) * per_jump + fuel_res
+                if fuel_now >= need:
+                    return True
+                diag["fuel_skipped"] = int(diag.get("fuel_skipped") or 0) + 1
+                diag["need_min"] = round(min(float(diag.get("need_min") or need), need), 1)
+                diag["fuel"] = fuel_now
+                return False
+
+            def _unserved_stock(bid):
+                val = float(own_vals.get(bid) or 0.0)
+                if is_officer and bid in active_lbs and not _has_other_officer(bid):
+                    # A lockbox with no officer desk: its faction stock by value; without any faction_storage
+                    # reading the old staffing rule stands (an officer desk belongs at every active lockbox).
+                    val += float(fac_vals.get(bid) or 0.0) if fac_vals else reloc_min
+                return val
+
+            # Station tenure: a docked desk keeps its valid station (its seat alone, or a shared seat where it has
+            # work); it moves only toward unserved stock. An idle desk doubling up falls to the scoring below,
+            # which covers unstaffed stations first.
+            if ten_on and cur_base and cur_base in st_by_base and cur_base not in exclude and not (unwind - {cur_base}) \
+                    and _used_at(cur_base) < _cap_of(cur_base) and (stay_why or _used_at(cur_base) == 0):
+                target = None
+                if not stay_why:
+                    for st in stations:
+                        b_id = st["base"]
+                        if b_id == cur_base or b_id in exclude:
+                            continue
+                        # A seat is free, or it is a lockbox without an officer desk (the reserved officer seat).
+                        if _used_at(b_id) >= _cap_of(b_id) and not (is_officer and b_id in active_lbs and not _has_other_officer(b_id)):
+                            continue
+                        s_val = _unserved_stock(b_id)
+                        if s_val < reloc_min:
+                            continue
+                        hops = _bfs_hops(lanes, cur_sys, st["system"]) if cur_sys else 0
+                        if cur_sys and lanes and hops is None:
+                            continue
+                        if not _trip_ok(b_id, hops or 0):
+                            continue
+                        key = (s_val - float(hops or 0) * 1000.0, b_id)
+                        if target is None or key > target[0]:
+                            target = (key, st, s_val)
+                if target is None:
+                    st0 = st_by_base[cur_base]
+                    rec = _put_holder(cur_base, st0["system"], st0["poi"], st0.get("empire") or "")
+                    rec["stay"] = stay_why or "no unserved stock in reach"
+                    diag["stay"] = rec["stay"]
+                    write_json(claims_path, cleaned)
+                    return rec
+                st1 = target[1]
+                rec = _put_holder(st1["base"], st1["system"], st1["poi"], st1.get("empire") or "")
+                rec["relocate"] = "stock %d cr" % int(target[2])
+                diag["relocate"] = rec["relocate"]
+                write_json(claims_path, cleaned)
+                return rec
+
             best = None
             for st in stations:
                 b_id = st["base"]
                 if b_id in exclude:
                     continue
                 used = _used_at(b_id)
-                st_cap = max(max_per, int(policy.get("priority_max_per_station") or max_per)) if b_id in priority else max_per
+                st_cap = _cap_of(b_id)
                 needs_officer = bool(is_officer and b_id in active_lbs and not _has_other_officer(b_id))
                 if needs_officer and used >= st_cap:
                     # Reserved +1 Officer seat so an outside-faction trader never blocks an Officer from staffing a Lockbox hub!
@@ -451,7 +594,14 @@ def claim_station(data, repo_root, pilot, pilot_info, policy, explicit_station=N
                 if cur_sys and lanes and hops is None:
                     continue
                 hops = 0 if hops is None else hops
+                if ten_on and not _trip_ok(b_id, hops):
+                    continue
                 score = 0.0
+                if ten_on and used == 0:
+                    s_val = _unserved_stock(b_id)
+                    if s_val >= reloc_min:
+                        # Unserved stock (own storage, or a lockbox with no officer desk) pulls a free desk, by value.
+                        score += 200000.0 + min(80000.0, s_val / 50.0)
                 if b_id in unwind:
                     score += 300000.0
                 if needs_officer:
@@ -506,6 +656,11 @@ def release_claim(data, pilot):
                     if not isinstance(v, dict):
                         continue
                     holders = v.get("holders") if isinstance(v.get("holders"), dict) else None
+                    if isinstance(v.get("parked"), dict) and pilot in v["parked"]:
+                        v["parked"].pop(pilot, None)
+                        if not v["parked"]:
+                            v.pop("parked", None)
+                        changed = True
                     if holders is not None and pilot in holders:
                         holders.pop(pilot, None)
                         if holders:
@@ -556,6 +711,216 @@ def refresh_claim(data, pilot, base_id, now_t=None):
             return False
         finally:
             fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def park_claim(data, pilot, base_id, ttl_s=600, now_t=None):
+    """Keep a desk's claim across the gap between two runs (station tenure).
+
+    The runner ends every `minutes`; the dispatcher starts the next run some 40-100 s later. Releasing the
+    claim in that gap let any other desk take the station, so desks hopped stations every cycle. A parked
+    holder stays in bursar_claims.json until `parked[pilot]` passes; its own next run re-claims the station."""
+    if not pilot or not base_id:
+        return False
+    now_t = time.time() if now_t is None else float(now_t)
+    fdir = Path(data) / "fleet"
+    fdir.mkdir(parents=True, exist_ok=True)
+    lock_path = fdir / "bursar_claims.lock"
+    claims_path = fdir / "bursar_claims.json"
+    with open(lock_path, "a+", encoding="utf-8") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            claims = read_json(claims_path, {})
+            if not isinstance(claims, dict):
+                claims = {}
+            rec = claims.get(str(base_id))
+            if not isinstance(rec, dict):
+                rec = {"pilot": str(pilot), "base": str(base_id), "claimed_at": int(now_t)}
+            holders = dict(rec.get("holders") or {}) if isinstance(rec.get("holders"), dict) else {}
+            if not holders and rec.get("pilot") and str(rec.get("pilot")) != str(pilot):
+                holders[str(rec["pilot"])] = int(rec.get("claimed_at") or now_t)
+            holders[str(pilot)] = int(now_t)
+            parked = dict(rec.get("parked") or {}) if isinstance(rec.get("parked"), dict) else {}
+            parked[str(pilot)] = int(now_t + max(60.0, float(ttl_s or 600)))
+            rec["holders"] = holders
+            rec["parked"] = parked
+            rec["pilot"] = min(holders.items(), key=lambda kv: (kv[1], kv[0]))[0]
+            rec["claimed_at"] = max(int(v or 0) for v in holders.values())
+            rec.setdefault("base", str(base_id))
+            claims[str(base_id)] = rec
+            write_json(claims_path, claims)
+            return True
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def _backoff_get(data, pilot, now_t=None):
+    """The pilot's open back-off record {until, n, why} from data/fleet/bursar_backoff.json, or None."""
+    now_t = time.time() if now_t is None else float(now_t)
+    doc = read_json(Path(data) / "fleet" / "bursar_backoff.json", {})
+    rec = doc.get(str(pilot)) if isinstance(doc, dict) else None
+    if isinstance(rec, dict) and float(rec.get("until") or 0) > now_t:
+        return rec
+    return None
+
+
+def _backoff_set(data, pilot, why, policy=None, now_t=None):
+    """Open (or lengthen) a pilot's back-off after a failed claim or trip: base_s, doubling per failure, capped at max_s."""
+    now_t = time.time() if now_t is None else float(now_t)
+    cfg = ((policy or {}).get("backoff") or {}) if isinstance(policy, dict) else {}
+    base_s = float(cfg.get("base_s") if cfg.get("base_s") is not None else 300)
+    max_s = float(cfg.get("max_s") if cfg.get("max_s") is not None else 3600)
+    if base_s <= 0:
+        return None
+    fdir = Path(data) / "fleet"
+    fdir.mkdir(parents=True, exist_ok=True)
+    with open(fdir / "bursar_backoff.lock", "a+", encoding="utf-8") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            path = fdir / "bursar_backoff.json"
+            doc = read_json(path, {})
+            if not isinstance(doc, dict):
+                doc = {}
+            doc = {k: v for k, v in doc.items() if isinstance(v, dict) and float(v.get("until") or 0) > now_t - 86400.0}
+            prev = doc.get(str(pilot)) if isinstance(doc.get(str(pilot)), dict) else {}
+            n = int(prev.get("n") or 0) + 1 if float(prev.get("until") or 0) > now_t - max_s * 2.0 else 1
+            wait = min(max_s, base_s * (2 ** min(10, n - 1)))
+            rec = {"until": int(now_t + wait), "n": n, "why": str(why or "")[:120], "at": int(now_t)}
+            doc[str(pilot)] = rec
+            write_json(path, doc)
+            return rec
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def _backoff_clear(data, pilot):
+    """Close a pilot's back-off once it reached and serves its station."""
+    path = Path(data) / "fleet" / "bursar_backoff.json"
+    if not path.is_file():
+        return
+    with open(Path(data) / "fleet" / "bursar_backoff.lock", "a+", encoding="utf-8") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        try:
+            doc = read_json(path, {})
+            if isinstance(doc, dict) and str(pilot) in doc:
+                doc.pop(str(pilot), None)
+                write_json(path, doc)
+        finally:
+            fcntl.flock(lf, fcntl.LOCK_UN)
+
+
+def _catalog_base_values(data):
+    """{item: catalog base_value} from read.db `items` (process-wide cache, 15 min)."""
+    import worldcache as _wc
+
+    def _load():
+        out = {}
+        db = Path(data) / "store" / "read.db"
+        if not db.is_file():
+            return out
+        con = None
+        try:
+            con = _wc.ro_db(db, timeout=2.0)
+            if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='items'").fetchone():
+                for iid, bv in con.execute("SELECT id, base_value FROM items WHERE base_value > 0"):
+                    if iid:
+                        out[str(iid)] = int(bv or 0)
+        except sqlite3.Error:
+            pass
+        finally:
+            if con is not None:
+                con.close()
+        return out
+    return _wc.cached(("bursar_base_values", str(data)), 900.0, _load)
+
+
+def _collapsed_floor(iid, fair_p, base_values, sell_cfg=None):
+    """Sell floor when the guard's fair value collapsed under penny bids: ratio x catalog base value, else 0.
+
+    Bursar-local stand-in for the market_guard collapsed-fair rule: fair < collapsed_fair_max (10) while the
+    catalog base value >= collapsed_catalog_min (50) means every external bid is a 2-3 cr scavenger bid, and
+    safe_sell_floor would let the desk list at 2 cr or dump into a 5 cr bid."""
+    cfg = sell_cfg if isinstance(sell_cfg, dict) else {}
+    bv = int((base_values or {}).get(str(iid)) or 0)
+    f_max = float(cfg.get("collapsed_fair_max") if cfg.get("collapsed_fair_max") is not None else 10.0)
+    c_min = int(cfg.get("collapsed_catalog_min") if cfg.get("collapsed_catalog_min") is not None else 50)
+    ratio = float(cfg.get("collapsed_floor_catalog_ratio") if cfg.get("collapsed_floor_catalog_ratio") is not None else 0.5)
+    if bv <= 0 or bv < c_min or ratio <= 0.0 or float(fair_p or 0.0) >= f_max:
+        return 0
+    return max(2, int(round(bv * ratio)))
+
+
+def _stock_values(data):
+    """({pilot: {base: cr}}, {base: cr}): sellable personal storage per pilot and station, faction storage per base.
+
+    Valued at the guard's fair value, floored at the collapsed-reference value; protected and reserved items and
+    bunker fuel left out. Shared across runner threads through worldcache (one read per store write)."""
+    import worldcache as _wc
+
+    def _load():
+        own, fac = {}, {}
+        db = Path(data) / "store" / "read.db"
+        if not db.is_file():
+            return own, fac
+        try:
+            _, reserved, vals = load_needs_and_reserves(REPO, data)
+        except Exception:
+            reserved, vals = set(PROTECTED_ITEMS), {}
+        bvals = _catalog_base_values(data)
+
+        def _v(iid):
+            fp = float((vals or {}).get(iid) or 0.0)
+            return max(fp, float(_collapsed_floor(iid, fp, bvals)))
+        con = None
+        try:
+            con = _wc.ro_db(db, timeout=3.0)
+            tbls = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "holdings" in tbls:
+                for p_nm, place, iid, units in con.execute(
+                        "SELECT pilot, place, item, units FROM holdings WHERE place <> 'hold' AND units > 0 AND COALESCE(pilot, '') NOT IN ('', 'Faction')"):
+                    iid = str(iid or "")
+                    if not iid or iid in PROTECTED_ITEMS or iid in reserved:
+                        continue
+                    pm = own.setdefault(str(p_nm), {})
+                    pm[str(place)] = pm.get(str(place), 0.0) + _v(iid) * int(units or 0)
+            if "faction_storage" in tbls:
+                for b_id, iid, units in con.execute("SELECT base, item, units FROM faction_storage WHERE units > 0 AND item <> 'fuel'"):
+                    iid = str(iid or "")
+                    if not iid or iid in PROTECTED_ITEMS or iid in reserved:
+                        continue
+                    fac[str(b_id)] = fac.get(str(b_id), 0.0) + _v(iid) * int(units or 0)
+        except sqlite3.Error:
+            pass
+        finally:
+            if con is not None:
+                con.close()
+        return own, fac
+    return _wc.cached(("bursar_stock_values", str(data), _wc.db_sig(data)), 60.0, _load)
+
+
+def _desk_work_here(data, pilot, base_id, policy, station=None):
+    """Why a desk docked at base_id keeps it ('' = no work): our open orders there, its own sellable stock
+    there, or a market-making role (mm_spread on and a book of mm_role_min_book_items items or more)."""
+    if not pilot or not base_id:
+        return ""
+    for fn, side in (("bursar_sells.json", "sell"), ("bursar_buys.json", "buy")):
+        doc = read_json(Path(data) / "fleet" / fn, {})
+        ent = (doc.get("entries") or {}) if isinstance(doc, dict) else {}
+        rec = ((ent.get(str(pilot)) or {}).get(str(base_id)) or {}) if isinstance(ent, dict) else {}
+        if isinstance(rec, dict) and any(int(v or 0) > 0 for v in (rec.get("items") or {}).values()):
+            return "open %s orders" % side
+    ten = (policy.get("station_tenure") or {}) if isinstance(policy, dict) else {}
+    try:
+        own, _fac = _stock_values(data)
+    except Exception:
+        own = {}
+    stock = float(((own or {}).get(str(pilot)) or {}).get(str(base_id)) or 0.0)
+    if stock >= float(ten.get("stay_min_stock_cr") if ten.get("stay_min_stock_cr") is not None else 500):
+        return "stock %d cr" % int(stock)
+    mm = (policy.get("mm_spread") or {}) if isinstance(policy, dict) else {}
+    min_items = int(ten.get("mm_role_min_book_items") if ten.get("mm_role_min_book_items") is not None else 5)
+    if mm.get("enabled", False) and isinstance(station, dict) and min_items > 0 and int(station.get("items_n") or 0) >= min_items:
+        return "market-making role"
+    return ""
 
 
 def compute_startup_unwind_bases(policy, open_needs, station_buy_rows, fleet_others_by_station, owned_station_ids=None):
@@ -804,6 +1169,12 @@ def sync_fleet_sells(data, pilot, base_id, own_orders, ttl_s=21600, now_t=None):
 
     Allows store.py (stock_hour) and accounting.py (balance sheet / accrual P&L) to treat active
     Exchange sell listings as inventory-in-escrow rather than a fake -100% write-off.
+
+    Order life cycle per order id, kept across passes (the stale-step decay of plan_bursar_actions reads it):
+      first_seen  the first pass that saw the order (never reset);
+      priced_at   the pass that saw its current price (reset when the price changes);
+      filled_at   the last pass whose remaining fell (a fill: the price is not stale).
+    Earlier versions only carried first_seen and never wrote it, so the decay never ran.
     """
     now_t = time.time() if now_t is None else float(now_t)
     fdir = Path(data) / "fleet"
@@ -827,6 +1198,9 @@ def sync_fleet_sells(data, pilot, base_id, own_orders, ttl_s=21600, now_t=None):
         try:
             doc = read_json(ledger_path, {})
             entries = doc.get("entries") if isinstance(doc, dict) and isinstance(doc.get("entries"), dict) else {}
+            # Previous pass of this pilot at this base, read before the TTL sweep so a desk coming back keeps its history.
+            prev_rec = ((entries.get(str(pilot)) or {}).get(str(base_id)) or {}) if (pilot and base_id and isinstance(entries.get(str(pilot)), dict)) else {}
+            prev_ords = prev_rec.get("orders") if isinstance(prev_rec, dict) and isinstance(prev_rec.get("orders"), dict) else {}
             cleaned = {}
             for p_nm, bases in entries.items():
                 if not isinstance(bases, dict):
@@ -845,11 +1219,17 @@ def sync_fleet_sells(data, pilot, base_id, own_orders, ttl_s=21600, now_t=None):
             if pilot and base_id:
                 p_map = cleaned.setdefault(str(pilot), {})
                 if my_items:
-                    prev_ords = ((p_map.get(str(base_id)) or {}).get("orders") or {}) if isinstance(p_map.get(str(base_id)), dict) else {}
+                    now_i = int(now_t)
                     for _oid, _od in my_orders.items():
-                        _po = prev_ords.get(_oid)
-                        if isinstance(_po, dict) and _po.get("first_seen") and int(_po.get("price") or 0) == int(_od.get("price") or 0):
-                            _od["first_seen"] = int(_po["first_seen"])
+                        _po = prev_ords.get(_oid) if isinstance(prev_ords.get(_oid), dict) else {}
+                        _fs = int(_po.get("first_seen") or 0)
+                        _od["first_seen"] = _fs if _fs > 0 else now_i
+                        same_price = bool(_po) and int(_po.get("price") or 0) == int(_od.get("price") or 0)
+                        _od["priced_at"] = (int(_po.get("priced_at") or _od["first_seen"]) if same_price else now_i)
+                        if _po and int(_po.get("rem") or 0) > int(_od.get("rem") or 0):
+                            _od["filled_at"] = now_i
+                        elif _po.get("filled_at"):
+                            _od["filled_at"] = int(_po["filled_at"])
                     p_map[str(base_id)] = {"at": int(now_t), "items": my_items, "orders": my_orders}
                 else:
                     p_map.pop(str(base_id), None)
@@ -1129,8 +1509,43 @@ def _owned_station_ids(data_dir):
     return out
 
 
+def _fleet_item_units(data_dir):
+    """{item: units} the fleet holds anywhere: every pilot's station storage and holds plus every faction storage
+    (read.db holdings without its mirrored `Faction` rows, plus faction_storage). Process-wide cache, 60 s."""
+    import worldcache as _wc
+
+    def _load():
+        out = {}
+        db = Path(data_dir) / "store" / "read.db"
+        if not db.is_file():
+            return out
+        con = None
+        try:
+            con = _wc.ro_db(db, timeout=3.0)
+            tbls = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if "holdings" in tbls:
+                for iid, u in con.execute("SELECT item, SUM(units) FROM holdings WHERE units > 0 AND COALESCE(pilot, '') <> 'Faction' GROUP BY item"):
+                    if iid:
+                        out[str(iid)] = out.get(str(iid), 0) + int(u or 0)
+            if "faction_storage" in tbls:
+                for iid, u in con.execute("SELECT item, SUM(units) FROM faction_storage WHERE units > 0 GROUP BY item"):
+                    if iid:
+                        out[str(iid)] = out.get(str(iid), 0) + int(u or 0)
+        except sqlite3.Error:
+            pass
+        finally:
+            if con is not None:
+                con.close()
+        return out
+    return _wc.cached(("bursar_fleet_item_units", str(data_dir), _wc.db_sig(data_dir)), 60.0, _load)
+
+
 def _load_resort_shortfalls(data_dir, policy):
-    """Return ordered [(item_id, shortfall_units)] for starved Ridgecrest hospitality venue consumables."""
+    """Return ordered [(item_id, shortfall_units)] for starved Ridgecrest hospitality venue consumables.
+
+    Measured fleet-wide: target - (the resort's faction storage + every unit of that item the fleet holds
+    anywhere else). Open buy orders come off in the planner (fleet_open_buys + own). The old measure read the
+    resort alone, so each desk bought the same shortfall again into its own storage and it never closed."""
     rc = policy.get("resort_restock") if isinstance(policy, dict) else None
     if not isinstance(rc, dict) or not rc.get("enabled", False):
         return []
@@ -1145,12 +1560,77 @@ def _load_resort_shortfalls(data_dir, policy):
         for r in (emp.get("faction_storage") or []):
             if isinstance(r, dict) and str(r.get("base") or "") == rbase and r.get("item"):
                 have[str(r["item"])] = max(have.get(str(r["item"]), 0), int(r.get("units") or 0))
+    try:
+        held = _fleet_item_units(data_dir)
+    except Exception:
+        held = {}
     out = []
     for iid in pitems:
-        short = target - int(have.get(iid) or 0)
+        # read.db's fleet total already holds the resort's own faction storage; empire.json may be fresher.
+        short = target - max(int(have.get(iid) or 0), int((held or {}).get(iid) or 0))
         if short > 0:
             out.append((iid, short))
     return out
+
+
+def _restock_buy_bases(data_dir, policy):
+    """Stations where the resort restock may buy: the resort, and bases with an active faction lockbox,
+    storage bay or warehouse (hauler pickup), outposts left out."""
+    rc = (policy.get("resort_restock") or {}) if isinstance(policy, dict) else {}
+    out = {str(rc.get("base") or "a2cee88abdcb31db229c04315f0ef6e1")}
+    emp = read_json(Path(data_dir) / "empire" / "empire.json", {})
+    if isinstance(emp, dict):
+        outposts = {str(b.get("base") or b.get("id") or "") for b in (emp.get("bases") or []) if isinstance(b, dict) and str(b.get("kind") or "").lower() == "outpost"}
+        for f in (emp.get("facilities") or []):
+            if isinstance(f, dict) and str(f.get("status") or "active") == "active" and str(f.get("type") or "") in ("faction_lockbox", "faction_storage_bay", "faction_warehouse"):
+                b_id = str(f.get("base") or "")
+                if b_id and b_id not in outposts:
+                    out.add(b_id)
+    return out
+
+
+def _restock_reserve(data_dir, pilot, base_id, iid, qty, cap_units, window_h=24.0, now_t=None):
+    """Atomically grant up to `qty` units of a resort restock buy under a fleet-wide per-item cap.
+
+    Counts the item's successful buys in resort_restock.jsonl over window_h plus reservations of the last
+    10 minutes, under an exclusive lock on the file, and appends a reservation row (ok false, spend 0) for
+    the granted units so two desks never buy the same shortfall in the same minute."""
+    qty = int(qty or 0)
+    cap_units = int(cap_units or 0)
+    if qty <= 0 or cap_units <= 0 or not iid:
+        return 0
+    now_t = time.time() if now_t is None else float(now_t)
+    path = Path(data_dir) / "fleet" / "resort_restock.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a+", encoding="utf-8") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            fh.seek(0)
+            used = 0
+            cut = now_t - float(window_h or 24.0) * 3600.0
+            for ln in fh.read().splitlines():
+                if str(iid) not in ln:
+                    continue
+                try:
+                    rec = json.loads(ln)
+                except ValueError:
+                    continue
+                if not isinstance(rec, dict) or str(rec.get("item") or "") != str(iid):
+                    continue
+                t_r = float(rec.get("t") or 0)
+                if rec.get("ok") and t_r >= cut:
+                    used += int(rec.get("qty") or 0)
+                elif rec.get("reserve") and t_r >= now_t - 600.0:
+                    used += int(rec.get("qty") or 0)
+            grant = max(0, min(qty, cap_units - used))
+            if grant > 0:
+                fh.seek(0, 2)
+                fh.write(json.dumps({"t": int(now_t), "pilot": str(pilot), "base": str(base_id), "item": str(iid), "qty": int(grant),
+                                     "unit_cr": 0, "spend_cr": 0, "ok": False, "reserve": True}, separators=(",", ":")) + "\n")
+                fh.flush()
+            return grant
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
 
 
 CRIT_INFRA_UPKEEP = frozenset(("flex_polymer", "copper_wiring", "steel_plate", "power_cell", "coolant_fluid", "focused_crystal", "trade_authenticator", "catalytic_scrubber_cartridge"))
@@ -1260,7 +1740,15 @@ def _eval_mm_spread_item(iid, row, frec, stored_items, own_sell, own_buy, same_s
     return (True, int(target), int(bid_cap), int(qty_room), fair_p, ask, stns, score)
 
 
-def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, live_market_vals, credits, policy, fleet_open_buys=None, order_first_seen=None, now_t=None, same_station_cltv_buys=None, fair_price_map=None, treasury_cr=None, resort_shortfalls=None, base_id="", owned_station_ids=None):
+def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, live_market_vals, credits, policy, fleet_open_buys=None, order_first_seen=None, now_t=None, same_station_cltv_buys=None, fair_price_map=None, treasury_cr=None, resort_shortfalls=None, base_id="", owned_station_ids=None, order_meta=None, catalog_base_values=None, restock_buy_bases=None):
+    """Pure planner: the actions one docked desk takes this pass (writes nothing, calls nothing).
+
+    stored_items are the units in station storage; units escrowed by our own sell orders are NOT in storage
+    (the game moves them out at listing), so every item with a listing is planned even when storage is 0,
+    and all stored units are unlisted units. order_meta {order_id: {first_seen, priced_at, filled_at}} comes
+    from bursar_sells.json and drives the stale-step decay; catalog_base_values feeds the collapsed-fair
+    floor; restock_buy_bases are the stations where the resort restock may buy (lockbox hubs).
+    """
     actions = []
     sell_cfg = policy.get("sell") or {}
     buy_cfg = policy.get("buy") or {}
@@ -1283,17 +1771,44 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
         undercut = max(1, int(sell_cfg.get("undercut_cr") or 1))
         min_ratio = float(sell_cfg.get("min_price_ratio") or 0.75)
         hit_ratio = float(sell_cfg.get("instant_hit_bid_ratio") or 0.85)
+        _stale_m = float(sell_cfg.get("stale_step_minutes") if sell_cfg.get("stale_step_minutes") is not None else 45.0)
+        _stale_pct = min(0.5, max(0.0, float(sell_cfg.get("stale_step_pct") if sell_cfg.get("stale_step_pct") is not None else 0.04)))
+        _stale_jit = min(0.9, max(0.0, float(sell_cfg.get("stale_step_jitter") if sell_cfg.get("stale_step_jitter") is not None else 0.2)))
+        _rp_mult = float(sell_cfg.get("reprice_above_fair_mult") or 0.0)
+        _max_sf_mult = float(sell_cfg.get("max_sell_fair_mult") or 0.0)
+        _now = time.time() if now_t is None else float(now_t)
+        _rc_sell = policy.get("resort_restock") if isinstance(policy.get("resort_restock"), dict) else {}
+        reserved_s = set(reserved or ())
+        if _rc_sell.get("enabled", False):
+            # Goods bought for the resort are held for it, not resold by the desk that bought them.
+            reserved_s |= {str(x) for x in (_rc_sell.get("priority_items") or []) if x}
         used_sell_ords = 0
-        for iid, qty in sorted((stored_items or {}).items()):
-            qty = int(qty or 0)
-            if qty <= 0 or iid in PROTECTED_ITEMS or (respect_res and iid in reserved):
+        import market_guard as _mg_s
+        # The game escrows listed units OUT of storage (docs: Markets & Orders); storage_holds_listed=true restores
+        # the old reading (stored units include our listings) should a server version ever change that.
+        _hold_listed = bool(sell_cfg.get("storage_holds_listed", False))
+        # Iterate stored items AND items we only have listings for: a fully listed item has 0 in storage and was
+        # skipped before, so its listings were never repriced again.
+        sell_iids = {str(k) for k, v in (stored_items or {}).items() if int(v or 0) > 0}
+        if bool(sell_cfg.get("manage_listed", True)):                 # staging switch: false = old reach
+            sell_iids |= {k for k, v in own_sell.items() if k and v}
+        for iid in sorted(sell_iids):
+            mine = own_sell.get(iid) or []
+            listed = sum(int(o.get("remaining") or 0) for o in mine)
+            stored_q = int((stored_items or {}).get(iid) or 0)
+            qty = max(0, stored_q - listed) if _hold_listed else stored_q     # unlisted units
+            if (qty <= 0 and listed <= 0) or iid in PROTECTED_ITEMS or (respect_res and iid in reserved_s):
                 continue
+            my_min_sell = min((int(o.get("price_each") or 0) for o in mine if int(o.get("price_each") or 0) > 0), default=0)
             row = (book or {}).get(iid) or {}
             bid = float(row.get("best_buy") or 0)
             bid_q = int(row.get("best_buy_qty") or row.get("buy_quantity") or 0)
-            ask = float(row.get("best_sell") or 0)
-            # 100% STRICT live-market valuation (ZERO catalog base_value!):
-            # live_market_vals holds fresh (<6h) galactic live best bids only.
+            book_ask = float(row.get("best_sell") or 0)
+            # Our own quote is not market evidence: when the best ask is ours, the external ask is unknown (0).
+            ask_is_ours = bool(mine) and book_ask > 0 and my_min_sell > 0 and int(book_ask) >= my_min_sell
+            ask = 0.0 if ask_is_ours else book_ask
+            _ask_q = 0 if ask_is_ours else int(row.get("best_sell_qty") or row.get("sell_quantity") or 0)
+            # 100% STRICT live-market valuation: live_market_vals holds the guard's fair values.
             gal_bid = float((live_market_vals or {}).get(iid) or 0)
             if bid > 0 and ask > 0:
                 ref_p = min(ask, max(bid, ask * 0.70))
@@ -1304,12 +1819,12 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
             elif gal_bid > 0:
                 ref_p = gal_bid
             else:
-                continue
-            import market_guard as _mg_s
+                continue                                          # no external evidence: never walk our price down against itself
             _frec = (fair_price_map or {}).get(iid)
             _oracle_fv = float(_frec.get("fair_price") if isinstance(_frec, dict) else (_frec or 0.0))
             _oracle_twap = float((_frec.get("twap") or 0.0) if isinstance(_frec, dict) else 0.0)
-            _ask_q = int(row.get("best_sell_qty") or row.get("sell_quantity") or 0)
+            _risk = str(_frec.get("spoof_risk") or "") if isinstance(_frec, dict) else ""
+            _cf = _collapsed_floor(iid, max(_oracle_fv, gal_bid), catalog_base_values, sell_cfg)
             _is_decoy_ask = (ask > 0 and _ask_q in (1, 2) and gal_bid > 0 and ask < gal_bid * 0.35)
             _tight_local_book = (ask > 0 and not _is_decoy_ask and bid >= ask * hit_ratio)
             _twap_proves_higher = (_oracle_twap >= max(25.0, bid * 2.5))
@@ -1321,61 +1836,83 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
             _base_fv = _oracle_fv if _oracle_fv > 0.0 else (gal_bid if (ask <= 0 or _is_decoy_ask) else 0.0)
             _gal_anchor = (gal_bid * 0.65) if (_use_gal_anchor and gal_bid >= 25.0) else 0.0
             _decoy_fv = max(_base_fv, _gal_anchor)
-            floor_p = _mg_s.safe_sell_floor(iid, bid, ask, _decoy_fv, min_ratio=min_ratio, fair_floor_ratio=0.72) if _decoy_fv >= 10.0 else max(2, int(round(ref_p * min_ratio)))
+            floor_p = _mg_s.safe_sell_floor(iid, bid, ask, _decoy_fv, min_ratio=min_ratio, fair_floor_ratio=0.72, catalog_value=float((catalog_base_values or {}).get(str(iid)) or 0.0)) if _decoy_fv >= 10.0 else max(2, int(round(ref_p * min_ratio)))
             # Zero-fuel glut clearing: ONLY dump >= 500 units into 1-cr bids if fair AND galactic value are ALSO low (< 8 cr)!
             _glut_fv = max(_oracle_fv, gal_bid)
-            if qty >= 500 and _glut_fv < 8.0 and bid_q > 0 and bid >= 1 and (ask <= 0 or bid >= max(1, int(round(ask * hit_ratio)))):
+            if _cf <= 0 and qty >= 500 and _glut_fv < 8.0 and bid_q > 0 and bid >= 1 and (ask <= 0 or bid >= max(1, int(round(ask * hit_ratio)))):
                 actions.append(("sell_bid", iid, min(qty, bid_q), int(bid)))
                 continue
-            if ref_p < 2 and floor_p < 2:
+            if ref_p < 2 and floor_p < 2 and _cf <= 0:
                 continue
             if floor_p < 2:
                 floor_p = max(2, int(round(ref_p * min_ratio)))
+            if _cf > 0:
+                floor_p = max(floor_p, _cf)                      # collapsed fair: never under ratio x catalog value
             # Anti-lowball instant-sell guard: block scavenger dumps below safe_sell_floor or <45% of gal_bid!
             _gal_hard = int(round(gal_bid * 0.45)) if (_use_gal_anchor and gal_bid >= 25.0) else 5
-            _hard_floor = max(floor_p if _decoy_fv >= 10.0 else 5, _gal_hard)
+            _hard_floor = max(floor_p if (_decoy_fv >= 10.0 or _cf > 0) else 5, _gal_hard, _cf)
             hit_live_spread = (ask > 0 and bid >= max(5, _hard_floor, int(round(ask * hit_ratio)))) or (ask <= 0 and bid >= max(5, _hard_floor))
-            if bid_q > 0 and bid >= max(5, _hard_floor) and (bid >= max(floor_p, int(round(ref_p * hit_ratio))) or hit_live_spread):
+            if qty > 0 and bid_q > 0 and bid >= max(5, _hard_floor) and (bid >= max(floor_p, int(round(ref_p * hit_ratio))) or hit_live_spread):
                 actions.append(("sell_bid", iid, min(qty, bid_q), int(bid)))
                 continue
             if used_sell_ords >= max_sell_ords:
                 continue
-            mine = own_sell.get(iid) or []
-            my_min_sell = min((int(o.get("price_each") or 0) for o in mine if int(o.get("price_each") or 0) > 0), default=0)
-            _now = time.time() if now_t is None else float(now_t)
-            _stale_m = float(sell_cfg.get("stale_step_minutes") or 25.0)
-            _stale_pct = float(sell_cfg.get("stale_step_pct") or 0.06)
-            _max_sf_mult = float(sell_cfg.get("max_sell_fair_mult") or 0.0)
             _ask_ref_v = float((_frec.get("ask_ref") or 0.0) if isinstance(_frec, dict) else 0.0)
             _ask_stns_n = int((_frec.get("ask_stations") or 0) if isinstance(_frec, dict) else 0)
             _fair_anchor = max(_oracle_fv, gal_bid, _ask_ref_v if _ask_stns_n >= 3 else 0.0) if (_oracle_fv >= 10.0) else 0.0
             _sell_cap = max(floor_p + 1, int(round(_fair_anchor * _max_sf_mult))) if (_max_sf_mult > 0.0 and _fair_anchor >= 10.0) else 0
+            _tgt_inv = max(5, min(25, int(10000.0 / max(10.0, _oracle_fv)))) if _oracle_fv >= 10.0 else 25
+            _inv_ratio = float(qty) / float(_tgt_inv)             # unlisted units, as before
             # Avellaneda-Stoikov (2008) ask-side inventory skew: heavy inventory converts to cash fast
             _as_cap = 0
             if _oracle_fv >= 10.0 and bool(sell_cfg.get("avellaneda_stoikov_ask", True)):
-                _tgt_inv = max(5, min(25, int(10000.0 / max(10.0, _oracle_fv))))
-                _inv_ratio = float(qty) / float(_tgt_inv)
                 _as_p, _as_hit = _mg_s.as_ask_price(
                     ask, bid, _frec if isinstance(_frec, dict) else _oracle_fv,
                     inv_ratio=_inv_ratio, floor_p=floor_p, undercut_cr=undercut,
                     max_fair_mult=(_max_sf_mult if _max_sf_mult > 0.0 else 1.85),
                 )
-                if _as_hit and bid_q > 0 and bid >= max(5, _hard_floor):
+                if _as_hit and qty > 0 and bid_q > 0 and bid >= max(5, _hard_floor):
                     actions.append(("sell_bid", iid, min(qty, bid_q), int(bid)))
                     continue
                 if _inv_ratio > 1.0 and _as_p > 0:
                     _as_cap = max(floor_p, _as_p)
-            if my_min_sell > 0 and (ask <= 0 or my_min_sell <= int(ask)):
-                # Adaptive inventory turnover: if our top ask sits unsold > stale_step_minutes, step down toward clearing!
-                oldest_fs = min((int((order_first_seen or {}).get(str(o.get("order_id") or ""), _now)) for o in mine), default=int(_now))
-                age_m = max(0.0, (_now - oldest_fs) / 60.0)
-                if _stale_m > 0 and age_m >= _stale_m and my_min_sell > floor_p:
-                    stepped = max(floor_p, int(round(my_min_sell * (1.0 - _stale_pct))))
-                    if stepped == my_min_sell and my_min_sell > floor_p:
-                        stepped = my_min_sell - 1
-                    target_p = stepped
-                else:
-                    target_p = max(floor_p, my_min_sell)
+            stale = False
+            if my_min_sell > 0:
+                # Quote age: since its price was last set or it last filled (bursar_sells.json order life cycle).
+                anchors = []
+                for o in mine:
+                    oid_s = str(o.get("order_id") or "")
+                    meta = (order_meta or {}).get(oid_s) if isinstance((order_meta or {}).get(oid_s), dict) else None
+                    if meta:
+                        anchors.append(max(int(meta.get("priced_at") or meta.get("first_seen") or _now), int(meta.get("filled_at") or 0)))
+                    else:
+                        anchors.append(int((order_first_seen or {}).get(oid_s) or _now))
+                newest = max(anchors) if anchors else int(_now)
+                oid0 = min(str(o.get("order_id") or "") for o in mine)
+                jit = ((zlib.crc32(oid0.encode("ascii", "replace")) % 1001) / 500.0 - 1.0) * _stale_jit
+                stale = _stale_m > 0 and (_now - newest) / 60.0 >= _stale_m * (1.0 + jit)
+            # A thin rival ask under our standing listing (1-2 units, design review W9/W13) does not drag the whole
+            # listing down: only an ask with depth >= max(undercut_min_qty, undercut_min_share x our listed units)
+            # is undercut; a thin one leaves our quote to the slow stale step.
+            _uc_min_q = int(sell_cfg["undercut_min_qty"]) if sell_cfg.get("undercut_min_qty") is not None else 5
+            _uc_share = float(sell_cfg["undercut_min_share"]) if sell_cfg.get("undercut_min_share") is not None else 0.15
+            _thin_under = bool(my_min_sell > 0 and ask > 0 and my_min_sell > int(ask)
+                               and _ask_q < max(_uc_min_q, int(math.ceil(_uc_share * listed))))
+            if my_min_sell > 0 and (ask <= 0 or my_min_sell <= int(ask) or _thin_under):
+                # We hold the best ask: an unfilled stale quote first comes down to the guard's ask when it stands
+                # above reprice_above_fair_mult x fair, then steps down stale_step_pct per stale interval.
+                target_p = max(floor_p, my_min_sell)
+                if stale and my_min_sell > floor_p:
+                    if _rp_mult > 0.0 and _oracle_fv >= 10.0 and _cf <= 0 and _risk in ("", "LOW") and my_min_sell > _rp_mult * _oracle_fv:
+                        _g_ask, _ = _mg_s.as_ask_price(ask, bid, _frec if isinstance(_frec, dict) else _oracle_fv,
+                                                       inv_ratio=_inv_ratio, floor_p=floor_p, undercut_cr=undercut,
+                                                       max_fair_mult=max(1.25, _rp_mult))
+                        target_p = max(floor_p, min(my_min_sell, int(_g_ask), int(round(_rp_mult * _oracle_fv))))
+                    else:
+                        stepped = max(floor_p, int(round(my_min_sell * (1.0 - _stale_pct))))
+                        if stepped == my_min_sell and my_min_sell > floor_p:
+                            stepped = my_min_sell - 1
+                        target_p = stepped
             else:
                 target_p = max(floor_p, int(ask) - undercut) if ask > 0 else max(floor_p, int(round(ref_p * 1.02)))
             if _sell_cap > 0 and target_p > _sell_cap:
@@ -1383,15 +1920,14 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
             if _as_cap > 0 and target_p > _as_cap:
                 target_p = max(floor_p, _as_cap)
             if bid > 0 and target_p <= int(bid):
-                if bid_q > 0 and bid >= max(5, _hard_floor):
+                if qty > 0 and bid_q > 0 and bid >= max(5, _hard_floor):
                     actions.append(("sell_bid", iid, min(qty, bid_q), int(bid)))
                     continue
                 target_p = max(_hard_floor, int(bid) + 1)
-            listed = sum(int(o.get("remaining") or 0) for o in mine)
             for o in mine:
                 if int(o.get("price_each") or 0) != target_p and o.get("order_id"):
                     actions.append(("sell_modify", iid, o["order_id"], target_p))
-            more = max(0, qty - listed)
+            more = max(0, qty)                                    # every stored unit is unlisted
             if more > 0:
                 actions.append(("sell_create", iid, more, target_p))
             if mine or more > 0:
@@ -1531,6 +2067,10 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
     if _rc_cfg.get("enabled", False) and resort_shortfalls:
         _rc_min_tr = int(_rc_cfg["min_treasury_cr"]) if _rc_cfg.get("min_treasury_cr") is not None else 120000
         _rc_tr_ok = not (_rc_min_tr > 0 and treasury_cr is not None and int(treasury_cr) < _rc_min_tr)
+        # Buy only where the goods reach the resort: the resort itself, or a lockbox hub the haulers collect from.
+        _rc_bases = {str(_rc_cfg.get("base") or "a2cee88abdcb31db229c04315f0ef6e1")} | {str(x) for x in (restock_buy_bases or ()) if x}
+        if str(base_id or "") not in _rc_bases:
+            _rc_tr_ok = False
         if _rc_tr_ok:
             _rc_cap_cr = min(int(_rc_cfg.get("max_spend_per_pass_cr") or 12000), max(0, int(credits or 0) - min_keep))
             _rc_max_p = int(_rc_cfg.get("max_unit_price_cr") or 450)
@@ -1548,8 +2088,12 @@ def plan_bursar_actions(book, stored_items, own_orders, open_needs, reserved, li
                 bid = float(row.get("best_buy") or 0)
                 gal_bid = float((live_market_vals or {}).get(iid) or 0)
                 ceil_rc = _mg_rc.safe_buy_ceiling(iid, bid, ask, gal_bid, max_ratio=1.0, max_fair_mult=_rc_mult)
-                p_lim = min(_rc_max_p, ceil_rc) if ceil_rc > 0 else _rc_max_p
-                rem_q = int(short_q) if iid in CRIT_INFRA_UPKEEP else max(0, int(short_q) - int(_f_open_rc.get(iid) or 0))
+                if ceil_rc <= 0:
+                    continue                                  # fail closed: the guard gives no ceiling, no buy
+                p_lim = min(_rc_max_p, ceil_rc)
+                # Every item de-duplicated fleet-wide (no exemption): the shortfall less every open buy of ours.
+                _own_here = sum(int(o.get("remaining") or 0) for o in (own_buy.get(iid) or []))
+                rem_q = max(0, int(short_q) - int(_f_open_rc.get(iid) or 0) - _own_here)
                 if rem_q <= 0:
                     continue
                 if ask > 0 and ask_q > 0 and int(ask) <= p_lim:
@@ -1776,8 +2320,11 @@ def main(argv=None):
             write_json(DATA / "missions" / ("%s.json" % base_id), {"base": base_id, "system": sys_id, "read_at": utc_now(), "source": "get_missions, bursar docked", "missions": keep})
         return {str(i.get("item_id")): i for i in items if i.get("item_id")}
 
+    tenure = {"reached": "", "stop": ""}
+
     def stop_requested():
         if (DATA / "fleet" / "STOP").exists():
+            tenure["stop"] = "fleet STOP"
             return "fleet STOP"
         for sf in stop_files:
             if sf.exists():
@@ -1785,8 +2332,23 @@ def main(argv=None):
                     sf.unlink()
                 except OSError:
                     pass
+                tenure["stop"] = "per-pilot stop file"
                 return "per-pilot stop file"
         return ""
+
+    def own_orders_at(station_id=None, pages=5):
+        """Our orders at a station, every page (view_orders answers 20 a page by default, 50 at most).
+        Without station_id: the docked station. With it: works remotely (a query, not tick-limited)."""
+        out = []
+        for pg in range(1, max(1, int(pages)) + 1):
+            prm = {"page": pg, "page_size": 50}
+            if station_id:
+                prm["station_id"] = str(station_id)
+            b = body(raw("view_orders", prm, group="spacemolt_market"))
+            out.extend(o for o in (b.get("orders") or []) if isinstance(o, dict))
+            if not b.get("has_more"):
+                break
+        return out
 
     write_json(order_path, {"pilot": pilot, "what": "bursar " + route_id, "since": utc_now(), "pid": os.getpid()})
     hb = _heartbeat(order_path)
@@ -1801,7 +2363,15 @@ def main(argv=None):
             hb.stop()
         except Exception:
             pass
-        release_claim(DATA, pilot)
+        _ten_c = policy.get("station_tenure") or {}
+        if tenure["reached"] and not tenure["stop"] and not (DATA / "fleet" / "STOP").exists() and bool(_ten_c.get("enabled", True)):
+            # Station tenure: keep the claim across the gap to the next run instead of freeing the station.
+            try:
+                park_claim(DATA, pilot, tenure["reached"], ttl_s=float(_ten_c.get("park_ttl_s") or 600))
+            except Exception:
+                release_claim(DATA, pilot)
+        else:
+            release_claim(DATA, pilot)
         after = get_credits()
         mins = round((time.time() - started) / 60.0, 1)
         row = {
@@ -1825,6 +2395,8 @@ def main(argv=None):
         except OSError:
             pass
 
+    _s_cfg0 = policy.get("sell") or {}
+    _ledger_ttl = int(_s_cfg0["ledger_ttl_s"]) if _s_cfg0.get("ledger_ttl_s") is not None else 21600
     try:
         ship_doc = read_json(DATA / "fleet" / "ships" / ship_file_name(pilot), {})
         unwind_bases = set()
@@ -1852,22 +2424,43 @@ def main(argv=None):
             )
             if unwind_bases:
                 notes.append("unwind %d" % len(unwind_bases))
+        _bo = _backoff_get(DATA, pilot) if not explicit_station else None
+        if _bo:
+            # A failed trip or claim waits out its back-off here: no claim, no game command, no fuel, one run row.
+            _bo_end = min(float(_bo.get("until") or 0), started + max(2.0, minutes) * 60.0)
+            say("back-off until %s (failure %d: %s)" % (time.strftime("%H:%M:%SZ", time.gmtime(float(_bo.get("until") or 0))),
+                                                         int(_bo.get("n") or 0), str(_bo.get("why") or "")[:80]))
+            notes.append("backoff: %s" % str(_bo.get("why") or "")[:50])
+            while time.time() < _bo_end and not stop_requested():
+                time.sleep(5)
+            return 0
+        _cdiag = {}
         claim = claim_station(DATA, REPO, pilot, ship_doc, policy, explicit_station=explicit_station,
-                              unwind_bases=unwind_bases)
+                              unwind_bases=unwind_bases, diag=_cdiag)
         if not claim:
+            if _cdiag.get("fuel_skipped"):
+                _sm = "stranded: fuel %s < %s for the nearest free station" % (int(float(_cdiag.get("fuel") or 0)), _cdiag.get("need_min"))
+                say(_sm)
+                notes.append(_sm[:60])
+                _backoff_set(DATA, pilot, _sm, policy)
+                return 0
             say("no unstaffed Exchange station available under max_per_station=%s" % policy.get("max_per_station", 1))
             notes.append("all stations staffed: not reached")
             time.sleep(10)
             return 0
 
         sys_id, poi_id, base_id = claim["system"], claim["poi"], claim["base"]
-        say("claimed station %s (%s:%s)" % (base_id, sys_id, poi_id))
+        say("claimed station %s (%s:%s)%s" % (base_id, sys_id, poi_id, (" stay: %s" % claim["stay"]) if claim.get("stay") else ((" relocate: %s" % claim["relocate"]) if claim.get("relocate") else "")))
         notes.append("station %s" % base_id)
+        if claim.get("stay"):
+            notes.append("stay: %s" % str(claim["stay"])[:40])
+        elif claim.get("relocate"):
+            notes.append("relocate: %s" % str(claim["relocate"])[:40])
 
         _cur_dock = str(ship_doc.get("docked") or "").strip()
         if _cur_dock and _cur_dock != str(base_id):
             try:
-                _old_ord = body(raw("view_orders", {"station_id": _cur_dock}, group="spacemolt_market")).get("orders") or []
+                _old_ord = own_orders_at(_cur_dock)
                 _old_buys = [
                     o for o in _old_ord
                     if isinstance(o, dict)
@@ -1890,6 +2483,24 @@ def main(argv=None):
                     if _rel_cr > 0:
                         _book_escrow(DATA, pilot, "released", _rel_cr)
                     say("relocate_unwind %d buy orders (%d cr escrow) @ %s -> %s" % (len(_canc_old), _rel_cr, _cur_dock, base_id))
+                # Our sells there would stand unmanaged once we leave (no desk reprices them; cancel needs docking
+                # at the order's station): take them down, the goods go back to our storage at that station.
+                _old_sells = [str(o["order_id"]) for o in _old_ord if isinstance(o, dict) and o.get("order_id")
+                              and str(o.get("side") or o.get("order_type") or "").lower() == "sell" and int(o.get("remaining") or 0) > 0]
+                if _old_sells and bool((policy.get("sell") or {}).get("cancel_sells_on_relocate", True)):
+                    _canc_s = set()
+                    for _i0 in range(0, len(_old_sells), 50):
+                        _chunk = _old_sells[_i0:_i0 + 50]
+                        _cs = raw("cancel_order", {"order_ids": _chunk}, group="spacemolt_market")
+                        time.sleep(TICK)
+                        if "error" not in _cs:
+                            _canc_s.update(_chunk)
+                    try:
+                        _left = own_orders_at(_cur_dock)
+                    except Exception:
+                        _left = [o for o in _old_ord if str(o.get("order_id") or "") not in _canc_s]
+                    sync_fleet_sells(DATA, pilot, _cur_dock, _left, ttl_s=_ledger_ttl)
+                    say("relocate_unwind %d sell orders @ %s -> %s" % (len(_canc_s), _cur_dock, base_id))
             except Exception as _re:
                 say("relocate_unwind err: %s" % str(_re)[:80])
 
@@ -1919,6 +2530,12 @@ def main(argv=None):
         if not ok:
             say("could not reach %s: %s" % (base_id, msg))
             notes.append("unreachable: %s" % msg[:60])
+            try:
+                _bo2 = _backoff_set(DATA, pilot, "unreachable %s: %s" % (base_id, str(msg or "")[:60]), policy)
+                if _bo2:
+                    notes.append("backoff %ds" % int(float(_bo2["until"]) - time.time()))
+            except Exception:
+                pass
             if "access denied" in str(msg or "").lower() or "forbidden" in str(msg or "").lower():
                 _bp = DATA / "fleet" / "bursar_blocked.json"
                 _bd = read_json(_bp, {})
@@ -1929,6 +2546,11 @@ def main(argv=None):
                 write_json(_bp, _bd)
             return 0
 
+        tenure["reached"] = str(base_id)
+        try:
+            _backoff_clear(DATA, pilot)
+        except Exception:
+            pass
         until = started + max(2.0, minutes) * 60.0
         poll_s = max(60.0, float(policy.get("poll_interval_s") or 120))
         acted = 0
@@ -2019,7 +2641,7 @@ def main(argv=None):
                                             time.sleep(TICK)
                     except Exception:
                         pass
-                orders_resp = body(raw("view_orders", {}, group="spacemolt_market")).get("orders") or []
+                orders_resp = own_orders_at()
                 cr = get_credits()
                 try:
                     policy = load_policy(policy_path)
@@ -2055,7 +2677,9 @@ def main(argv=None):
                 except Exception:
                     pass
                 _rc_shortfalls = _load_resort_shortfalls(DATA, eff_pol)
-                acts = plan_bursar_actions(book, stored, orders_resp, open_needs, reserved, catalog_vals, cr, eff_pol, fleet_open_buys=fleet_open_buys, order_first_seen=_order_fs, same_station_cltv_buys=_same_st_buys, fair_price_map=_fair_map_live, treasury_cr=_treasury_credits(DATA), resort_shortfalls=_rc_shortfalls, base_id=str(base_id), owned_station_ids=_owned_station_ids(DATA))
+                _rc_bases_l = _restock_buy_bases(DATA, eff_pol) if _rc_shortfalls else set()
+                acts = plan_bursar_actions(book, stored, orders_resp, open_needs, reserved, catalog_vals, cr, eff_pol, fleet_open_buys=fleet_open_buys, order_first_seen=_order_fs, same_station_cltv_buys=_same_st_buys, fair_price_map=_fair_map_live, treasury_cr=_treasury_credits(DATA), resort_shortfalls=_rc_shortfalls, base_id=str(base_id), owned_station_ids=_owned_station_ids(DATA),
+                                           order_meta=_p_ord_meta, catalog_base_values=_catalog_base_values(DATA), restock_buy_bases=_rc_bases_l)
                 for act in acts:
                     if stop_requested() or time.time() >= until:
                         break
@@ -2107,6 +2731,11 @@ def main(argv=None):
                         acted += 1
                     elif kind_a == "resort_buy_ask":
                         _, iid, qty, ap_cr = act
+                        _rc_e = eff_pol.get("resort_restock") or {}
+                        _rc_capu = int(_rc_e["max_fleet_units_per_item_24h"]) if _rc_e.get("max_fleet_units_per_item_24h") is not None else 2 * max(1, int(_rc_e.get("target_stock_per_item") or 24))
+                        qty = _restock_reserve(DATA, pilot, base_id, iid, int(qty), _rc_capu)
+                        if qty <= 0:
+                            continue
                         d = raw("buy", {"id": iid, "quantity": int(qty)}, group="spacemolt")
                         time.sleep(TICK)
                         ok_rb = "error" not in d
@@ -2156,16 +2785,35 @@ def main(argv=None):
                         acted += 1
                 if any(a[0] in ("buy_create", "mm_buy_create", "buy_cancel", "buy_modify", "sell_create", "sell_modify", "sell_bid") for a in acts):
                     try:
-                        _ord_after = body(raw("view_orders", {}, group="spacemolt_market")).get("orders") or []
+                        _ord_after = own_orders_at()
                         sync_fleet_buys(DATA, pilot, base_id, _ord_after, skip_fill_oids=cancelled_oids, book_fills=True)
-                        sync_fleet_sells(DATA, pilot, base_id, _ord_after)
+                        sync_fleet_sells(DATA, pilot, base_id, _ord_after, ttl_s=_ledger_ttl)
                     except Exception:
                         pass
                 else:
                     try:
-                        sync_fleet_sells(DATA, pilot, base_id, own_orders)
+                        # was sync_fleet_sells(..., own_orders): an unbound name, the NameError was swallowed and the
+                        # ledger of a desk without actions was never refreshed (it aged out after 6 h).
+                        sync_fleet_sells(DATA, pilot, base_id, orders_resp, ttl_s=_ledger_ttl)
                     except Exception:
                         pass
+                # Keep the record of our listings at other stations true: view_orders reads them remotely (a query).
+                try:
+                    _rs_m = float((policy.get("sell") or {}).get("remote_sync_minutes") if (policy.get("sell") or {}).get("remote_sync_minutes") is not None else 60)
+                    if _rs_m > 0 and (until - time.time()) > 60 and not stop_requested():
+                        _now_rs = time.time()
+                        _away = set()
+                        for _fn_rs in ("bursar_sells.json", "bursar_buys.json"):
+                            _d_rs = read_json(DATA / "fleet" / _fn_rs, {})
+                            for _b_rs, _r_rs in ((((_d_rs.get("entries") or {}) if isinstance(_d_rs, dict) else {}).get(pilot) or {}).items()):
+                                if str(_b_rs) != str(base_id) and isinstance(_r_rs, dict) and (_now_rs - float(_r_rs.get("at") or 0)) >= _rs_m * 60.0:
+                                    _away.add(str(_b_rs))
+                        for _b_rs in sorted(_away)[:4]:
+                            _rows_rs = own_orders_at(_b_rs)
+                            sync_fleet_sells(DATA, pilot, _b_rs, _rows_rs, ttl_s=_ledger_ttl)
+                            sync_fleet_buys(DATA, pilot, _b_rs, _rows_rs)
+                except Exception:
+                    pass
                 # Steady bounded internal fuel-cell trickle (<=15 cells/poll ONLY when faction fuel_cell < 1000) for outpost bunkers
                 if (policy.get("craft") or {}).get("enabled", False) and (until - time.time()) > 60 and not stop_requested() and base_id in _bursar_active_lockboxes(DATA) and _bursar_can_withdraw_faction(DATA, pilot):
                     try:

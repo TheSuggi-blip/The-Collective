@@ -8,7 +8,7 @@ author: Unity
 # index.md -- The Fleet's Scripts
 
 Built by `python3 -B scripts/fleet-index.py` from the docstring of every script in this
-folder; never edited by hand. Scripts listed: 97.
+folder; never edited by hand. Scripts listed: 98.
 
 - Run a script from the repository root: `python3 -I -B game/fleet/<script> <arguments>`,
   the arguments as listed under "How to Call Each".
@@ -51,6 +51,7 @@ folder; never edited by hand. Scripts listed: 97.
 | `escort_proto.py` | Unified proactive Convoy & Field Escort Pack protocol (haul.py + mine_net.py <-> hunt_net.py). | By hand |
 | `factionbook.py` | The faction's storage in the storage book: the entry `Faction` of data/stock/storage.json, so that the tools stock, surplus.py and the table holdings count what lies in the Lockboxes and at our outposts. | By hand |
 | `fill.py` | Keep every ship of a division at work: say why ships wait, and fill the plan with the work that stands open. | By hand |
+| `fills_log.py` | One JSON line per exchange fill of our own market sells and buys, for transaction-cost analysis. | By hand |
 | `fit_net.py` | Dynamic Multi-Specialty Module Auto-Fitter (`fit-network`, game/fit-policy.json). | By hand |
 | `fleet_digest.py` | One deterministic, worded snapshot of fleet economics for analysis and the decision models. | By hand |
 | `fleetfile.py` | Write the roster into a member's own FLEET.md: one table, every ship of the member on one line with its kind, its hull and the task it is on now. | By hand |
@@ -457,6 +458,18 @@ fill.py lift <route id> <ships>
 --floor CR   a candidate counts from this estimate, in credits per ship-hour (default 500)
 --root <dir>   the repository's game/ folder (default: the parent of this file's folder)
 --data <dir>   the unit's data folder (default /srv/collective/data)
+```
+
+### `fills_log.py`
+
+One JSON line per exchange fill of our own market sells and buys, for transaction-cost
+analysis.
+
+Run by hand.
+
+```
+import fills_log
+fills_log.record(data_dir, pilot, base, item, "sell", response_body, ref={"fair": 120.0, "bid": 110, "ask": 140}, lane="liquidate")
 ```
 
 ### `fit_net.py`

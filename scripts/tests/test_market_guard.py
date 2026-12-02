@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "game" / "fleet"))
@@ -252,23 +253,36 @@ class MarketGuardTests(unittest.TestCase):
                 + [{"name": f"drone-{i}"} for i in range(1, 40)]
             )
             (data / "fleet" / "fleet.json").write_text(json.dumps({"ships": ships}), encoding="ascii")
-            # Verify all 10 Command Flagships map cleanly to 4x3, 3x5, 3x7 = 48 unique ships across gsc_0044/atria/felis!
+            # Legacy fallback (no fleet-500-manifest.tsv): all 10 Command Flagships map cleanly to
+            # 4x3, 3x5, 3x7 = 48 unique ships across gsc_0044/atria/felis. The manifest is pinned
+            # away here so the legacy path is tested even in a checkout that carries the manifest.
+            import manifest_wings
             all_members = []
             sizes = []
             outposts = set()
-            for sq_id, op_sys, leader, ns, nd in hunt_net.STANDING_SQUAD_SPECS:
-                sq = hunt_net.standing_squad_for_pilot(data, leader, {"packs": {"standing_outpost_squads": True}})
-                self.assertIsNotNone(sq)
-                self.assertEqual(sq["squad_id"], sq_id)
-                self.assertEqual(sq["outpost_system"], op_sys)
-                self.assertEqual(len(sq["members"]), 1 + ns + nd)
-                sizes.append(sq["size"])
-                outposts.add(op_sys)
-                all_members.extend(sq["members"])
+            with mock.patch.object(manifest_wings, "task_forces", return_value={}):
+                for sq_id, op_sys, leader, ns, nd in hunt_net.STANDING_SQUAD_SPECS:
+                    sq = hunt_net.standing_squad_for_pilot(data, leader, {"packs": {"standing_outpost_squads": True}})
+                    self.assertIsNotNone(sq)
+                    self.assertEqual(sq["squad_id"], sq_id)
+                    self.assertEqual(sq["outpost_system"], op_sys)
+                    self.assertEqual(len(sq["members"]), 1 + ns + nd)
+                    sizes.append(sq["size"])
+                    outposts.add(op_sys)
+                    all_members.extend(sq["members"])
             self.assertEqual(sorted(sizes), [3, 3, 3, 3, 5, 5, 5, 7, 7, 7])
             self.assertEqual(len(all_members), 48)
             self.assertEqual(len(set(all_members)), 48)
             self.assertEqual(outposts, {"gsc_0044", "atria", "felis"})
+            # Manifest path (deliberate since the 1A Task Force manifest landed): when the manifest
+            # defines Task Forces they take precedence (tf-prime / tf-alpha / tf-beta).
+            tfs = manifest_wings.task_forces()
+            for tf_id, tf in tfs.items():
+                sq = hunt_net.standing_squad_for_pilot(data, tf["leader"], {"packs": {"standing_outpost_squads": True}})
+                self.assertIsNotNone(sq)
+                self.assertEqual(sq["squad_id"], tf_id)
+                self.assertEqual(sq["outpost_system"], tf["outpost_system"])
+                self.assertEqual(sq["size"], tf["size"])
 
     def test_craft_net_live_buywall_overproduction_cap_halts_when_stock_reaches_half_depth(self):
         import craft_net
@@ -440,11 +454,20 @@ class MarketGuardTests(unittest.TestCase):
             )
             (data / "fleet" / "fleet.json").write_text(json.dumps({"ships": ships}), encoding="ascii")
             (data / "fleet" / "flagships.json").write_text(json.dumps({"Zero Point": {"role": "command"}}), encoding="ascii")
-            sq = hunt_net.standing_squad_for_pilot(data, "Zero Point", {"packs": {"standing_outpost_squads": True}})
+            import manifest_wings
+            # Legacy fallback (manifest pinned away): Zero Point leads the gsc-3b 3-pack.
+            with mock.patch.object(manifest_wings, "task_forces", return_value={}):
+                sq = hunt_net.standing_squad_for_pilot(data, "Zero Point", {"packs": {"standing_outpost_squads": True}})
             self.assertIsNotNone(sq)
             self.assertEqual(sq["squad_id"], "gsc-3b")
             self.assertEqual(sq["size"], 3)
             self.assertEqual(sq["outpost_system"], "gsc_0044")
+            # Manifest path: wherever the manifest places Zero Point, that Task Force is returned.
+            tf_zp = [k for k, v in manifest_wings.task_forces().items() if "Zero Point" in v["members"]]
+            if tf_zp:
+                sq_m = hunt_net.standing_squad_for_pilot(data, "Zero Point", {"packs": {"standing_outpost_squads": True}})
+                self.assertEqual(sq_m["squad_id"], tf_zp[0])
+                self.assertEqual(sq_m["outpost_system"], manifest_wings.task_forces()[tf_zp[0]]["outpost_system"])
             world = {
                 "adj": {"gsc_0044": {"s1"}, "s1": {"gsc_0044"}},
                 "systems": {"gsc_0044": {"empire": "", "stronghold": False}, "s1": {"empire": "", "stronghold": False}},
@@ -602,6 +625,259 @@ class MarketGuardTests(unittest.TestCase):
         ]
         vwm = mg.compute_book_vwm_map(books, now_t=now_t)
         self.assertLessEqual(vwm["silicon_ore"]["vwm"], 10.5)
+
+
+class MarketGuardHardeningTests(unittest.TestCase):
+    """Stage-1 hardening: each test reproduces one reviewed attack (W-number) exactly as described."""
+
+    # --- Fix 1: safe_sell_floor joke-ask freeze (W12) and the 3-10 cr fair floor (W9 ii) ---
+    def test_w12_one_unit_joke_ask_cannot_freeze_sell_floor(self):
+        # fair 100, live local bid 90, one unit asked at 10,000 -> old floor 4,550 (never sells)
+        floor = mg.safe_sell_floor("widget", local_bid=90, local_ask=10000, fair_val=100.0)
+        self.assertGreaterEqual(floor, 72)
+        self.assertLessEqual(floor, 115)
+        # Same joke ask with no local bid -> old floor 6,500
+        floor0 = mg.safe_sell_floor("widget", local_bid=0, local_ask=10000, fair_val=100.0)
+        self.assertGreaterEqual(floor0, 72)
+        self.assertLessEqual(floor0, 115)
+        # energy_crystal case from the forensic book (listed at 9,094 against a fair of 93)
+        self.assertLessEqual(mg.safe_sell_floor("energy_crystal", 60, 9094, 93.0), int(round(93 * 1.15)))
+        # A real local premium bid is still respected up to the 1.15x fair cap (and the bid itself clears)
+        self.assertEqual(mg.safe_sell_floor("widget", 150, 0, 100.0), int(round(150 * 0.65)))
+
+    def test_w12_lowball_decoy_defense_kept(self):
+        # Docstring case: fair 2,100, decoy ask 100 (1 unit) + 80 cr bid -> floor stays ~0.72 x fair
+        floor = mg.safe_sell_floor("quantum_silk", local_bid=80, local_ask=100, fair_val=2100.0)
+        self.assertEqual(floor, int(round(2100 * 0.72)))
+
+    def test_w12_collapsed_reference_keeps_local_ask_when_catalog_says_so(self):
+        # fair collapsed to 20 cr on a catalog-500 item with real asks at 300: with the catalog anchor
+        # the fair is not trusted, so the local ask still props the floor (old behaviour kept)
+        old_style = int(round(min(300, max(5, 300 * 0.70)) * 0.65))
+        self.assertEqual(mg.safe_sell_floor("phase_crystal", 5, 300, 20.0, catalog_value=500), old_style)
+        # without the anchor the fair is trusted (documented: callers must pass catalog_value)
+        self.assertLessEqual(mg.safe_sell_floor("phase_crystal", 5, 300, 20.0), 23)
+
+    def test_w9_fair_floor_applies_from_3_cr(self):
+        # fair 9 cr, local 2 cr bid + 3 cr ask -> old floor 2 (-78%), now >= 0.72 x fair
+        self.assertGreaterEqual(mg.safe_sell_floor("cheap_gas", local_bid=2, local_ask=3, fair_val=9.0), int(round(9 * 0.72)))
+        # under 3 cr nothing changes (penny fairs are usually collapsed references)
+        self.assertEqual(mg.safe_sell_floor("penny", 2, 3, 2.5), 2)
+
+    def test_w12_bursar_lists_near_fair_not_at_joke_floor(self):
+        fair_map = {"widget": {"fair_price": 100.0, "twap": 100.0, "stations": 4, "liquidity_tier": "NORMAL"}}
+        book = {"widget": {"best_buy": 90, "best_buy_qty": 500, "best_sell": 10000, "best_sell_qty": 1}}
+        pol = json.loads(json.dumps(bursar.DEFAULT_POLICY))
+        pol["sell"]["max_sell_fair_mult"] = 1.85
+        acts = bursar.plan_bursar_actions(book, {"widget": 10}, [], {}, set(), {"widget": 100.0}, 50000, pol, fair_price_map=fair_map)
+        creates = [a for a in acts if a[0] == "sell_create" and a[1] == "widget"]
+        self.assertEqual(len(creates), 1, acts)
+        self.assertLess(creates[0][3], 1000)
+
+    # --- Fix 2: safe_buy_ceiling freeze (W13 i) and unanchored hijack (W16 i) ---
+    def test_w13_one_unit_1cr_ask_cannot_freeze_buying(self):
+        c = mg.safe_buy_ceiling("widget", local_bid=80, local_ask=1, fair_val=100.0)
+        self.assertGreater(c, 80)
+        self.assertLessEqual(c, 125)
+        # a genuine nearby ask still caps the ceiling at 0.90 x ask
+        self.assertEqual(mg.safe_buy_ceiling("widget", 80, 100, 100.0), 90)
+        # tiny fair: never rounds to 0
+        self.assertGreaterEqual(mg.safe_buy_ceiling("penny", 0, 1, 2.0), 1)
+
+    def test_w16_unanchored_one_sided_bid_cannot_hijack_ceiling(self):
+        # no fair, no local ask, one unit bid at 10,000 -> old ceiling 10,500
+        self.assertEqual(mg.safe_buy_ceiling("exotic", local_bid=10000, local_ask=0, fair_val=0.0), 0)
+        # with a catalog anchor the caller may still buy, capped near the catalog value
+        c = mg.safe_buy_ceiling("exotic", 10000, 0, 0.0, catalog_value=200)
+        self.assertGreaterEqual(c, 1)
+        self.assertLessEqual(c, 250)
+        self.assertLessEqual(mg.safe_buy_ceiling("exotic", 10000, 20000, 0.0, catalog_value=200), 250)
+        # legit unanchored tight two-sided book keeps the old behaviour
+        self.assertEqual(mg.safe_buy_ceiling("exotic", 100, 120, 0.0), min(int(120 * 0.90), int(100 * 1.15)))
+
+    # --- Fix 3: safe_buy_ask_cap fail-open and additive cushions (W8) ---
+    def test_w8_ask_cap_fails_closed_on_cheap_known_fair(self):
+        self.assertFalse(mg.safe_buy_ask_cap("fuel_cell", 1000000.0, {"fair_price": 5.0}))
+        self.assertTrue(mg.safe_buy_ask_cap("fuel_cell", 12.0, {"fair_price": 5.0}))
+        self.assertTrue(mg.safe_buy_ask_cap("iron_ore", 4.0, {"fair_price": 2.5, "ask_ref": 3.0, "ask_stations": 5}))
+        # fp = 25, ask_stns < 3: old cap max(75, 525) = 525 (21x)
+        self.assertFalse(mg.safe_buy_ask_cap("gas", 525.0, {"fair_price": 25.0}))
+        self.assertTrue(mg.safe_buy_ask_cap("gas", 70.0, {"fair_price": 25.0}))
+
+    def test_w8_ask_consensus_cap_is_multiplicative(self):
+        rec = {"fair_price": 10.0, "ask_ref": 10.0, "ask_stations": 3}
+        self.assertFalse(mg.safe_buy_ask_cap("ore", 260.0, rec))   # old: max(18, 260) = 260 -> True
+        self.assertTrue(mg.safe_buy_ask_cap("ore", 17.0, rec))
+
+    def test_w8_collapsed_module_and_unanchored_compat(self):
+        # fit_net case: module with a 2 cr scavenger fair, 2 ask hubs near catalog -> still buyable
+        rec = {"fair_price": 2.0, "ask_ref": 2426.0, "ask_stations": 2}
+        self.assertTrue(mg.safe_buy_ask_cap("afterburner_iii", 3444.0, rec, max_mult=1.85))
+        self.assertFalse(mg.safe_buy_ask_cap("afterburner_iii", 50000.0, rec, max_mult=1.85))
+        # penny fair with no ask information at all -> strict fair cap
+        self.assertFalse(mg.safe_buy_ask_cap("junk", 500.0, {"fair_price": 2.0}))
+        # no record at all: legacy pass by default (fit_net bounds it by policy max_price) ...
+        self.assertTrue(mg.safe_buy_ask_cap("fleet_hospital", 123500.0, None))
+        # ... closed on request, or capped by a catalog anchor
+        self.assertFalse(mg.safe_buy_ask_cap("fleet_hospital", 123500.0, None, unanchored_ok=False))
+        self.assertTrue(mg.safe_buy_ask_cap("fleet_hospital", 123500.0, None, catalog_value=95000))
+        self.assertFalse(mg.safe_buy_ask_cap("fleet_hospital", 250000.0, None, catalog_value=95000))
+
+    # --- Fix 4: our own sell orders are not outside asks (W17) ---
+    def _own_ask_books(self, now_t):
+        return [
+            {"base": "s1", "item": "flex_polymer", "bid": 200, "bid_qty": 50, "ask": 239, "ask_qty": 20, "t": now_t},
+            {"base": "s2", "item": "flex_polymer", "bid": 210, "bid_qty": 50, "ask": 2530, "ask_qty": 18, "t": now_t},
+            {"base": "s3", "item": "flex_polymer", "bid": 205, "bid_qty": 50, "ask": 2531, "ask_qty": 9, "t": now_t},
+        ]
+
+    def test_w17_own_sell_orders_excluded_from_ask_reference(self):
+        now_t = time.time()
+        books = self._own_ask_books(now_t)
+        before = mg.compute_book_vwm_map(books, now_t=now_t)["flex_polymer"]
+        self.assertEqual(before["ask_median"], 2530.0)   # our own listing became the reference
+        self.assertEqual(before["ask_stations"], 3)
+        own = {("s2", "flex_polymer"): [2530], ("s3", "flex_polymer"): [2530]}   # s3 within 1 cr
+        after = mg.compute_book_vwm_map(books, now_t=now_t, cltv_sell_prices=own)["flex_polymer"]
+        self.assertNotEqual(after["ask_median"], 2530.0)
+        self.assertLess(after["ask_stations"], 3)
+        # a different price at the same station is a rival ask and stays
+        rival = mg.compute_book_vwm_map(books, now_t=now_t, cltv_sell_prices={("s2", "flex_polymer"): [999]})["flex_polymer"]
+        self.assertEqual(rival["ask_median"], 2530.0)
+
+    def test_w17_load_cltv_sell_prices_and_fair_map_default_exclusion(self):
+        import sqlite3
+        now_t = time.time()
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / "data"
+            (data / "fleet").mkdir(parents=True)
+            (data / "store").mkdir(parents=True)
+            (data / "fleet" / "bursar_sells.json").write_text(json.dumps({"updated_at": int(now_t), "entries": {
+                "trader-1": {"s2": {"at": int(now_t), "items": {"flex_polymer": 18},
+                                    "orders": {"o1": {"item": "flex_polymer", "rem": 18, "price": 2530}}}},
+                "trader-2": {"s3": {"at": int(now_t), "items": {"flex_polymer": 9},
+                                    "orders": {"o2": {"item": "flex_polymer", "rem": 9, "price": 2531}}}},
+                "trader-9": {"s4": {"at": int(now_t - 3 * 86400), "items": {"flex_polymer": 1},
+                                    "orders": {"o9": {"item": "flex_polymer", "rem": 1, "price": 5}}}},
+            }}), encoding="ascii")
+            own = mg.load_cltv_sell_prices(data, now_t=now_t)
+            self.assertEqual(own[("s2", "flex_polymer")], [2530])
+            self.assertEqual(own[("s3", "flex_polymer")], [2531])
+            self.assertNotIn(("s4", "flex_polymer"), own)   # stale record (older than ttl)
+            con = sqlite3.connect(str(data / "store" / "read.db"))
+            con.execute("CREATE TABLE books (base TEXT, item TEXT, bid INTEGER, bid_qty INTEGER, ask INTEGER, ask_qty INTEGER, t INTEGER)")
+            for r in self._own_ask_books(now_t):
+                con.execute("INSERT INTO books VALUES (?,?,?,?,?,?,?)", (r["base"], r["item"], r["bid"], r["bid_qty"], r["ask"], r["ask_qty"], int(now_t)))
+            con.commit()
+            con.close()
+            fm = mg.load_fair_price_map(data, now_t=now_t)
+            self.assertNotEqual(fm["flex_polymer"]["ask_ref"], 2530.0)
+            self.assertLess(fm["flex_polymer"]["ask_stations"], 3)
+            fm_raw = mg.load_fair_price_map(data, now_t=now_t + 120, exclude_own_asks=False)
+            self.assertEqual(fm_raw["flex_polymer"]["ask_ref"], 2530.0)
+            # the db mirror table is used when the ledger file is missing
+            (data / "fleet" / "bursar_sells.json").unlink()
+            con = sqlite3.connect(str(data / "store" / "read.db"))
+            con.execute("CREATE TABLE cltv_sell_orders (pilot TEXT, base TEXT, item TEXT, qty INTEGER, price INTEGER, value_cr INTEGER, t INTEGER)")
+            con.execute("INSERT INTO cltv_sell_orders VALUES ('trader-1','s2','flex_polymer',18,2530,45540,?)", (int(now_t),))
+            con.execute("INSERT INTO cltv_sell_orders VALUES ('trader-2','s3','flex_polymer',9,2531,22779,?)", (int(now_t),))
+            con.commit()
+            con.close()
+            fm_db = mg.load_fair_price_map(data, now_t=now_t + 240)
+            self.assertNotEqual(fm_db["flex_polymer"]["ask_ref"], 2530.0)
+
+    # --- Fix 5: real_pairs bounded on both sides (W7) ---
+    def test_w7_rejected_spoof_does_not_inflate_cash_or_liquidity_tier(self):
+        now_t = time.time()
+        books = [
+            {"base": "h1", "item": "gizmo", "bid": 100, "bid_qty": 50, "t": now_t},
+            {"base": "h2", "item": "gizmo", "bid": 100, "bid_qty": 50, "t": now_t},
+            {"base": "h3", "item": "gizmo", "bid": 100, "bid_qty": 50, "t": now_t},
+            {"base": "dead", "item": "gizmo", "bid": 100000, "bid_qty": 1, "t": now_t},
+        ]
+        rec = mg.compute_book_vwm_map(books, now_t=now_t)["gizmo"]
+        self.assertEqual(rec["vwm"], 100.0)              # spoof rejected by the estimator
+        self.assertEqual(rec["stations"], 3)             # ... and no longer counted
+        self.assertEqual(rec["total_cash"], 15000.0)
+        with tempfile.TemporaryDirectory() as td:
+            out = mg.update_price_oracle(td, {"gizmo": rec}, now_t=now_t)
+            self.assertNotEqual(out["gizmo"]["liquidity_tier"], "DEEP")
+            self.assertGreater(mg.glosten_milgrom_spread_floor(out["gizmo"]), 0.16)
+
+    # --- Fix 6: collapsed-reference helpers (338 penny-bid items) ---
+    def test_reference_collapsed_and_catalog_floor(self):
+        self.assertTrue(mg.reference_collapsed(2.0, 500))
+        self.assertTrue(mg.reference_collapsed({"fair_price": 9.0}, 60))
+        self.assertTrue(mg.reference_collapsed(0.0, 100))
+        self.assertTrue(mg.reference_collapsed(400.0, 4800))
+        self.assertFalse(mg.reference_collapsed(2.0, 4))       # genuinely cheap item
+        self.assertFalse(mg.reference_collapsed(300.0, 500))
+        self.assertFalse(mg.reference_collapsed(45.0, 50))
+        self.assertFalse(mg.reference_collapsed(2.0, 0))       # no catalog value -> cannot tell
+        self.assertEqual(mg.catalog_floor(500, 600), 300)
+        self.assertEqual(mg.catalog_floor(500, 0), 250)
+        self.assertEqual(mg.catalog_floor(0, 600), 300)
+        self.assertEqual(mg.catalog_floor(0, 0), 0)
+        self.assertLessEqual(mg.catalog_floor(500, 1000000), 500)   # joke ask reference cannot freeze
+
+    # --- Fix 7: guarded_bid_price for items missing from the fair map (W11 last bullet) ---
+    def test_w11_guarded_bid_missing_item(self):
+        self.assertEqual(mg.guarded_bid_price("unpriced", 50000.0, {}), 50000.0)   # legacy default kept
+        self.assertLessEqual(mg.guarded_bid_price("unpriced", 50000.0, {}, catalog_value=200), 300.0)
+        self.assertEqual(mg.guarded_bid_price("unpriced", 150.0, {}, catalog_value=200), 150.0)
+        self.assertEqual(mg.guarded_bid_price("unpriced", 50000.0, {}, fail_closed=True), 0.0)
+        # collapsed fair + catalog anchor: the catalog caps instead of the 2 cr penny fair
+        self.assertEqual(mg.guarded_bid_price("afterburner_iii", 1800.0, {"afterburner_iii": {"fair_price": 2.0}}, catalog_value=2500), 1800.0)
+        self.assertLessEqual(mg.guarded_bid_price("afterburner_iii", 1800.0, {"afterburner_iii": {"fair_price": 2.0}}), 5.0)
+
+    # --- Fix 8: mirage AND-gate (W11 i-ii) ---
+    def test_w11_origin_overpay_rejected_independently(self):
+        # 2.15x brick with a phantom 10x destination bid -> old False
+        self.assertTrue(mg.is_mirage_arbitrage_trap("brick", buy_ask=215, sell_bid=1000, fair_info={"fair_price": 100.0}))
+        # sub-25 cr loophole: 4.8x fair on a 5 cr ore -> old False
+        self.assertTrue(mg.is_mirage_arbitrage_trap("ore", buy_ask=24, sell_bid=100, fair_info={"fair_price": 5.0}))
+        # legit arbitrage near fair passes, including the small cheap-goods tolerance
+        self.assertFalse(mg.is_mirage_arbitrage_trap("hydrogen_gas", 14, 32, {"fair_price": 15.0}))
+        self.assertFalse(mg.is_mirage_arbitrage_trap("ore", 7, 20, {"fair_price": 5.0}))
+        self.assertFalse(mg.is_mirage_arbitrage_trap("steel", 140, 210, {"fair_price": 100.0}))
+        # W14: a damaged NPC station bidding 10x for repair material is NOT tightened in this stage
+        self.assertFalse(mg.is_mirage_arbitrage_trap("hull_patch", 120, 1000, {"fair_price": 100.0}))
+
+
+class CatalogWiringTests(unittest.TestCase):
+    """The catalog value reaches the sell floor of every caller that lists or sells (deployment dependency of the
+    joke-ask rule: without it a reference collapsed against the catalog would be trusted)."""
+
+    def test_load_catalog_values_reads_the_store_and_is_empty_without_one(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self.assertEqual(mg.load_catalog_values(d), {})
+            d2 = d / "with_store"
+            (d2 / "store").mkdir(parents=True)
+            con = sqlite3.connect(d2 / "store" / "read.db")
+            con.execute("CREATE TABLE items (id TEXT, name TEXT, category TEXT, base_value REAL)")
+            con.execute("INSERT INTO items VALUES ('relic', 'Relic', 'other', 240000), ('dust', 'Dust', 'raw', 0)")
+            con.commit()
+            con.close()
+            self.assertEqual(mg.load_catalog_values(d2), {"relic": 240000.0})
+
+    def test_the_desk_does_not_list_a_collapsed_reference_near_its_fair(self):
+        # fair 5,000 on a catalog-240,000 item, one outside ask at 550,000, no bid: with the catalog value the
+        # desk keeps the listing the local ask props (as before the joke-ask rule); without it, it lists near fair
+        pol = {"min_cash_keep": 20000, "buy": {"enabled": False},
+               "sell": {"enabled": True, "max_orders_per_station": 8, "undercut_cr": 1, "min_price_ratio": 0.65,
+                        "instant_hit_bid_ratio": 0.8, "respect_reserve": True, "max_sell_fair_mult": 1.85}}
+        book = {"relic": {"best_buy": 0, "best_buy_qty": 0, "best_sell": 550000, "best_sell_qty": 1}}
+        fmap = {"relic": {"fair_price": 5000.0, "twap": 5000.0, "spoof_risk": "LOW", "stations": 3}}
+        with_cat = bursar.plan_bursar_actions(book, {"relic": 1}, [], {}, set(), {"relic": 5000.0}, 80000, pol,
+                                              fair_price_map=fmap, catalog_base_values={"relic": 240000})
+        without = bursar.plan_bursar_actions(book, {"relic": 1}, [], {}, set(), {"relic": 5000.0}, 80000, pol, fair_price_map=fmap)
+        p_with = [a[3] for a in with_cat if a[0] == "sell_create"]
+        p_without = [a[3] for a in without if a[0] == "sell_create"]
+        self.assertTrue(p_with and min(p_with) >= 120000, with_cat)       # never under half the catalog value
+        self.assertTrue(p_without and max(p_without) <= 10000, without)   # the rule as it stands without the anchor
+
 
 if __name__ == "__main__":
     unittest.main()

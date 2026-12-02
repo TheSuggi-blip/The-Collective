@@ -217,5 +217,190 @@ class TestFuelRescueAndCoreSpine(unittest.TestCase):
         self.assertEqual(got["MCV Express"]["sell_loc"][2], "rc_base")
 
 
+class TestMarketGuardPackage2(unittest.TestCase):
+    """Liquidation floor on the price oracle, collapsed-fair catalog guard and the phantom-bid age rule (forensic
+    review 2026-12-02). Each test builds its own data folder: a read.db with the tables the pickers read, the oracle
+    file, the pilot's storage."""
+
+    def setUp(self):
+        import worldcache
+        worldcache.clear()
+        self.tmp = tempfile.TemporaryDirectory(prefix="haul-mg2-test-")
+        self.data = Path(self.tmp.name) / "data"
+        for sub in ("store", "stock", "fleet", "empire"):
+            (self.data / sub).mkdir(parents=True, exist_ok=True)
+        self.now = float(int(time.time()))      # read_price_oracle drops records older than a day on the real clock
+        # sys_a -- sys_b -- sys_c -- sys_d: the pilot and its storage sit at base_a
+        self.base_map = {
+            "base_a": ("sys_a", "p_a", "base_a", "voidborn"),
+            "base_a2": ("sys_a", "p_a2", "base_a2", "voidborn"),
+            "base_b": ("sys_b", "p_b", "base_b", "voidborn"),
+            "base_c": ("sys_c", "p_c", "base_c", "voidborn"),
+            "base_d": ("sys_d", "p_d", "base_d", "voidborn"),
+        }
+        self.lanes = {"sys_a": ["sys_b"], "sys_b": ["sys_a", "sys_c"], "sys_c": ["sys_b", "sys_d"], "sys_d": ["sys_c"]}
+
+    def tearDown(self):
+        import worldcache
+        worldcache.clear()
+        self.tmp.cleanup()
+
+    def _world(self, items, oracle, storage, moves=(), stations=(), places=()):
+        import json
+        import sqlite3
+        con = sqlite3.connect(str(self.data / "store" / "read.db"))
+        con.executescript("""
+            CREATE TABLE items (id TEXT, base_value INTEGER, size INTEGER);
+            CREATE TABLE moves (base TEXT, item TEXT, t INTEGER, bid REAL, bid_qty REAL, ask REAL, ask_qty REAL);
+            CREATE TABLE stations (name TEXT, kind TEXT, system TEXT, tag TEXT, condition TEXT, wrecked INTEGER);
+            CREATE TABLE places (system TEXT, poi TEXT, name TEXT, base TEXT);
+        """)
+        con.executemany("INSERT INTO items VALUES (?, ?, 1)", list(items.items()))
+        con.executemany("INSERT INTO moves VALUES (?, ?, ?, ?, 10, 0, 0)", list(moves))
+        con.executemany("INSERT INTO stations VALUES (?, 'station', ?, ?, ?, ?)", list(stations))
+        con.executemany("INSERT INTO places VALUES (?, ?, ?, ?)", list(places))
+        con.commit()
+        con.close()
+        recs = {}
+        for iid, rec in oracle.items():
+            r = {"spoof_risk": "LOW", "ask_ref": 0.0, "ask_stations": 0, "t": int(self.now)}
+            r.update(rec)
+            recs[iid] = r
+        (self.data / "fleet" / "price_oracle.json").write_text(json.dumps({"updated_at": int(self.now), "items": recs}), encoding="ascii")
+        (self.data / "stock" / "storage.json").write_text(json.dumps({"pilots": {"LSV Test": {"stations": {"base_a": storage}}}}), encoding="ascii")
+
+    def _liq(self, books, policy=None, stats=None):
+        pol = dict(haul.DEFAULT_POLICY)
+        pol.update(policy or {})
+        return haul._pick_surplus_liquidation(str(self.data), "LSV Test", books, self.base_map, self.lanes, "sys_a", 100, pol, set(),
+                                              now_t=self.now, stats=stats)
+
+    def test_liquidation_skips_bid_below_oracle_floor_and_takes_one_above(self):
+        # crystal_melt: oracle fair 597 (THIN), 23 stations ask 544 -> reference 544, floor 0.72 x 544 = 391.68.
+        # The catalog says 18 cr: the catalog guard must not apply to an item worth far more than its catalog value.
+        self._world({"crystal_melt": 18}, {"crystal_melt": {"fair_price": 597.0, "spoof_risk": "THIN", "ask_ref": 544.0, "ask_stations": 23}},
+                    {"crystal_melt": 60})
+        wall = {"base": "base_b", "item": "crystal_melt", "bid": 54, "bid_qty": 500, "t": self.now - 60}
+        good = {"base": "base_c", "item": "crystal_melt", "bid": 450, "bid_qty": 40, "t": self.now - 60}
+        stats = {}
+        self.assertIsNone(self._liq([wall], stats=stats))
+        self.assertEqual(stats.get("floor"), 1)
+        self.assertEqual(stats.get("floor_new"), 1)          # the old spot rule (0.70 x the 54 cr wall's median) let it through
+        job = self._liq([wall, good])
+        self.assertIsNotNone(job)
+        self.assertEqual(job["dest"][2], "base_c")
+        self.assertEqual(job["est_bid"], 450)
+        self.assertAlmostEqual(job["floor_bid"], 391.68, places=2)
+        self.assertEqual(job["floor_why"], "fair_askcap")
+        # an explicit ratio of 0 switches the oracle floor off (no `or default` trap)
+        job0 = self._liq([wall], policy={"liquidate_fair_floor_ratio": 0})
+        self.assertIsNotNone(job0)
+        self.assertEqual(job0["dest"][2], "base_b")
+
+    def test_collapsed_fair_is_floored_at_half_the_catalog_value(self):
+        # phase_crystal: the oracle's fair collapsed to 2 cr on penny bids although the catalog says 500.
+        self._world({"phase_crystal": 500, "salt": 20}, {"phase_crystal": {"fair_price": 2.0}, "salt": {"fair_price": 2.0}},
+                    {"phase_crystal": 50, "salt": 900})
+        self.assertEqual(haul._liq_floor({"fair_price": 2.0}, 500, 0.0, haul.DEFAULT_POLICY)[:2], (250.0, "collapsed"))
+        self.assertEqual(haul._liq_floor(None, 500, 0.0, haul.DEFAULT_POLICY)[:2], (250.0, "no_fair_catalog"))
+        self.assertEqual(haul._liq_floor({"fair_price": 2.0}, 20, 0.0, haul.DEFAULT_POLICY)[0], 0.72 * 2.0)   # cheap catalog: no guard
+        # no oracle entry: the live cross-station median stands in (old 0.70 rule), and a THIN fair can be distrusted by policy
+        self.assertEqual(haul._liq_floor(None, 20, 100.0, haul.DEFAULT_POLICY)[:2], (70.0, "spot"))
+        self.assertEqual(haul._liq_floor(None, 0, 15.0, haul.DEFAULT_POLICY)[:2], (0.0, "none"))
+        thin = {"fair_price": 600.0, "spoof_risk": "THIN"}
+        self.assertEqual(haul._liq_floor(thin, 20, 100.0, haul.DEFAULT_POLICY)[:2], (0.72 * 600.0, "fair"))
+        self.assertEqual(haul._liq_floor(thin, 20, 100.0, dict(haul.DEFAULT_POLICY, liquidate_untrusted_fair_risks=["THIN"]))[:2], (70.0, "spot"))
+        penny = {"base": "base_b", "item": "phase_crystal", "bid": 30, "bid_qty": 500, "t": self.now - 60}
+        self.assertIsNone(self._liq([penny]))
+        real = {"base": "base_b", "item": "phase_crystal", "bid": 260, "bid_qty": 50, "t": self.now - 60}
+        job = self._liq([penny, real])
+        self.assertEqual((job["item"], job["est_bid"], job["floor_why"]), ("phase_crystal", 260, "collapsed"))
+        # salt (catalog 20) keeps liquidating into its 2-3 cr glut wall
+        glut = {"base": "base_b", "item": "salt", "bid": 3, "bid_qty": 900, "t": self.now - 60}
+        job2 = self._liq([glut])
+        self.assertEqual(job2["item"], "salt")
+
+    def _hist_world(self, bid_moves, stations=(), places=()):
+        self._world({"lead_shielding": 100, "control_node": 1500}, {"lead_shielding": {"fair_price": 240.0}, "control_node": {"fair_price": 1800.0}},
+                    {"lead_shielding": 30}, moves=bid_moves, stations=stations, places=places)
+        hist = haul._load_bid_history_uncached(str(self.data), now_t=self.now)
+        self.assertIsNotNone(hist)
+        return hist
+
+    def test_phantom_bid_age_rule_young_refused_old_accepted(self):
+        now = self.now
+        hist = self._hist_world([
+            ("base_b", "lead_shielding", now - 9 * 3600, 240),    # before the 6 h window: the state when it opened
+            ("base_b", "lead_shielding", now - 20 * 60, 250),     # stepped up 20 min ago: 240 has stood, 250 has not
+            ("base_c", "lead_shielding", now - 25 * 60, 900),     # a phantom 900 bid that appeared 25 min ago
+            ("base_c", "lead_shielding", now - 3 * 3600, 0),      # ...where no bid stood before
+            ("base_d", "lead_shielding", now - 10 * 60, 260),     # only a young change in the window: earlier unknown
+        ])
+        age = 60 * 60
+        self.assertEqual(haul._aged_bid(hist, "base_b", "lead_shielding", 250, age, now), 240)
+        self.assertEqual(haul._aged_bid(hist, "base_c", "lead_shielding", 900, age, now), 0.0)
+        self.assertEqual(haul._aged_bid(hist, "base_c", "lead_shielding", 900, 20 * 60, now), 900)     # old enough for 20 min
+        self.assertEqual(haul._aged_bid(hist, "base_d", "lead_shielding", 260, age, now), 0.0)
+        self.assertEqual(haul._aged_bid(hist, "base_a", "lead_shielding", 230, age, now), 230)        # never moved: long-standing
+        self.assertEqual(haul._aged_bid(None, "base_c", "lead_shielding", 900, age, now), 900)        # no history: rule off
+        self.assertEqual(haul._aged_bid(hist, "base_c", "lead_shielding", 900, 0, now), 900)          # age 0: rule off
+        # arbitrage: ask 100 at base_a; the young 900 phantom at base_c loses to the old 240 bid at base_b
+        books = [
+            {"base": "base_a", "item": "lead_shielding", "ask": 100, "ask_qty": 100, "bid": 80, "bid_qty": 10, "t": now - 60},
+            {"base": "base_b", "item": "lead_shielding", "ask": 300, "ask_qty": 10, "bid": 250, "bid_qty": 100, "t": now - 60},
+            {"base": "base_c", "item": "lead_shielding", "ask": 950, "ask_qty": 10, "bid": 900, "bid_qty": 100, "t": now - 60},
+        ]
+        peers = [{"pilot": "LSV Test", "system": "sys_a", "hold_cap": 100, "avail_cash": 30000}]
+        pol = dict(haul.DEFAULT_POLICY, min_margin_pct=0.2, min_cr_per_jump=10, min_total_profit=100)
+        old = haul.assign_optimal_arbitrage(books, self.base_map, self.lanes, peers, pol, set(), now_t=now)["LSV Test"]
+        self.assertEqual(old["sell_loc"][2], "base_c")                      # without history: lured by the phantom
+        new = haul.assign_optimal_arbitrage(books, self.base_map, self.lanes, peers, pol, set(), now_t=now, bid_hist=hist)["LSV Test"]
+        self.assertEqual((new["sell_loc"][2], new["est_bid"]), ("base_b", 240))
+        only_phantom = [books[0], books[2]]
+        self.assertEqual(haul.assign_optimal_arbitrage(only_phantom, self.base_map, self.lanes, peers, pol, set(), now_t=now, bid_hist=hist), {})
+        self.assertIsNone(haul.pick_arbitrage_job(only_phantom, self.base_map, self.lanes, "sys_a", 100, 30000, pol, set(), now_t=now, bid_hist=hist))
+        self.assertEqual(haul.pick_arbitrage_job(books, self.base_map, self.lanes, "sys_a", 100, 30000, pol, set(), now_t=now, bid_hist=hist)["sell_loc"][2], "base_b")
+
+    def test_phantom_bid_rule_exempts_same_station_and_one_jump_liquidations(self):
+        now = self.now
+        self._hist_world([
+            ("base_a2", "lead_shielding", now - 3 * 3600, 0),
+            ("base_a2", "lead_shielding", now - 5 * 60, 230),      # appeared 5 min ago in the pilot's own system
+            ("base_c", "lead_shielding", now - 3 * 3600, 0),
+            ("base_c", "lead_shielding", now - 5 * 60, 230),       # the same young bid two jumps away
+        ])
+        near = {"base": "base_a2", "item": "lead_shielding", "bid": 230, "bid_qty": 50, "t": now - 60}
+        far = {"base": "base_c", "item": "lead_shielding", "bid": 230, "bid_qty": 50, "t": now - 60}
+        job = self._liq([near])
+        self.assertEqual((job["dest"][2], job["est_bid"]), ("base_a2", 230))
+        stats = {}
+        self.assertIsNone(self._liq([far], stats=stats))
+        self.assertEqual(stats.get("young"), 1)
+        self.assertIsNotNone(self._liq([far], policy={"liquidate_min_bid_age_minutes": 0}))
+
+    def test_damaged_npc_station_repair_bid_is_exempt_from_the_age_rule(self):
+        now = self.now
+        hist = self._hist_world(
+            [("base_c", "control_node", now - 3 * 3600, 0), ("base_c", "control_node", now - 10 * 60, 9000)],
+            stations=[("Wrecked Hub", "sys_c", "", "critical", 1), ("Player Hub", "sys_d", "ABCD", "critical", 1)],
+            places=[("sys_c", "p_c", "Wrecked Hub", "base_c"), ("sys_d", "p_d", "Player Hub", "base_d")])
+        self.assertEqual(hist["npc_damaged"], frozenset({"base_c"}))
+        self.assertEqual(haul._aged_bid(hist, "base_c", "control_node", 9000, 3600, now, base_value=1500), 9000)
+        self.assertEqual(haul._aged_bid(hist, "base_c", "control_node", 16000, 3600, now, base_value=1500), 0.0)   # above 10x catalog
+        self.assertEqual(haul._aged_bid(hist, "base_c", "control_node", 9000, 3600, now, base_value=1500,
+                                        policy={"bid_age_exempt_damaged_npc": False}), 0.0)
+
+    def test_policies_carry_the_new_keys_and_arbitrage_sells_at_cost(self):
+        import json
+        for name in ("haul-policy.json", "haul-policy-trade.json"):
+            pol = json.loads((ROOT / "game" / name).read_text(encoding="ascii"))
+            self.assertEqual(pol["liquidate_fair_floor_ratio"], 0.72)
+            self.assertEqual(pol["arb_min_bid_age_minutes"], 60)
+            self.assertEqual(pol["arb_min_sell_vs_cost"], 1.0)
+        src = (ROOT / "game" / "fleet" / "haul.py").read_text(encoding="ascii")
+        self.assertNotIn("live_ask * 0.92", src)
+        self.assertEqual(src.count('raw("sell"') + src.count('raw("buy"'), src.count("log_fills(_r") + src.count("log_fills(d,") + src.count("log_fills(rb,"))
+
+
 if __name__ == "__main__":
     unittest.main()

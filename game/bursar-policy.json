@@ -48,10 +48,35 @@
     "instant_hit_bid_ratio": 0.8,
     "respect_reserve": true,
     "sell_faction_storage": true,
-    "stale_step_minutes": 5,
-    "stale_step_pct": 0.1,
+    "stale_step_minutes": 0,
+    "stale_step_pct": 0.04,
+    "stale_step_jitter": 0.2,
+    "reprice_above_fair_mult": 0,
+    "collapsed_fair_max": 10.0,
+    "collapsed_catalog_min": 50,
+    "collapsed_floor_catalog_ratio": 0.5,
+    "cancel_sells_on_relocate": true,
+    "manage_listed": false,
+    "rollout_note": "2026-12-02 stage 1 of 4 (Trinity): desks keep their station, move only with fuel for the trip, back off after a failed trip; the sell ledger keeps first_seen. Stage 2: manage_listed true. Stage 3: stale_step_minutes 45. Stage 4: reprice_above_fair_mult 1.5. One stage at a time, each after its desk runs were read.",
+    "undercut_min_qty": 5,
+    "undercut_min_share": 0.15,
+    "storage_holds_listed": false,
+    "ledger_ttl_s": 172800,
+    "remote_sync_minutes": 60,
     "max_sell_fair_mult": 1.85,
     "avellaneda_stoikov_ask": true
+  },
+  "station_tenure": {
+    "enabled": true,
+    "park_ttl_s": 600,
+    "mm_role_min_book_items": 5,
+    "stay_min_stock_cr": 500,
+    "relocate_min_stock_cr": 20000,
+    "fuel_reserve_jumps": 1
+  },
+  "backoff": {
+    "base_s": 300,
+    "max_s": 3600
   },
   "exclude_stations": [
     "428b353757ef4100317abd39cbdb79bf"
@@ -122,6 +147,7 @@
     "max_unit_price_cr": 1200,
     "max_fair_mult": 1.35,
     "target_stock_per_item": 16,
+    "max_fleet_units_per_item_24h": 32,
     "priority_items": [
       "trade_authenticator",
       "focused_crystal",

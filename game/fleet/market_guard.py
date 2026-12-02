@@ -25,6 +25,20 @@ import sqlite3
 import time
 from pathlib import Path
 
+# Stage-1 hardening thresholds (each one is explained where it is used). Besides bursar and haul,
+# fit_net, craft_net, mine_net, hunt_net, hunt, routemaker, accounting, station_pnl, ledger and
+# ops_xray import this module. Our own buy AND sell orders are kept out of the outside-market
+# references; reference_collapsed() / catalog_floor() flag items whose every bid is a 2-3 cr
+# scavenger bid while the catalog says the item is worth 50+ cr.
+TRUSTED_FAIR_MIN = 10.0       # safe_sell_floor: a fair this high outranks a local joke ask (W12)
+FAIR_FLOOR_MIN = 3.0          # safe_sell_floor: fair floor applies from 3 cr (W9 ii)
+DECOY_ASK_FAIR_RATIO = 0.35   # safe_buy_ceiling: an ask under 0.35x fair is a decoy, not a cap (W13)
+PENNY_FAIR = 3.0              # safe_buy_ask_cap: a bid-side fair under 3 cr says nothing about asks
+CHEAP_TOL_CR = 3.0            # absolute tolerance for sub-10 cr goods (fuel cells, ores, ices)
+REAL_PAIR_LO = 0.35           # compute_book_vwm_map: real-tier station band around the CWM ...
+REAL_PAIR_HI = 2.5            # ... bounded above too, so a rejected spoof adds no cash or quorum (W7)
+OWN_ASK_TOL_CR = 1.0          # a station's top ask within 1 cr of our own listing is ours (W17)
+
 
 def _read_json(path, default=None):
     try:
@@ -81,6 +95,159 @@ def load_cltv_buy_qty(data_dir, now_t=None, ttl_s=21600):
                     k = (str(b_id), str(iid))
                     by_qty[k] = by_qty.get(k, 0) + qi
     return by_qty
+
+
+def load_cltv_sell_prices(data_dir, now_t=None, ttl_s=86400):
+    """Return {(base, item): sorted [price, ...]} of CLTV's own open sell orders (fleet/bursar_sells.json).
+
+    Our Bursars' listings are not outside supply: counted as asks they become the ask consensus
+    (`ask_ref`) that holds our own overpriced listings in place (W17). The TTL is longer than the
+    ledger writer's 6h on purpose: a stale record only hides an outside ask priced within 1 cr of
+    it, while a forgotten live order poisons ask_ref.
+    """
+    now_t = time.time() if now_t is None else float(now_t)
+    out = {}
+    doc = _read_json(Path(data_dir) / "fleet" / "bursar_sells.json", {})
+    entries = doc.get("entries") if isinstance(doc, dict) and isinstance(doc.get("entries"), dict) else {}
+    for _pilot, bases in entries.items():
+        if not isinstance(bases, dict):
+            continue
+        for b_id, rec in bases.items():
+            if not isinstance(rec, dict):
+                continue
+            try:
+                at = float(rec.get("at") or 0)
+            except (TypeError, ValueError):
+                continue
+            if (now_t - at) > ttl_s:
+                continue
+            orders = rec.get("orders") if isinstance(rec.get("orders"), dict) else {}
+            for o in orders.values():
+                if not isinstance(o, dict):
+                    continue
+                try:
+                    pr = int(round(float(o.get("price") or 0)))
+                    rem = int(o.get("rem") if o.get("rem") is not None else (o.get("qty") or 0))
+                except (TypeError, ValueError):
+                    continue
+                iid = str(o.get("item") or "")
+                if iid and pr > 0 and rem > 0:
+                    out.setdefault((str(b_id), iid), set()).add(pr)
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _cltv_sell_prices_from_db(con, now_t=None, ttl_s=86400):
+    """Fallback for load_cltv_sell_prices: the store's mirror table cltv_sell_orders
+    (pilot, base, item, qty, price, value_cr, t). Its price is the quantity-weighted mean per
+    (pilot, base, item), exact whenever a desk has one order per item."""
+    now_t = time.time() if now_t is None else float(now_t)
+    out = {}
+    try:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(cltv_sell_orders)").fetchall()}
+        if not {"base", "item", "price"} <= cols:
+            return {}
+        t_sel = "COALESCE(t, 0)" if "t" in cols else "0"
+        q_where = " AND COALESCE(qty, 0) > 0" if "qty" in cols else ""
+        for b_id, iid, pr, ts in con.execute(
+            "SELECT base, item, price, %s FROM cltv_sell_orders WHERE price > 0%s" % (t_sel, q_where)
+        ):
+            if float(ts or 0) > 0 and (now_t - float(ts)) > ttl_s:
+                continue
+            if b_id and iid:
+                out.setdefault((str(b_id), str(iid)), set()).add(int(round(float(pr))))
+    except (sqlite3.Error, TypeError, ValueError):
+        return {}
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _is_own_ask(own_prices, ask_p):
+    """True when ask_p sits within OWN_ASK_TOL_CR of one of our own listing prices at that station."""
+    for p in own_prices or ():
+        try:
+            if abs(float(ask_p) - float(p)) <= OWN_ASK_TOL_CR:
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
+
+
+def _fair_of(fair_info_or_value):
+    """Fair price from an oracle record (fair_price, twap, vwm) or a plain number."""
+    if isinstance(fair_info_or_value, dict):
+        v = fair_info_or_value.get("fair_price") or fair_info_or_value.get("twap") or fair_info_or_value.get("vwm") or 0.0
+    else:
+        v = fair_info_or_value or 0.0
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def load_catalog_values(data_dir):
+    """{item: catalog base value} from the store's `items` table, shared per process for 15 minutes; {} without a store.
+
+    For callers of safe_sell_floor that hold no catalog map of their own (hunt.py): with the catalog value the
+    floor knows a collapsed reference from a trusted one.
+    """
+    def _load():
+        out = {}
+        db = Path(data_dir) / "store" / "read.db"
+        if not db.is_file():
+            return out
+        con = None
+        try:
+            con = sqlite3.connect("file:%s?mode=ro&immutable=1" % db, uri=True, timeout=2.0)
+            for iid, bv in con.execute("SELECT id, base_value FROM items WHERE base_value > 0"):
+                if iid:
+                    out[str(iid)] = float(bv or 0.0)
+        except sqlite3.Error:
+            pass
+        finally:
+            if con is not None:
+                con.close()
+        return out
+    try:
+        import worldcache as _wc
+        return _wc.cached(("mg_catalog_values", str(data_dir)), 900.0, _load)
+    except Exception:
+        return _load()
+
+
+def reference_collapsed(fair_info_or_value, catalog_value, max_ratio=0.10, min_catalog=50.0, abs_fair=10.0):
+    """True when the cross-station reference has collapsed below what the catalog says the item is worth.
+
+    When every bid on an item is a 2-3 cr scavenger bid, the cash-weighted median (and the oracle)
+    rates it at 2 cr with LOW risk; 338 items with a catalog base value of 50+ sat under 10 cr
+    (forensic 8.3). Collapsed = catalog >= min_catalog and fair below max(abs_fair, max_ratio x
+    catalog), or no fair at all. Without a catalog value (0) nothing can be told: False.
+    Pure helper; callers decide what to do (see catalog_floor).
+    """
+    try:
+        cv = float(catalog_value or 0.0)
+    except (TypeError, ValueError):
+        return False
+    if cv < float(min_catalog):
+        return False
+    fp = _fair_of(fair_info_or_value)
+    return fp <= 0.0 or fp < max(float(abs_fair), cv * float(max_ratio))
+
+
+def catalog_floor(catalog_value, ext_ask_ref, max_ask_catalog_mult=2.0):
+    """Sell floor for an item whose reference collapsed: max(0.5 x outside ask ref, 0.5 x catalog value).
+
+    ext_ask_ref must be the OUTSIDE ask consensus (our own listings excluded). When a catalog value
+    exists, the ask term is bounded at max_ask_catalog_mult x catalog, so two free joke asks cannot
+    lift the floor above the catalog value and freeze the desk. Returns 0 when neither is known.
+    """
+    try:
+        cv = max(0.0, float(catalog_value or 0.0))
+        ar = max(0.0, float(ext_ask_ref or 0.0))
+    except (TypeError, ValueError):
+        return 0
+    if cv > 0.0 and ar > cv * float(max_ask_catalog_mult or 2.0):
+        ar = cv * float(max_ask_catalog_mult or 2.0)
+    f = max(0.5 * ar, 0.5 * cv)
+    return max(2, int(round(f))) if f > 0.0 else 0
 
 
 def cash_weighted_median(pairs, cap_cash_per_station=500000.0, ask_ref=0.0, ask_stns=0):
@@ -188,16 +355,19 @@ def volume_weighted_median(pairs):
     return float(clean[-1][0])
 
 
-def compute_book_vwm_map(books_rows, cltv_buy_keys=None, min_bid=2.0, min_qty=5, max_age_s=21600.0, now_t=None, cltv_buy_qty=None):
+def compute_book_vwm_map(books_rows, cltv_buy_keys=None, min_bid=2.0, min_qty=5, max_age_s=21600.0, now_t=None, cltv_buy_qty=None, cltv_sell_prices=None):
     """Build {item: {vwm, stations, total_qty, min_bid, max_bid, median_station_bid}} from book rows.
 
     Excludes CLTV's own open buy orders (by net quantity when cltv_buy_qty is provided, or full station
     exclusion for legacy set callers) so our own bots never poison price discovery while preserving
     external mega buy-walls at shared stations.
+    cltv_sell_prices ({(base, item): [price, ...]}, see load_cltv_sell_prices) drops a station's top
+    ask from the ask consensus when it is our own listing (same base and item, price within 1 cr).
     """
     now_t = time.time() if now_t is None else float(now_t)
     cltv_qmap = dict(cltv_buy_qty) if isinstance(cltv_buy_qty, dict) else (dict(cltv_buy_keys) if isinstance(cltv_buy_keys, dict) else None)
     cltv_set = set(cltv_buy_keys or ()) if cltv_qmap is None else set()
+    own_asks = cltv_sell_prices if isinstance(cltv_sell_prices, dict) else {}
     grouped = {}
     asks_by_item = {}
     fresh_rows = []
@@ -214,6 +384,9 @@ def compute_book_vwm_map(books_rows, cltv_buy_keys=None, min_bid=2.0, min_qty=5,
         fresh_rows.append((b_id, iid, r))
         ap = float(r.get("ask") or 0)
         aq = int(r.get("ask_qty") or 0)
+        if ap > 0 and aq >= 1 and own_asks and _is_own_ask(own_asks.get((b_id, iid)), ap):
+            # Our own Bursar listing is not outside supply: it must not set ask_ref (W17)
+            continue
         if ap > 0 and aq >= 1:
             prev_a = asks_by_item.setdefault(iid, {}).get(b_id)
             if prev_a is None or ap < prev_a:
@@ -274,8 +447,10 @@ def compute_book_vwm_map(books_rows, cltv_buy_keys=None, min_bid=2.0, min_qty=5,
         prices = sorted(p for p, _ in pairs)
         st_med = prices[len(prices) // 2]
         fair_vwm = vwm
-        # Count ONLY real-tier stations (>=35% of vwm) so 2-cr scavenger bots never inflate station quorum!
-        real_pairs = [(p, q) for p, q in pairs if p >= vwm * 0.35] or pairs
+        # Count ONLY real-tier stations (35%..250% of vwm) so 2-cr scavenger bots never inflate station
+        # quorum, and a spoof bid the estimator already rejected (100,000 x 1) adds no cash, quorum or
+        # liquidity tier either (W7).
+        real_pairs = [(p, q) for p, q in pairs if vwm * REAL_PAIR_LO <= p <= vwm * REAL_PAIR_HI] or pairs
         out[iid] = {
             "vwm": round(float(fair_vwm), 2),
             "raw_vwm": round(float(vwm), 2),
@@ -400,11 +575,16 @@ def update_price_oracle(data_dir, vwm_map, now_t=None, luld_pct_per_h=0.25, min_
             fcntl.flock(lf, fcntl.LOCK_UN)
 
 
-def load_fair_price_map(data_dir, db_path=None, now_t=None):
-    """Convenience loader: read fresh (<6h) external books from read.db, update LULD oracle, return {item: rec}."""
+def load_fair_price_map(data_dir, db_path=None, now_t=None, exclude_own_asks=True):
+    """Convenience loader: read fresh (<6h) external books from read.db, update LULD oracle, return {item: rec}.
+
+    exclude_own_asks (default True): our own open sell orders (fleet/bursar_sells.json, or the store's
+    cltv_sell_orders mirror when the file is missing) are kept out of the ask consensus (W17).
+    """
     now_t = time.time() if now_t is None else float(now_t)
     db = Path(db_path) if db_path else (Path(data_dir) / "store" / "read.db")
     cltv_qty = load_cltv_buy_qty(data_dir, now_t=now_t)
+    own_asks = load_cltv_sell_prices(data_dir, now_t=now_t) if exclude_own_asks else {}
     rows = []
     if db.is_file():
         con = None
@@ -428,39 +608,53 @@ def load_fair_price_map(data_dir, db_path=None, now_t=None):
                 )
                 for b_id, iid, bp, bq, ap, aq, ts in con.execute(q, params):
                     rows.append({"base": str(b_id or ""), "item": str(iid or ""), "bid": float(bp or 0), "bid_qty": int(bq or 0), "ask": float(ap or 0), "ask_qty": int(aq or 0), "t": float(ts or 0)})
+            if exclude_own_asks and not own_asks and "cltv_sell_orders" in tbls:
+                own_asks = _cltv_sell_prices_from_db(con, now_t=now_t)
         except sqlite3.Error:
             pass
         finally:
             if con is not None:
                 con.close()
-    vwm_map = compute_book_vwm_map(rows, cltv_buy_qty=cltv_qty, now_t=now_t)
+    vwm_map = compute_book_vwm_map(rows, cltv_buy_qty=cltv_qty, now_t=now_t, cltv_sell_prices=own_asks)
     return update_price_oracle(data_dir, vwm_map, now_t=now_t)
 
 
-def safe_buy_ceiling(iid, local_bid, local_ask, fair_val, max_ratio=0.90, max_fair_mult=1.25):
+def safe_buy_ceiling(iid, local_bid, local_ask, fair_val, max_ratio=0.90, max_fair_mult=1.25, catalog_value=0.0):
     """Return manipulation-resistant max buy price for `iid` (0 = refuse suspicious/unanchored book).
 
     Defenses:
       - Bait-Ask Detector: if local_ask > 3.0x fair_val, ignore local_ask completely!
+      - Decoy-Ask Detector (W13): a local ask under 0.35x fair_val (1 unit at 1 cr on a 100 cr item)
+        is ignored too, so it can no longer round the ceiling to 0 and stop all buying.
       - LULD Fair-Value Collar: cap buy ceiling at max(5, int(fair_val * max_fair_mult)).
       - Unanchored Thin-Book Gate: if fair_val == 0 (no multi-unit external bids anywhere),
         ONLY allow buying if local market is a tight two-sided book (local_bid > 0 and local_ask <= local_bid * 2.5).
+        A lone local bid is no anchor (W16: 1 unit bid at 10,000 used to give 10,500): it is refused
+        unless the caller passes catalog_value, which then caps every unanchored ceiling at
+        catalog_value * max_fair_mult. catalog_value=0 (default) keeps the conservative refusal.
     """
     lb = float(local_bid or 0.0)
     la = float(local_ask or 0.0)
     fv = float(fair_val or 0.0)
+    cv = float(catalog_value or 0.0)
     if fv > 0.0:
         fair_cap = max(5, int(round(fv * max_fair_mult)))
+        # Decoy-Ask trap: ask is < 0.35x fair value -> not a price we could cap to (W13)
+        if la > 0.0 and la < fv * DECOY_ASK_FAIR_RATIO:
+            la = 0.0
         # Bait-Ask trap: ask is > 3x fair value -> ignore ask completely!
         if la > 0.0 and la <= fv * 3.0:
-            ask_cap = int(la * max_ratio)
+            ask_cap = max(1, int(la * max_ratio))
             return max(0, min(ask_cap, fair_cap))
         return fair_cap
+    anchor_cap = max(1, int(round(cv * max_fair_mult))) if cv > 0.0 else 0
     # No cross-station fair_val anchor: require tight two-sided local spread (blocks 1,000 cr solo bait asks!)
     if lb > 0.0 and la > 0.0 and la <= lb * 2.5:
-        return max(1, min(int(la * max_ratio), int(lb * 1.15)))
+        c = max(1, min(int(la * max_ratio), int(lb * 1.15)))
+        return min(c, anchor_cap) if anchor_cap else c
     if lb > 0.0 and la <= 0.0:
-        return max(1, int(lb * 1.05))
+        # One-sided bid-only book: only a catalog anchor makes it buyable (W16)
+        return max(1, min(int(lb * 1.05), anchor_cap)) if anchor_cap else 0
     return 0
 
 
@@ -499,28 +693,38 @@ def read_price_oracle(data_dir, max_age_s=86400.0, now_t=None):
     return out
 
 
-def guarded_bid_price(iid, spot_bid, fair_map, max_mult=1.50):
+def guarded_bid_price(iid, spot_bid, fair_map, max_mult=1.50, catalog_value=0.0, fail_closed=False):
     """Cap any raw spot/station bid using the manipulation-resistant VWM+LULD fair price oracle.
 
-    Used across ALL farming planners (mine_net, hunt_net, craft_net, routemaker) and analytics
-    (accounting.py) so a single-station spoof spike (e.g. 78,350 cr lumen_honey_cake or 670 cr
-    silicon_ore) NEVER hijacks miners/hunters/crafters or inflates Balance Sheet/P&L valuations,
-    while genuine regional premiums up to `max_mult` (default 1.50x) remain fully actionable.
+    Used by the farming planners (mine_net, hunt_net, craft_net) and station_pnl so a single-station
+    spoof spike (e.g. 78,350 cr lumen_honey_cake or 670 cr silicon_ore) NEVER hijacks
+    miners/hunters/crafters or inflates valuations, while genuine regional premiums up to `max_mult`
+    (default 1.50x) remain fully actionable.
+
+    Item missing from fair_map (W11): with catalog_value > 0 the bid is capped at
+    max(catalog_value * max_mult, catalog_value + 2); the same catalog cap replaces a collapsed penny
+    fair (reference_collapsed). Without a catalog value the legacy pass-through stays the default,
+    because these planners would otherwise go blind to every item the oracle has not rated yet;
+    fail_closed=True returns 0.0 instead.
     """
     sb = float(spot_bid or 0.0)
-    if sb <= 0.0 or not isinstance(fair_map, dict):
+    if sb <= 0.0:
         return sb
-    rec = fair_map.get(str(iid or ""))
-    if not rec:
-        return sb
-    fp = float(rec.get("fair_price") if isinstance(rec, dict) else (rec or 0.0))
-    if fp <= 0.0:
-        return sb
-    cap = max(fp * float(max_mult or 1.50), fp + 2.0)
-    return min(sb, cap)
+    cv = float(catalog_value or 0.0)
+    mm = float(max_mult or 1.50)
+    rec = fair_map.get(str(iid or "")) if isinstance(fair_map, dict) else None
+    fp = float((rec.get("fair_price") or 0.0) if isinstance(rec, dict) else (rec or 0.0)) if rec else 0.0
+    if fp > 0.0 and not (cv > 0.0 and reference_collapsed(fp, cv)):
+        return min(sb, max(fp * mm, fp + 2.0))
+    if cv > 0.0:
+        return min(sb, max(cv * mm, cv + 2.0))
+    if fail_closed:
+        return 0.0
+    return sb
 
 
-def safe_sell_floor(iid, local_bid, local_ask, fair_val, min_ratio=0.65, fair_floor_ratio=0.72):
+def safe_sell_floor(iid, local_bid, local_ask, fair_val, min_ratio=0.65, fair_floor_ratio=0.72,
+                    catalog_value=0.0, max_ask_fair_mult=2.0, max_local_fair_mult=1.15):
     """Return manipulation-resistant minimum sell price for `iid` (defends against lowball-ask/dump-spoof traps!).
 
     Reverse scam defense:
@@ -529,10 +733,21 @@ def safe_sell_floor(iid, local_bid, local_ask, fair_val, min_ratio=0.65, fair_fl
       99 cr or instant-dumps into 80 cr!
       safe_sell_floor anchors the minimum acceptable sell price to >= max(local_ref * min_ratio, fair_val * 0.72),
       so our Bursars & Haulers NEVER get tricked into selling valuable goods for 10-50% of true value!
+
+    Joke-ask freeze defense (W12): one free unit asked at 10,000 on a 100 cr item used to lift the
+    floor to 4,550 so the desk never sold. With a trusted fair (>= 10 cr) a local ask above
+    max_ask_fair_mult x fair is ignored and the local floor is capped at max_local_fair_mult x fair.
+    A fair is NOT trusted when catalog_value is given and reference_collapsed(fair, catalog) holds
+    (every bid a 2-3 cr scavenger bid): then the local ask keeps propping the floor as before.
+    The fair floor (fair_floor_ratio x fair) applies from 3 cr (W9 ii).
     """
     lb = float(local_bid or 0.0)
     la = float(local_ask or 0.0)
     fv = float(fair_val or 0.0)
+    cv = float(catalog_value or 0.0)
+    trusted = fv >= TRUSTED_FAIR_MIN and not (cv > 0.0 and reference_collapsed(fv, cv))
+    if trusted and la > fv * float(max_ask_fair_mult or 2.0):
+        la = 0.0
     if lb > 0.0 and la > 0.0:
         local_ref = min(la, max(lb, la * 0.70))
     elif lb > 0.0:
@@ -544,18 +759,24 @@ def safe_sell_floor(iid, local_bid, local_ask, fair_val, min_ratio=0.65, fair_fl
     else:
         return 0
     local_floor = max(2, int(round(local_ref * float(min_ratio or 0.65))))
-    if fv >= 10.0:
+    if trusted:
+        local_floor = min(local_floor, max(2, int(round(fv * float(max_local_fair_mult or 1.15)))))
+    if fv >= FAIR_FLOOR_MIN:
         fair_floor = max(2, int(round(fv * float(fair_floor_ratio or 0.72))))
         return max(local_floor, fair_floor)
     return local_floor
 
 
-def is_mirage_arbitrage_trap(iid, buy_ask, sell_bid, fair_info):
+def is_mirage_arbitrage_trap(iid, buy_ask, sell_bid, fair_info, max_ask_fair_mult=1.45):
     """True when an arbitrage opportunity looks like an EVE-style Margin/Mirage Bait Scam.
 
     Classic scam: scammer lists a 10 cr item at 500 cr ask and posts a fake 800 cr buy wall
     that they cancel while the victim hauler is in transit.
-    Defense: if buy_ask > max(25, 2.2 * fair_price) AND sell_bid > 3.0 * fair_price -> REJECT!
+    Defense (W11 i-ii): the origin overpay test stands alone, whatever the destination bid says:
+    REJECT when buy_ask > max(max_ask_fair_mult * fair_price, fair_price + 3 cr). The old
+    AND-gate (ask > max(25, 2.2x fair) AND bid > 3x fair) passed a 2.15x brick and a 4.8x
+    sub-25 cr ore; it is fully covered by the test above. The destination-bid side is not
+    tightened here: damaged NPC stations legitimately bid up to 10x for repair materials (W14).
     """
     ask_p = float(buy_ask or 0.0)
     bid_p = float(sell_bid or 0.0)
@@ -564,11 +785,9 @@ def is_mirage_arbitrage_trap(iid, buy_ask, sell_bid, fair_info):
     else:
         fair_p = float(fair_info.get("fair_price") or fair_info.get("twap") or fair_info.get("vwm") or 0.0)
     if fair_p <= 0.0:
-        # Unknown/unanchored exotic item with extreme spread (> 6x) is high-risk mirage bait
+        # Unknown/unanchored exotic item with extreme spread (>= 4x) is high-risk mirage bait
         return ask_p >= 200.0 and bid_p >= ask_p * 4.0
-    if ask_p > max(25.0, fair_p * 2.2) and bid_p > fair_p * 3.0:
-        return True
-    return False
+    return ask_p > max(fair_p * float(max_ask_fair_mult or 1.45), fair_p + CHEAP_TOL_CR)
 
 
 def glosten_milgrom_spread_floor(fair_info):
@@ -648,10 +867,22 @@ def as_ask_price(local_ask, local_bid, fair_info, inv_ratio=1.0, floor_p=2, unde
     return max(fl, int(target_p)), should_hit
 
 
-def safe_buy_ask_cap(iid, ask_price, fair_info, max_mult=1.80):
+def safe_buy_ask_cap(iid, ask_price, fair_info, max_mult=1.80, catalog_value=0.0, fair_mult=3.0, unanchored_ok=True):
     """Return True when `ask_price` is NOT a 'Buyout and Triple' cornered ask spike.
 
-    Used by fit_net.py, haul.py, and craft_net.py before buying from public station asks.
+    Used by fit_net.py before buying modules from public station asks (haul.py and craft_net.py
+    do not call it).
+    Caps are multiplicative with a 3 cr tolerance for sub-10 cr goods (W8: the old flat +250/+500 cr
+    cushions allowed 20x fair on cheap goods), first anchor that applies:
+      1. ask consensus (>= 3 outside ask hubs): ask_ref * max_mult
+      2. a real bid-side fair (>= 3 cr, not collapsed against catalog_value): fair * fair_mult
+      3. catalog_value > 0: catalog_value * 2
+      4. a penny/collapsed fair with 2 ask hubs (modules whose only bids are 2 cr scavengers):
+         ask_ref * max_mult
+      5. a penny fair and nothing else: fair * fair_mult (fails closed)
+    With no record at all (fair_info None or empty) nothing is known: unanchored_ok decides
+    (default True keeps fit_net able to buy unrated modules, which it bounds by its own policy
+    max_price; pass catalog_value or unanchored_ok=False to fail closed).
     """
     ap = float(ask_price or 0.0)
     if ap <= 0.0:
@@ -664,12 +895,23 @@ def safe_buy_ask_cap(iid, ask_price, fair_info, max_mult=1.80):
         fp = float(fair_info.get("fair_price") or fair_info.get("twap") or fair_info.get("vwm") or 0.0)
         ask_ref = float(fair_info.get("ask_ref") or 0.0)
         ask_stns = int(fair_info.get("ask_stations") or 0)
+    cv = float(catalog_value or 0.0)
+    mm = float(max_mult or 1.80)
+
+    def _cap(ref, mult):
+        return max(ref * mult, ref + CHEAP_TOL_CR)
+
     if ask_stns >= 3 and ask_ref > 0.0:
-        cap = max(ask_ref * float(max_mult or 1.80), ask_ref + 250.0)
-        return ap <= cap
-    if fp >= 20.0:
-        cap = max(fp * 3.0, fp + 500.0)
-        return ap <= cap
-    return True
+        return ap <= _cap(ask_ref, mm)
+    penny = (reference_collapsed(fp, cv) if cv > 0.0 else fp < PENNY_FAIR)
+    if fp > 0.0 and not penny:
+        return ap <= _cap(fp, float(fair_mult or 3.0))
+    if cv > 0.0:
+        return ap <= _cap(cv, 2.0)
+    if ask_stns >= 2 and ask_ref > 0.0:
+        return ap <= _cap(ask_ref, mm)
+    if fp > 0.0:
+        return ap <= _cap(fp, float(fair_mult or 3.0))
+    return bool(unanchored_ok)
 
 load_fair_price_map_readonly = read_price_oracle
