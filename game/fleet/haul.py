@@ -129,25 +129,40 @@ def ship_file_name(pilot):
     return (re.sub(r"[^A-Za-z0-9_.-]", "_", str(pilot))[:60] or "pilot") + ".json"
 
 
-def _bfs_hops(lanes, src, dst):
-    if not src or not dst:
-        return None
-    if src == dst:
-        return 0
+def _bfs_from(lanes, src):
+    """{system: hops} for every system within 50 jumps of `src` over `lanes` (breadth first, as _bfs_hops walked it)."""
     seen = {src: 0}
     q = [src]
-    while q:
-        cur = q.pop(0)
+    i = 0
+    while i < len(q):
+        cur = q[i]
+        i += 1
         d = seen[cur]
         if d >= 50:
             continue
         for nxt in lanes.get(cur) or []:
-            if nxt == dst:
-                return d + 1
             if nxt not in seen:
                 seen[nxt] = d + 1
                 q.append(nxt)
-    return None
+    return seen
+
+
+def _bfs_hops(lanes, src, dst):
+    """Jumps from `src` to `dst` over `lanes` (None when not reached within 50), from one walk per source system.
+
+    A pick asks for thousands of pairs that share a few sources (4,446 calls in one surplus pick, measured
+    2026-12-02), so the walk from a source is kept for a minute in the process-wide cache and every pair after
+    the first is one lookup. The key is the chart object and its size: the chart is the galaxy's static map."""
+    if not src or not dst:
+        return None
+    if src == dst:
+        return 0
+    try:
+        import worldcache as _wc_b
+        seen = _wc_b.cached(("haul_bfs_from", id(lanes), len(lanes), src), 60.0, lambda: _bfs_from(lanes, src))
+    except Exception:
+        seen = _bfs_from(lanes, src)
+    return seen.get(dst)
 
 
 def _route_cost(lanes, src, dst, gates=None, cr_per_jump=120.0, max_toll=500, pilot_credits=None):

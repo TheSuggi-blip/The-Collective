@@ -546,7 +546,35 @@ def _gate_key(a, b):
 
 
 
+GATE_CACHE_TTL_S = 30.0       # the gate and wormhole tables are shared process-wide for this long (worldcache)
+
+
+def _worldcache():
+    """The process-wide cache module, or None where game/fleet is not on the path (the readers then run uncached)."""
+    try:
+        import worldcache
+        return worldcache
+    except Exception:
+        return None
+
+
 def load_wormholes(data):
+    """The charted wormhole pairs, read once per store copy and shared by every runner thread (worldcache, 30 s).
+
+    A planner pass asks for this table once per candidate lane (259 times in one hub_upkeep pick, measured
+    2026-12-02); uncached, each call scanned `places` in read.db and 87 haulers starting together stalled each
+    other for ten minutes on the runner's one Python core. The key holds read.db's signature, so a new store copy
+    is read at once. The caller gets its own dict."""
+    if not data:
+        return {}
+    wc = _worldcache()
+    if wc is None:
+        return _load_wormholes_uncached(data)
+    return dict(wc.cached(("fuelplan_wormholes", str(data), wc.db_sig(data)), GATE_CACHE_TTL_S,
+                          lambda: _load_wormholes_uncached(data)))
+
+
+def _load_wormholes_uncached(data):
     """Return {(sys_a, sys_b): 0, (sys_b, sys_a): 0} for active non-collapsed charted wormhole pairs.
 
     Reads live `places` from `data/store/read.db` (strictly read-only): pairs `wh_entrance_<pair>`
@@ -595,6 +623,25 @@ def load_wormholes(data):
 
 
 def load_gates(data, max_toll=DEFAULT_MAX_GATE_TOLL, now=None):
+    """The usable jumpgate and wormhole edges, shared by every runner thread (worldcache, 30 s).
+
+    The key holds the signatures of gate_tolls.json, map.json and read.db, so a recorded gate block
+    (record_gate_block rewrites gate_tolls.json) or a new map is read at once; only the lapse of a block's
+    `blocked_until` may be seen up to 30 s late. A caller that passes `now` (tests, replays) reads uncached.
+    The caller gets its own dict."""
+    if not data:
+        return {}
+    wc = _worldcache()
+    if wc is None or now is not None:
+        return _load_gates_uncached(data, max_toll, now)
+    cap = int(max_toll) if max_toll is not None else DEFAULT_MAX_GATE_TOLL
+    dpath = Path(data)
+    key = ("fuelplan_gates", str(data), cap, wc.file_sig(dpath / "fleet" / "gate_tolls.json"),
+           wc.file_sig(dpath / "station" / "map.json"), wc.db_sig(data))
+    return dict(wc.cached(key, GATE_CACHE_TTL_S, lambda: _load_gates_uncached(data, max_toll, None)))
+
+
+def _load_gates_uncached(data, max_toll=DEFAULT_MAX_GATE_TOLL, now=None):
     """Return {(u, v): toll_cr, (v, u): toll_cr} for online, non-blocked jumpgates with toll <= max_toll.
 
     Reads live online jumpgates from data/station/map.json and verified tolls / circuit-breaker
