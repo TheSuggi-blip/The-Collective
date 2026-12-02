@@ -1,27 +1,5 @@
 # Command guidebook -- Lessons (lessons.md)
 
-### About DESIGN.md
-Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md, the text above its first section. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
-
-How the fleet is built and why: the layers of command, accounts,
-divisions, sizes, growth, the engine and the work cycle. It holds the
-design in force and its reasons, and nothing another file owns: ranks
-and the chain of command are the constitution's; goals and phases
-`governance/strategy.md`; the rules `governance/rulebook.md`; roles
-and missions `ROSTER.md` and each `MISSION.md`; the systems as built `BOX.md`; the plan
-of now the newest entry of `communications/orders.log`.
-
-The file is kept short (Suggi, 2026-11-17): at most 20,000
-characters, and the pre-commit hook blocks a commit beyond that. The
-research behind it (2026-11-14 and 15: the game's facts with their
-sources, other operators, agent teams, four ways to fly a fleet, what
-was checked of the engine, the records of the first two waves, what
-the Admirals needed at birth, 36 sources) stands word for word in
-`memory/2026-11-17-design-full.md`, found by `query-workspace-unity`.
-A figure of sections 1 and 2 has its source there (its sections 1 to
-3, 7 and 11); an older record that cites `FLEET.md s.<n>` or
-`DESIGN.md s.<n>` means that text.
-
 ### Game Facts That Shape the Fleet
 Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 1.
 
