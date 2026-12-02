@@ -426,7 +426,8 @@
   "hub_upkeep_service_floor": 20,
   "hub_upkeep_dead_service_urgency": 20.0,
   "hub_upkeep_dead_service_lot": 5,
-  "hub_upkeep_dead_service_buy_past_floor": false,
+  "hub_upkeep_dead_service_buy_past_floor": true,
+  "hub_upkeep_dead_service_buy_note": "2026-12-02 08:05 UTC (Trinity): on. Under the treasury floor a dead station service (its good under hub_upkeep_service_floor, no faction stock in reach) is bought back one lot of hub_upkeep_dead_service_lot by one hauler; a replay at 08:02 gave 5 trade authenticators (cap 1,250 cr) and 5 coolant (cap 300 cr) for the resort, whose market stood without an authenticator in any faction storage. Burn about 3 and 6 a day: some 230 cr an hour. Off again with false; read at a hauler's next run.",
   "hub_upkeep_starved_venue_bonus": 2.4,
   "hub_upkeep_venue_goods": {
     "dockside_diner": {

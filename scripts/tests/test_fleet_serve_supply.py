@@ -277,7 +277,9 @@ class PolicyFilesTests(unittest.TestCase):
             self.assertNotIn(item, cd["commercial_targets"], item)
         for k in ("trade_authenticator", "focused_crystal", "power_cell", "coolant_fluid"):
             self.assertIn(k, hp["hub_upkeep_service_goods"])
-        self.assertFalse(hp["hub_upkeep_dead_service_buy_past_floor"])
+        # The switch itself is an operator's choice (no test pins it); what it may buy past the floor stays one small lot.
+        self.assertIsInstance(hp["hub_upkeep_dead_service_buy_past_floor"], bool)
+        self.assertLessEqual(int(hp["hub_upkeep_dead_service_lot"]), 5)
         for k in ("smoked_xeno_delicacy", "radiant_tonic", "bell_jelly_bubbly", "cinderspice", "liquid_nitrogen", "honeyglobe"):
             self.assertIn(k, cd["station_craft_targets"], k)
         self.assertIn("noble_condensate", cd["never_commercial"])
