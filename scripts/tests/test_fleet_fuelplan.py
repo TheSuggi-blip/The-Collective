@@ -203,5 +203,63 @@ class HuntWritesTheNotesTests(unittest.TestCase):
             g3 = fuelplan.load_gates(d, now=2001)
             self.assertEqual(g3.get(("miaplacidus", "kochab")), 150)
 
+
+class OwnDepotsAndWrecksTests(unittest.TestCase):
+    """fuelplan.owned_fuel_depots: a base of ours is a fuel stop only while it can give fuel."""
+
+    def store(self, d, wrecked, fuel=20000, with_stations=True):
+        import sqlite3
+        (d / "store").mkdir(parents=True)
+        con = sqlite3.connect(d / "store" / "read.db")
+        con.execute("CREATE TABLE bases (base TEXT, name TEXT, system TEXT, poi TEXT, kind TEXT)")
+        con.execute("CREATE TABLE faction_facilities (base TEXT, type TEXT, status TEXT)")
+        con.execute("CREATE TABLE faction_storage (base TEXT, item TEXT, units INTEGER)")
+        con.execute("INSERT INTO bases VALUES ('b_out', 'Our Outpost', 'far', 'poi_out', 'outpost')")
+        con.execute("INSERT INTO faction_facilities VALUES ('b_out', 'faction_fuel_bunker', 'active')")
+        con.execute("INSERT INTO faction_storage VALUES ('b_out', 'fuel', ?)", (fuel,))
+        if with_stations:
+            con.execute("CREATE TABLE stations (name TEXT, system TEXT, wrecked INTEGER)")
+            con.execute("INSERT INTO stations VALUES ('Our Outpost', 'far', ?)", (1 if wrecked else 0,))
+        con.commit()
+        con.close()
+
+    def test_a_wrecked_base_is_no_depot_however_full_its_bunker(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self.store(d, wrecked=True)
+            self.assertEqual(fuelplan.owned_fuel_depots(d, min_fuel=200), {})
+            self.assertNotIn("far", fuelplan.fuel_stations(d))
+
+    def test_the_same_base_repaired_is_a_depot_again(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self.store(d, wrecked=False)
+            self.assertEqual(fuelplan.owned_fuel_depots(d, min_fuel=200), {"far": ("poi_out", "b_out")})
+
+    def test_a_store_without_the_station_list_still_names_the_depot(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self.store(d, wrecked=False, with_stations=False)
+            self.assertEqual(fuelplan.owned_fuel_depots(d, min_fuel=200), {"far": ("poi_out", "b_out")})
+
+    def test_when_the_store_names_no_depot_the_file_fallback_is_not_asked(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self.store(d, wrecked=True)                    # the store answers: none
+            (d / "empire").mkdir(parents=True)             # the file knows no wrecks and would name the base
+            (d / "empire" / "empire.json").write_text(json.dumps({
+                "bases": [{"base": "b_out", "system": "far", "poi": "poi_out", "kind": "outpost"}],
+                "facilities": [{"base": "b_out", "type": "faction_fuel_bunker", "status": "active"}],
+                "faction_storage": [{"base": "b_out", "item": "fuel", "units": 20000}],
+            }), encoding="utf-8")
+            self.assertEqual(fuelplan.owned_fuel_depots(d, min_fuel=200), {})
+
+    def test_an_empty_bunker_is_no_depot(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self.store(d, wrecked=False, fuel=115)
+            self.assertEqual(fuelplan.owned_fuel_depots(d, min_fuel=200), {})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -621,8 +621,12 @@ def fuel_stations_fast(data):
                 s_l = str(svcs or '').lower()
                 is_npc = ('_' in str(base)) and bool(emp)
                 is_cltv = str(tag or '').upper() == 'CLTV'
-                is_healthy_player = (not is_npc) and ('refuel' in s_l) and cond == 'thriving'
-                if is_npc or is_cltv or is_healthy_player:
+                is_healthy_player = (not is_npc) and (not is_cltv) and ('refuel' in s_l) and cond == 'thriving'
+                # A base of ours is a fuel stop only where fuelplan.owned_fuel_depots finds fuel it can give
+                # (reserve at or above its floor, the base not wrecked), added below. Our tag alone is no fuel:
+                # an outpost has no refuel service, and an empty or wrecked one strands whoever arrives low
+                # (2026-12-01: more than half of all census runs ended short of fuel at two such outposts).
+                if is_npc or is_healthy_player:
                     out.setdefault(str(sid), (str(poi), str(base)))
             try:
                 import fuelplan as _fp_dep

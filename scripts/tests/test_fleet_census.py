@@ -339,5 +339,46 @@ class TestSmartStationDockSkip(unittest.TestCase):
             self.assertFalse(sdn(td, pbase, {"max_fuel": 100}, 70, now_t=now_t, bursar_claims={}))
 
 
+class OwnBasesAsFuelStopsTests(unittest.TestCase):
+    """census.fuel_stations_fast: our tag alone is no fuel (2026-12-01: scouts flew to our own empty and wrecked
+    outposts on their last fuel and stayed; more than half of the day's census runs ended short of fuel)."""
+
+    def stops(self, rows):
+        import sqlite3
+        import sys
+        sys.path.insert(0, str(CENSUS.parent))
+        import fuelplan
+        (fast,) = load("fuel_stations_fast")
+        fast.__globals__["fuel_stations"] = fuelplan.fuel_stations
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "store").mkdir(parents=True)
+            con = sqlite3.connect(d / "store" / "read.db")
+            con.execute("CREATE TABLE places (system TEXT, poi TEXT, base TEXT, name TEXT, kind TEXT)")
+            con.execute("CREATE TABLE stations (system TEXT, name TEXT, services TEXT, wrecked INTEGER, condition TEXT, empire TEXT, tag TEXT)")
+            con.execute("CREATE TABLE bases (base TEXT, name TEXT, system TEXT, poi TEXT, kind TEXT)")
+            con.execute("CREATE TABLE faction_facilities (base TEXT, type TEXT, status TEXT)")
+            con.execute("CREATE TABLE faction_storage (base TEXT, item TEXT, units INTEGER)")
+            con.execute("INSERT INTO places VALUES ('home', 'p_home', 'home_station', 'Home Station', 'station')")
+            con.execute("INSERT INTO stations VALUES ('home', 'Home Station', 'refuel,market', 0, 'thriving', 'voidborn', '')")
+            for system, base, fuel, wrecked in rows:
+                name = "Outpost " + system
+                con.execute("INSERT INTO places VALUES (?, ?, ?, ?, 'station')", (system, "p_" + system, base, name))
+                con.execute("INSERT INTO stations VALUES (?, ?, '', ?, 'thriving', '', 'CLTV')", (system, name, wrecked))
+                con.execute("INSERT INTO bases VALUES (?, ?, ?, ?, 'outpost')", (base, name, system, "p_" + system))
+                con.execute("INSERT INTO faction_facilities VALUES (?, 'faction_fuel_bunker', 'active')", (base,))
+                con.execute("INSERT INTO faction_storage VALUES (?, 'fuel', ?)", (base, fuel))
+            con.commit()
+            con.close()
+            return fast(d)
+
+    def test_an_empire_station_is_a_stop_and_our_own_base_only_with_fuel_it_can_give(self):
+        out = self.stops([("full", "aa" * 16, 30000, 0), ("dry", "bb" * 16, 0, 0), ("wreck", "cc" * 16, 20000, 1)])
+        self.assertIn("home", out)                          # the empire's station
+        self.assertEqual(out.get("full"), ("p_full", "aa" * 16))   # ours, stocked and standing
+        self.assertNotIn("dry", out)                        # ours, bunker empty
+        self.assertNotIn("wreck", out)                      # ours, wrecked: its fuel is locked
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -89,6 +89,12 @@ def owned_fuel_depots(data, min_fuel=200):
     Reads read.db (2ms immutable RO) first, falling back to data/empire/empire.json so unit tests
     and offline runs work identically. Automatically discovers future Outposts #4-#8 and Stations #2-#5
     the moment their faction_fuel_bunker is active and holds >= `min_fuel` units.
+
+    A WRECKED base of ours is no depot: its services are down until it is repaired, the fuel reserve with
+    them (`refuel` answers no_fuel_source). 2026-12-02: one outpost stood wrecked with 20,000 fuel behind a
+    repair short of 5 circuit boards, was listed here, and scouts flew in on their last fuel and stayed.
+    When read.db answered, its answer stands, also when it names no depot: the file fallback knows no
+    wrecks and is for a missing store only.
     """
     out = {}
     if not data:
@@ -100,25 +106,35 @@ def owned_fuel_depots(data, min_fuel=200):
         try:
             import sqlite3
             con = sqlite3.connect('file:%s?mode=ro&immutable=1' % db, uri=True, timeout=2.0)
+            # the public list of stations carries the wreck flag (stations.wrecked), matched by system and name
+            wreck_sql = ''
+            try:
+                b_cols = {r[1] for r in con.execute("PRAGMA table_info(bases)").fetchall()}
+                s_cols = {r[1] for r in con.execute("PRAGMA table_info(stations)").fetchall()}
+                if 'name' in b_cols and {'system', 'name', 'wrecked'} <= s_cols:
+                    wreck_sql = ("AND NOT EXISTS (SELECT 1 FROM stations st WHERE st.system = b.system "
+                                 "AND st.name = b.name AND COALESCE(st.wrecked, 0) != 0)")
+            except Exception:
+                wreck_sql = ''
             rows = con.execute("""
                 SELECT DISTINCT b.system, b.poi, b.base
                 FROM bases b
                 JOIN faction_facilities ff ON ff.base = b.base
                 JOIN faction_storage fs ON fs.base = b.base
-                WHERE (LOWER(COALESCE(ff.type, '')) LIKE '%fuel_bunker%' OR LOWER(COALESCE(ff.type, '')) IN ('refueling_dock', 'fuel_depot', 'fuel_tank_expansion'))
+                WHERE (LOWER(COALESCE(ff.type, '')) LIKE '%%fuel_bunker%%' OR LOWER(COALESCE(ff.type, '')) IN ('refueling_dock', 'fuel_depot', 'fuel_tank_expansion'))
                   AND LOWER(COALESCE(ff.status, 'active')) = 'active'
                   AND fs.item = 'fuel'
                   AND COALESCE(fs.units, 0) >= ?
                   AND b.system IS NOT NULL AND b.system != ''
                   AND b.poi IS NOT NULL AND b.poi != ''
                   AND b.base IS NOT NULL AND b.base != ''
-            """, (int(min_fuel),)).fetchall()
+                  %s
+            """ % wreck_sql, (int(min_fuel),)).fetchall()
             for sid, poi, base in rows:
                 out.setdefault(str(sid), (str(poi), str(base)))
-            if out:
-                return out
+            return out                 # the store answered: no depot is an answer too
         except Exception:
-            pass
+            out = {}
         finally:
             if con is not None:
                 try:
