@@ -51,10 +51,6 @@
       "cap": 600,
       "division": "Logistics"
     },
-    "solarian_gourmet_rations": {
-      "cap": 80,
-      "division": "Logistics"
-    },
     "purified_water": {
       "cap": 160,
       "division": "Logistics"
@@ -68,10 +64,6 @@
       "division": "Logistics"
     },
     "algae_wafer": {
-      "cap": 100,
-      "division": "Logistics"
-    },
-    "crimson_iron_rations": {
       "cap": 100,
       "division": "Logistics"
     },
@@ -91,23 +83,11 @@
       "cap": 80,
       "division": "Logistics"
     },
-    "nebula_stellar_vintage": {
-      "cap": 80,
-      "division": "Logistics"
-    },
     "void_espresso": {
       "cap": 80,
       "division": "Logistics"
     },
     "lumen_honey_cake": {
-      "cap": 80,
-      "division": "Logistics"
-    },
-    "solarian_biotic": {
-      "cap": 100,
-      "division": "Logistics"
-    },
-    "crimson_bloodwine": {
       "cap": 80,
       "division": "Logistics"
     },
@@ -133,10 +113,6 @@
       "cap": 800,
       "division": "Trade"
     },
-    "solarian_gourmet_rations": {
-      "cap": 400,
-      "division": "Trade"
-    },
     "power_core": {
       "cap": 600,
       "division": "Trade"
@@ -151,66 +127,6 @@
     },
     "laser_focus_array": {
       "cap": 400,
-      "division": "Trade"
-    },
-    "purified_water": {
-      "cap": 400,
-      "division": "Trade"
-    },
-    "solarian_biotic": {
-      "cap": 250,
-      "division": "Trade"
-    },
-    "crimson_bloodwine": {
-      "cap": 200,
-      "division": "Trade"
-    },
-    "station_seltzer": {
-      "cap": 200,
-      "division": "Trade"
-    },
-    "gloomshine": {
-      "cap": 200,
-      "division": "Trade"
-    },
-    "protein_rations": {
-      "cap": 200,
-      "division": "Trade"
-    },
-    "algae_wafer": {
-      "cap": 150,
-      "division": "Trade"
-    },
-    "crimson_iron_rations": {
-      "cap": 150,
-      "division": "Trade"
-    },
-    "space_pizza": {
-      "cap": 100,
-      "division": "Trade"
-    },
-    "grazer_milkshake": {
-      "cap": 100,
-      "division": "Trade"
-    },
-    "smoked_xeno_delicacy": {
-      "cap": 100,
-      "division": "Trade"
-    },
-    "glintfin_sashimi": {
-      "cap": 100,
-      "division": "Trade"
-    },
-    "nebula_stellar_vintage": {
-      "cap": 100,
-      "division": "Trade"
-    },
-    "void_espresso": {
-      "cap": 100,
-      "division": "Trade"
-    },
-    "lumen_honey_cake": {
-      "cap": 100,
       "division": "Trade"
     }
   },
@@ -239,91 +155,91 @@
   ],
   "station_craft_targets": {
     "grazer_milkshake": {
-      "cap": 100,
+      "cap": 68,
       "priority": 1
     },
     "ranchers_breakfast": {
-      "cap": 100,
+      "cap": 68,
       "priority": 1
     },
     "nitro_cold_brew": {
-      "cap": 100,
+      "cap": 68,
       "priority": 1
     },
     "glintfin_sashimi": {
-      "cap": 100,
+      "cap": 68,
       "priority": 1
     },
     "pilot_whale_chowder": {
-      "cap": 80,
+      "cap": 68,
       "priority": 1
     },
     "whale_blubber_confit": {
-      "cap": 80,
+      "cap": 68,
       "priority": 1
     },
     "space_pizza": {
-      "cap": 100,
+      "cap": 68,
       "priority": 1
     },
     "belt_grazer_wellington": {
-      "cap": 120,
+      "cap": 68,
       "priority": 2
     },
     "steamed_rivetshell": {
-      "cap": 100,
+      "cap": 68,
       "priority": 2
     },
     "vat_protein_loaf": {
-      "cap": 100,
+      "cap": 68,
       "priority": 2
     },
     "cobalt_ink_risotto": {
-      "cap": 80,
+      "cap": 68,
       "priority": 2
     },
     "cobalt_squid_noodles": {
-      "cap": 100,
+      "cap": 68,
       "priority": 2
     },
     "rimeblue_board": {
-      "cap": 80,
+      "cap": 68,
       "priority": 2
     },
     "verdigris_kefir": {
-      "cap": 100,
+      "cap": 68,
       "priority": 2
     },
     "frostmoth_frappe": {
-      "cap": 100,
+      "cap": 68,
       "priority": 2
     },
     "algae_wafer": {
-      "cap": 220,
+      "cap": 135,
       "priority": 2
     },
     "frontier_hash": {
-      "cap": 120,
+      "cap": 68,
       "priority": 2
     },
     "sustagel_bowl": {
-      "cap": 120,
+      "cap": 68,
       "priority": 2
     },
     "gloomshine": {
-      "cap": 320,
+      "cap": 538,
       "priority": 2
     },
     "station_seltzer": {
-      "cap": 320,
+      "cap": 202,
       "priority": 2
     },
     "protein_rations": {
-      "cap": 360,
+      "cap": 202,
       "priority": 2
     },
     "purified_water": {
-      "cap": 900,
+      "cap": 1500,
       "priority": 2
     },
     "fuel_tank": {
@@ -333,6 +249,228 @@
     "repair_kit": {
       "cap": 460,
       "priority": 1
+    },
+    "smoked_xeno_delicacy": {
+      "cap": 68,
+      "priority": 1
+    },
+    "radiant_glazed_ribs": {
+      "cap": 68,
+      "priority": 1
+    },
+    "spore_ragout": {
+      "cap": 68,
+      "priority": 1
+    },
+    "ember_spirit": {
+      "cap": 68,
+      "priority": 1
+    },
+    "station_lager": {
+      "cap": 68,
+      "priority": 1
+    },
+    "krypton_kvass": {
+      "cap": 68,
+      "priority": 1
+    },
+    "caustic_sour_ale": {
+      "cap": 68,
+      "priority": 1
+    },
+    "whale_oil_grog": {
+      "cap": 68,
+      "priority": 1
+    },
+    "noble_gas_spritz": {
+      "cap": 68,
+      "priority": 1
+    },
+    "superfluid_martini": {
+      "cap": 68,
+      "priority": 1
+    },
+    "prism_charged_cocktail": {
+      "cap": 68,
+      "priority": 1
+    },
+    "radiant_tonic": {
+      "cap": 68,
+      "priority": 1
+    },
+    "quantum_fizz": {
+      "cap": 68,
+      "priority": 1
+    },
+    "lumen_algae_salad": {
+      "cap": 68,
+      "priority": 2
+    },
+    "grazer_steak_frites": {
+      "cap": 68,
+      "priority": 2
+    },
+    "orchard_wine": {
+      "cap": 68,
+      "priority": 2
+    },
+    "biogas_fizz": {
+      "cap": 68,
+      "priority": 2
+    },
+    "cobalt_cordial": {
+      "cap": 68,
+      "priority": 2
+    },
+    "crystal_melt_sorbet": {
+      "cap": 68,
+      "priority": 2
+    },
+    "ion_sparkling_water": {
+      "cap": 68,
+      "priority": 2
+    },
+    "bell_jelly_bubbly": {
+      "cap": 68,
+      "priority": 2
+    },
+    "nebula_fungus_tart": {
+      "cap": 68,
+      "priority": 2
+    },
+    "honeyglobe": {
+      "cap": 717,
+      "priority": 2
+    },
+    "gloomcap_mash": {
+      "cap": 728,
+      "priority": 2
+    },
+    "sunspindle": {
+      "cap": 538,
+      "priority": 2
+    },
+    "driftkale": {
+      "cap": 303,
+      "priority": 2
+    },
+    "sustagel": {
+      "cap": 68,
+      "priority": 2
+    },
+    "vatflesh_curd": {
+      "cap": 45,
+      "priority": 2
+    },
+    "liquid_nitrogen": {
+      "cap": 438,
+      "priority": 1
+    },
+    "cinderspice": {
+      "cap": 168,
+      "priority": 1
+    },
+    "ember_marinara": {
+      "cap": 34,
+      "priority": 2
+    },
+    "beltwheel_cheese": {
+      "cap": 34,
+      "priority": 2
     }
-  }
+  },
+  "never_commercial": [
+    "algae_wafer",
+    "bell_jelly_bubbly",
+    "belt_grazer_wellington",
+    "beltwheel_cheese",
+    "biogas_fizz",
+    "caustic_sac",
+    "caustic_sour_ale",
+    "cinderspice",
+    "cobalt_cordial",
+    "cobalt_ink",
+    "cobalt_ink_risotto",
+    "cobalt_squid_noodles",
+    "crimson_bloodwine",
+    "crimson_iron_rations",
+    "crystal_melt_sorbet",
+    "driftkale",
+    "ember_gland",
+    "ember_marinara",
+    "ember_spirit",
+    "frontier_hash",
+    "frontier_rotgut",
+    "frontier_spore_spirits",
+    "frostmoth_frappe",
+    "glintfin_fillet",
+    "glintfin_sashimi",
+    "gloomcap_mash",
+    "gloomshine",
+    "grazer_milk",
+    "grazer_milkshake",
+    "grazer_steak_frites",
+    "honeyglobe",
+    "honeyglobe_custard",
+    "ion_nodule",
+    "ion_sparkling_water",
+    "krypton_bladder",
+    "krypton_kvass",
+    "lumen_algae_salad",
+    "lumen_honey_cake",
+    "lumen_liqueur",
+    "lumen_oil",
+    "mantis_claw",
+    "nebula_fungus_tart",
+    "nebula_stellar_vintage",
+    "nitro_cold_brew",
+    "nitrogen_bladder",
+    "noble_condensate",
+    "noble_gas_spritz",
+    "orchard_wine",
+    "pilot_whale_chowder",
+    "prism_charged_cocktail",
+    "prism_charged_ichor",
+    "protein_rations",
+    "quantum_fizz",
+    "quantum_silk",
+    "radiant_bile",
+    "radiant_glazed_ribs",
+    "radiant_tonic",
+    "ranchers_breakfast",
+    "ray_eggs",
+    "rime_milk",
+    "rimeblue_board",
+    "rimeblue_cheese",
+    "rivetshell_meat",
+    "seared_glintfin",
+    "smoked_xeno_delicacy",
+    "solarian_biotic",
+    "solarian_gourmet_rations",
+    "space_pizza",
+    "spore_ragout",
+    "station_lager",
+    "station_seltzer",
+    "steamed_rivetshell",
+    "sunspindle",
+    "superfluid_martini",
+    "superfluid_vial",
+    "sustagel",
+    "sustagel_bowl",
+    "tide_line_platter",
+    "umbral_residue",
+    "umbral_stout",
+    "vat_protein_loaf",
+    "vatflesh_curd",
+    "verdigris_kefir",
+    "void_charged_ichor",
+    "void_espresso",
+    "void_ichor",
+    "void_ichor_liqueur",
+    "whale_blubber",
+    "whale_blubber_confit",
+    "whale_oil",
+    "whale_oil_grog"
+  ],
+  "never_commercial_note": "2026-12-02 (Trinity, resort food plan stage 0): while Collective Resort Ridgecrest is short, Trade crafting neither makes for sale nor spends these goods (craft_net.py pick_craft_job; also left out of auto_discover_profitable): every menu good of a built venue except purified_water, their hand-made intermediates and crops, and the scarce hunted or ranch inputs. Lift an item when the station holds 7 days of it. The owned-station branch (station_craft_targets, deliver to faction) is not affected."
 }

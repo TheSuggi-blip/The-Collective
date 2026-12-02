@@ -660,6 +660,15 @@ def _pick_fuel_rescue(data, pilot, books_rows, base_map, lanes, cur_sys, hold_ca
     return best[1] if best else None
 
 
+def _upkeep_buy_allowed(policy, emp_data, item_id):
+    """The cash brake of the upkeep lane, one rule for every buy path of it (the hubs' buys and the central depot's):
+    under hub_upkeep_buy_treasury_floor only fuel cells are bought. A floor of 0 or a treasury reading that is
+    missing allows the buy, as before."""
+    floor = float((policy or {}).get("hub_upkeep_buy_treasury_floor") or 0)
+    now = ((emp_data.get("faction") or {}).get("treasury")) if isinstance(emp_data, dict) else None
+    return (item_id == "fuel_cell") or (floor <= 0) or (not isinstance(now, (int, float))) or (float(now) >= floor)
+
+
 def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap, avail_cash, policy, claimed_keys, now_t=None, exclude_bases=None):
     """Reorder-point (s, S) automated upkeep resupply for ALL CLTV Owned Outposts & Stations.
     Prefers zero-cash internal transfers from empire Faction/pilot warehouses; falls back to cheap
@@ -686,6 +695,23 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
         wrecked_own = set()
     wreck_urg = float(policy.get("hub_upkeep_wreck_repair_urgency") or 30.0)
     wreck_jobs = {}
+    # A service of our own station stops when one of its upkeep goods runs out (market: trade_authenticator; workshop:
+    # circuit_board, focused_crystal; shield: power_cell, coolant_fluid; refueling dock: flex, steel, wiring). The store
+    # keeps no per-facility state, so a good under hub_upkeep_service_floor at the station counts as a dead service:
+    # its goods rank one class below wreck repair (above every fuel job), and a small shortfall is carried (lot 5).
+    svc_goods = set(str(x) for x in (policy.get("hub_upkeep_service_goods") or (
+        "trade_authenticator", "focused_crystal", "power_cell", "coolant_fluid",
+        "circuit_board", "flex_polymer", "steel_plate", "copper_wiring")))
+    svc_floor = int(policy.get("hub_upkeep_service_floor") or 20)
+    svc_urg = float(policy.get("hub_upkeep_dead_service_urgency") or 20.0)
+    svc_lot = max(1, int(policy.get("hub_upkeep_dead_service_lot") or 5))
+    # Off by default: under the treasury floor a dead service may still BUY the one lot that brings it back.
+    svc_buy_past_floor = bool(policy.get("hub_upkeep_dead_service_buy_past_floor", False))
+    svc_jobs = {}
+    # Venues built at the station whose menu is not all on hand earn a share only: their goods (menu and inputs,
+    # hub_upkeep_venue_goods) rank above the goods of venues that are fully stocked (+bonus on routine urgency).
+    venue_goods = policy.get("hub_upkeep_venue_goods") if isinstance(policy.get("hub_upkeep_venue_goods"), dict) else {}
+    venue_bonus = float(policy.get("hub_upkeep_starved_venue_bonus") or 2.4)
 
     can_fac = _pilot_can_withdraw_faction(data, pilot)
     stor = read_json(Path(data) / "stock" / "storage.json", {})
@@ -779,6 +805,16 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
             for _ri, _rb in WRECK_REPAIR_BILL.items()
         )
 
+        _starved_goods = set()
+        if hub_kind == "station" and venue_goods and isinstance(emp_data, dict):
+            for _vf in (emp_data.get("facilities") or []):
+                if not isinstance(_vf, dict) or str(_vf.get("base") or "") != str(hub_id) or str(_vf.get("status") or "active") != "active":
+                    continue
+                _vg = venue_goods.get(str(_vf.get("type") or ""))
+                _menu = (_vg.get("menu") or {}) if isinstance(_vg, dict) else {}
+                if _menu and any(int(cur_inv.get(_mi) or 0) < max(1, int(_mq or 1)) for _mi, _mq in _menu.items()):
+                    _starved_goods.update(str(x) for x in _menu)
+                    _starved_goods.update(str(x) for x in (_vg.get("inputs") or ()))
 
         # Build prioritized demand list: (item_id, deficit_units, urgency, job_key, bunker_fill_bool, eff_max_pick)
         demands = []
@@ -830,11 +866,14 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                 and ((iid == "fuel_cell" and have_here < 2100) or (iid == "steel_plate" and have_here < 850))
             )
             _wreck_fix = _hub_wrecked and iid in WRECK_REPAIR_BILL and have_here < WRECK_REPAIR_BILL[iid]
-            if have_here >= int(round(tgt * reorder_pct)) and not _refuel_bill_short and not _wreck_fix:
+            _dead_svc = hub_kind == "station" and iid in svc_goods and have_here < svc_floor
+            if have_here >= int(round(tgt * reorder_pct)) and not _refuel_bill_short and not _wreck_fix and not _dead_svc:
                 continue
             deficit = max(1, tgt - have_here)
             if _wreck_fix:
                 deficit = max(deficit, WRECK_REPAIR_BILL[iid] - have_here)
+            elif _dead_svc:
+                deficit = max(deficit, svc_floor - have_here)
             # Outpost wreck-repair readiness guard (UNCHANGED): full self-repair bill is 180 steel_plate + 45 circuit_board.
             _below_repair_bill = (
                 hub_kind == "outpost"
@@ -858,9 +897,14 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                     break
             if not jkey:
                 continue
+            if _dead_svc and jkey != "upkeep:%s:%s" % (hub_id, iid):
+                _dead_svc = False  # one hauler carries a dead service's lot; further slots restock at routine urgency
             if _wreck_fix:
                 wreck_jobs[jkey] = WRECK_REPAIR_BILL[iid] - have_here
                 urgency = wreck_urg
+            elif _dead_svc:
+                svc_jobs[jkey] = deficit
+                urgency = svc_urg
             elif _refuel_bill_short:
                 urgency = 9.0 if iid == "fuel_cell" else 7.5
             elif _below_repair_bill:
@@ -871,6 +915,8 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
             elif hub_kind == "station":
                 _ratio = float(have_here) / float(tgt)
                 urgency = (3.4 if _ratio < 0.50 else 1.8) * (1.0 - 0.5 * _ratio)
+                if iid in _starved_goods:
+                    urgency += venue_bonus
             else:
                 urgency = (1.0 - (float(have_here) / float(tgt))) * (3.0 if iid == "fuel_cell" else 1.0)
             demands.append((iid, deficit, urgency, jkey, False, max_pick))
@@ -882,6 +928,9 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
             if jkey in wreck_jobs:
                 # A wreck repair lacking 5 units must find a 5-unit source: the lot is the shortfall, at most 5.
                 min_lot = max(1, min(wreck_jobs[jkey], int(hold_cap), 5))
+            elif jkey in svc_jobs:
+                # A dead service needs one of each good to come back: a shortfall of svc_lot units is carried.
+                min_lot = max(1, min(svc_jobs[jkey], int(hold_cap), svc_lot))
             # Local bunker conversion: if this outpost ALREADY holds >=15 fuel_cell in faction_storage AND pilot can withdraw,
             # convert directly into its fuel bunker at 0 jumps!
             if bunker_fill and can_fac and iid == "fuel_cell" and int(cur_inv.get("fuel_cell") or 0) >= 15:
@@ -939,9 +988,11 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                             "pickup_hops": p_hops, "delivery_hops": d_hops,
                         })
 
-            _tr_floor = float(policy.get("hub_upkeep_buy_treasury_floor") or 0)
-            _tr_now = ((emp_data.get("faction") or {}).get("treasury")) if isinstance(emp_data, dict) else None
-            _buy_allowed = (iid == "fuel_cell") or (_tr_floor <= 0) or (not isinstance(_tr_now, (int, float))) or (float(_tr_now) >= _tr_floor)
+            _buy_allowed = _upkeep_buy_allowed(policy, emp_data, iid)
+            _buy_cap_q = deficit
+            if not _buy_allowed and svc_buy_past_floor and jkey in svc_jobs:
+                # Under the treasury floor a dead service buys only the lot that brings it back, never its target.
+                _buy_allowed, _buy_cap_q = True, min(deficit, svc_lot)
             if chosen is None and max_spend >= 200 and _buy_allowed:
                 cap_p = float(max_prices.get(iid) or 0)
                 _upk_fair_mult = float(policy.get("hub_upkeep_max_fair_mult") or 0.0)
@@ -968,7 +1019,7 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                         d_hops, _ = _route_cost(lanes, oloc[0], dloc[0], gates=_hg2, cr_per_jump=_hcpj2, pilot_credits=avail_cash) if lanes else (1, 0)
                         if p_hops is None or d_hops is None or p_hops > eff_max_pick or d_hops > max_del:
                             continue
-                        qty = min(deficit, ask_q, _cap_units(hold_cap, iid, _sz_map), int(max_spend // (ask_p * 1.02)))
+                        qty = min(deficit, _buy_cap_q, ask_q, _cap_units(hold_cap, iid, _sz_map), int(max_spend // (ask_p * 1.02)))
                         if qty < min_lot:
                             continue
                         sc = (urgency * 850.0 + qty * 1.5) / max(1.0, float(p_hops + d_hops))
@@ -1052,8 +1103,9 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
                                 "hub_kind": "depot", "max_unit_price": 0, "bunker_fill": False,
                                 "pickup_hops": p_hops, "delivery_hops": d_hops,
                             })
-                # Priority 3: cheap policed NPC market buy fallback (e.g. 100 cr fuel_cells!)
-                if chosen_dp is None and max_spend >= 200:
+                # Priority 3: cheap policed NPC market buy fallback (e.g. 100 cr fuel_cells!). The lane's cash brake
+                # holds here too: this path had no treasury check and stayed open under the floor (2026-12-02).
+                if chosen_dp is None and max_spend >= 200 and _upkeep_buy_allowed(policy, emp_data, iid):
                     cap_p = float(max_prices.get(iid) or 0)
                     if cap_p > 0:
                         for ask_p, ask_q, oloc in sorted(asks_by_item.get(iid) or [], key=lambda x: x[0]):

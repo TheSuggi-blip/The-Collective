@@ -136,7 +136,10 @@
     "min_margin_pct": 0.15,
     "min_profit_cr": 50,
     "cycles_per_poll": 15,
-    "fuel_trickle_target": 3000
+    "fuel_trickle_base_target": 2000,
+    "fuel_trickle_keep": ["crystallized_biogas"],
+    "fuel_trickle_retry_s": 600,
+    "fuel_trickle_note": "2026-12-02 (Trinity): a desk docked at a lockbox base cracks our own gas there into fuel cells while THAT base's faction storage holds fewer than fuel_trickle_base_target (the stock the haulers' bunker and upkeep jobs draw; the old fleet-wide fuel_trickle_target also counted cells already at their destination). One craft command, inputs from the desk's storage or faction storage, cells into faction storage; fuel_trickle_keep is never pulled out of faction storage for sale; after a refusal the desk waits fuel_trickle_retry_s."
   },
   "resort_restock": {
     "_paused": "Trinity 2026-12-02 01:50 UTC: desk-side buying paused. Every desk read the same Ridgecrest shortfall and bought for it alone, into personal storage at some 40 stations that no haul lane collects: 937 buys and 2.53M cr in 72 h, none delivered. Haulers still stock the station (haul-policy hub_upkeep buys and carries in one job). Re-enable only with a fleet-wide position (station stock + stock held elsewhere + open buys) and faction-lockbox-only buying.",
@@ -262,5 +265,12 @@
     "toxicity_ask_floor_ratio": 0.8,
     "inv_skew_max_pct": 0.25,
     "outbid_cr": 1
+  },
+  "consolidate_to_faction": {
+    "enabled": true,
+    "max_kinds_per_pass": 4,
+    "max_units_per_pass": 400,
+    "min_lot": 5,
+    "_note": "2026-12-02 (Trinity): a desk docked at our own station or at a base with an active faction lockbox, storage bay or warehouse moves the resort's goods it holds there (menu goods and inputs of haul-policy hub_upkeep_venue_goods, the four service goods, steel_plate, circuit_board; or `items`) from its personal storage into faction storage, service goods first, never an item it lists there; at our own station only up to the station's target. The haulers' transfer jobs draw on faction storage only: personal buys never reached the station."
   }
 }

@@ -894,7 +894,10 @@ def _stock_values(data):
             if con is not None:
                 con.close()
         return own, fac
-    return _wc.cached(("bursar_stock_values", str(data), _wc.db_sig(data)), 60.0, _load)
+    # Served stale while one thread reloads it: inside the full worker a reload took 126 s (2026-12-02), and every desk
+    # waited behind it at each new copy of the store.
+    return _wc.cached(("bursar_stock_values", str(data), _wc.db_sig(data)), 60.0, _load,
+                      stale_s=_wc.STALE_S, family=("bursar_stock_values", str(data)))
 
 
 def _desk_work_here(data, pilot, base_id, policy, station=None):
@@ -993,7 +996,9 @@ def compute_startup_unwind_bases(policy, open_needs, station_buy_rows, fleet_oth
 def load_needs_and_reserves(repo_root, data):
     import worldcache as _wc
     ck = ("bursar_needs", str(repo_root), str(data), _wc.db_sig(data), _wc.file_sig(Path(repo_root) / "game" / "reserve.tsv"))
-    return _wc.cached(ck, 25.0, lambda: _load_needs_and_reserves_uncached(repo_root, data))
+    # Served stale while one thread reloads it (35 s a reload inside the full worker against a lifetime of 25 s).
+    return _wc.cached(ck, 25.0, lambda: _load_needs_and_reserves_uncached(repo_root, data),
+                      stale_s=_wc.STALE_S, family=("bursar_needs", str(repo_root), str(data)))
 
 
 def _load_needs_and_reserves_uncached(repo_root, data):
@@ -1631,6 +1636,204 @@ def _restock_reserve(data_dir, pilot, base_id, iid, qty, cap_units, window_h=24.
             return grant
         finally:
             fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+# The station's service goods (market, workshop, shield, refueling dock) the consolidation lane always moves.
+CONSOLIDATE_SERVICE_GOODS = ("trade_authenticator", "focused_crystal", "power_cell", "coolant_fluid", "steel_plate", "circuit_board")
+
+
+def _consolidate_items(repo_root, cfg):
+    """Goods the consolidation lane moves into faction storage: consolidate_to_faction.items when given, else the
+    resort's menu goods and their inputs (game/haul-policy.json hub_upkeep_venue_goods; without it every good of
+    hub_upkeep_targets.station) plus CONSOLIDATE_SERVICE_GOODS."""
+    if isinstance(cfg, dict) and isinstance(cfg.get("items"), list) and cfg.get("items"):
+        return {str(x) for x in cfg["items"] if x}
+    out = set(CONSOLIDATE_SERVICE_GOODS)
+    hp = read_json(Path(repo_root) / "game" / "haul-policy.json", {})
+    vg = hp.get("hub_upkeep_venue_goods") if isinstance(hp, dict) and isinstance(hp.get("hub_upkeep_venue_goods"), dict) else {}
+    for v in vg.values():
+        if isinstance(v, dict):
+            out.update(str(x) for x in (v.get("menu") or {}))
+            out.update(str(x) for x in (v.get("inputs") or ()))
+    if not vg:
+        tg = ((hp.get("hub_upkeep_targets") or {}).get("station") or {}) if isinstance(hp, dict) else {}
+        out.update(str(k) for k, v in tg.items() if isinstance(v, (int, float)) and int(v) > 0)
+    return out
+
+
+def _consolidate_bases(data_dir, policy):
+    """Stations where a desk may put goods into faction storage the haulers draw on: our own stations, and bases with
+    an active faction lockbox, storage bay or warehouse (outposts left out, as _restock_buy_bases does)."""
+    return _owned_station_ids(data_dir) | _restock_buy_bases(data_dir, policy)
+
+
+def plan_faction_consolidation(stored, own_orders, items, cfg, values=None, room=None):
+    """Pure planner: [(item, units)] to move from the desk's personal storage into faction storage here.
+
+    Never an item the desk has a live sell order for here; at most max_kinds_per_pass kinds and max_units_per_pass
+    units, every lot at least min_lot; the station's service goods first, then the most valuable holding. `room`
+    ({item: units}) caps an item at what the station still takes (own station: target minus faction stock); an item
+    absent from `room` is not capped."""
+    cfg = cfg if isinstance(cfg, dict) else {}
+    svc = {str(x) for x in (cfg.get("service_goods") or CONSOLIDATE_SERVICE_GOODS)}
+    max_k = max(0, int(cfg["max_kinds_per_pass"])) if cfg.get("max_kinds_per_pass") is not None else 4
+    max_u = max(0, int(cfg["max_units_per_pass"])) if cfg.get("max_units_per_pass") is not None else 400
+    min_lot = max(1, int(cfg.get("min_lot") or 5))
+    listed = set()
+    for o in own_orders or []:
+        if isinstance(o, dict) and str(o.get("side") or o.get("order_type") or "").lower() == "sell" and int(o.get("remaining") or 0) > 0:
+            listed.add(str(o.get("item_id") or ""))
+    cands = []
+    for iid, q in (stored or {}).items():
+        iid, q = str(iid), int(q or 0)
+        if room is not None and iid in room:
+            q = min(q, max(0, int(room[iid] or 0)))
+        if iid not in items or iid in listed or iid in PROTECTED_ITEMS or q < min_lot:
+            continue
+        cands.append((iid not in svc, -q * float((values or {}).get(iid) or 0.0), iid, q))
+    cands.sort()
+    picks, left = [], max_u
+    for _s, _v, iid, q in cands:
+        if len(picks) >= max_k or left < min_lot:
+            break
+        take = min(q, left)
+        picks.append((iid, take))
+        left -= take
+    return picks
+
+
+def consolidate_to_faction(data_dir, repo_root, pilot, base_id, stored, own_orders, policy, raw, values=None, notes=None, say=None, pause=TICK):
+    """Lane: a desk docked where our faction keeps storage moves the resort's goods it holds HERE out of its personal
+    storage into faction storage (spacemolt_storage deposit, source=storage, target=faction), where the haulers'
+    transfer jobs see them (_pick_hub_upkeep draws on faction storage only). At our own station the move stops at the
+    station's target. One note per deposit; `stored` is decremented in place. Returns the units moved."""
+    cfg = (policy.get("consolidate_to_faction") or {}) if isinstance(policy, dict) else {}
+    if not isinstance(cfg, dict) or not cfg.get("enabled", False) or not stored:
+        return 0
+    if str(base_id) not in _consolidate_bases(data_dir, policy):
+        return 0
+    items = _consolidate_items(repo_root, cfg)
+    room = None
+    if str(base_id) in _owned_station_ids(data_dir):
+        hp = read_json(Path(repo_root) / "game" / "haul-policy.json", {})
+        tg = ((hp.get("hub_upkeep_targets") or {}).get("station") or {}) if isinstance(hp, dict) else {}
+        fac_here = {}
+        emp = read_json(Path(data_dir) / "empire" / "empire.json", {})
+        for r in ((emp.get("faction_storage") or []) if isinstance(emp, dict) else []):
+            if isinstance(r, dict) and str(r.get("base") or "") == str(base_id) and r.get("item"):
+                fac_here[str(r["item"])] = max(fac_here.get(str(r["item"]), 0), int(r.get("units") or 0))
+        room = {str(k): max(0, int(v) - fac_here.get(str(k), 0)) for k, v in tg.items() if isinstance(v, (int, float)) and int(v) > 0}
+    moved = 0
+    for iid, qty in plan_faction_consolidation(stored, own_orders, items, cfg, values=values, room=room):
+        d = raw("deposit", {"item_id": iid, "quantity": int(qty), "source": "storage", "target": "faction"}, group="spacemolt_storage")
+        if pause:
+            time.sleep(pause)
+        if not isinstance(d, dict) or "error" in d:
+            err = str(d.get("error") if isinstance(d, dict) else d)[:60]
+            if notes is not None:
+                notes.append("consolidate err %s: %s" % (iid, err))
+            if say:
+                say("consolidate ERR %d %s @ %s: %s" % (int(qty), iid, base_id, err))
+            break
+        stored[iid] = max(0, int(stored.get(iid) or 0) - int(qty))
+        moved += int(qty)
+        if notes is not None:
+            notes.append("consolidate %d %s -> faction @ %s" % (int(qty), iid, base_id))
+        if say:
+            say("consolidate %d %s self -> faction @ %s" % (int(qty), iid, base_id))
+    return moved
+
+
+# The fuel trickle: the feedstock a lockbox base keeps for it (never pulled out of faction storage for sale).
+FUEL_TRICKLE_KEEP = ("crystallized_biogas",)
+_FUEL_TRICKLE_NEXT = {}     # pilot -> the time before which its desk does not ask the workshop again
+
+
+def fuel_feedstock_kept(policy):
+    """Goods a desk never pulls out of faction storage for sale while the trickle is on: the feedstock of our own
+    fuel cells (craft.fuel_trickle_keep; one unit of crystallized biogas is two cells, which we otherwise buy)."""
+    cfg = (policy.get("craft") or {}) if isinstance(policy, dict) else {}
+    if not isinstance(cfg, dict) or not cfg.get("enabled", False):
+        return set()
+    keep = cfg.get("fuel_trickle_keep")
+    return {str(x) for x in (keep if isinstance(keep, list) else FUEL_TRICKLE_KEEP) if x}
+
+
+def plan_fuel_trickle(stock, fac, base_id, cell_target):
+    """Pure planner of the trickle: (recipe id, runs, output item, output units per run) or None.
+
+    `stock` is the store the inputs come from (the desk's own storage here, or the faction's), `fac` the faction's
+    store here, which holds the meters: fuel recipes only while it has fewer fuel cells than cell_target; at the
+    central depot (Node Beta) repair parts while it is short of them."""
+    have = lambda k: int((stock or {}).get(k) or 0)
+    at = lambda k: int((fac or {}).get(k) or 0)
+    if at("fuel_cell") < int(cell_target):
+        if have("crystallized_biogas") >= 2:
+            return ("biogas_fuel_synthesis", min(20, have("crystallized_biogas")), "fuel_cell", 2)
+        if have("plasma_gas") >= 6 and have("hydrogen_gas") >= 6:
+            return ("crack_plasma_fuel_cells", min(20, have("plasma_gas") // 3, have("hydrogen_gas") // 3), "fuel_cell", 2)
+        if have("liquid_hydrogen") >= 6 and have("steel_plate") >= 3:
+            return ("craft_fuel_cell", min(20, have("liquid_hydrogen") // 2, have("steel_plate")), "fuel_cell", 1)
+        if have("hydrogen_gas") >= 24 and have("steel_plate") >= 3 and have("liquid_hydrogen") < 30:
+            return ("compress_hydrogen_gas", min(10, have("hydrogen_gas") // 8), "liquid_hydrogen", 3)
+    if str(base_id) == "node_beta_industrial_station":
+        if at("circuit_board") < 400 and have("copper_ore") >= 6 and have("silicon_ore") >= 4 and have("energy_crystal") >= 2:
+            return ("fabricate_circuit_boards", min(10, have("copper_ore") // 3, have("silicon_ore") // 2, have("energy_crystal")), "circuit_board", 2)
+        if at("steel_plate") < 2000 and have("iron_ore") >= 25:
+            return ("refine_steel", min(20, have("iron_ore") // 5), "steel_plate", 2)
+    return None
+
+
+def fuel_trickle(raw, body, base_id, stored, policy, say=None, pause=TICK, fleet_fc=0):
+    """Lane: a desk docked at a lockbox base cracks our own gas there into fuel cells for the haulers' bunker and
+    upkeep jobs. ONE craft command does it: the inputs come from the desk's own storage here (source=storage) or,
+    without any there, from faction storage (source=faction), and the cells are laid into faction storage
+    (deliver_to=faction), where the haulers' transfer jobs draw. Nothing is withdrawn first: from 2026-11-26 the
+    lane withdrew the inputs into the hold and then asked for a craft from station storage, which the game refused
+    without a line in any log, and the desk listed the gas in its hold for sale (20 units of biogas a poll at about
+    60 cr, while the fleet bought the two cells each makes at 100 cr apiece). The caller's gate is the desk's right
+    to spend faction stock (_bursar_can_withdraw_faction). Returns (units ordered, seconds to wait before asking
+    again): the time the job takes after an order, craft.fuel_trickle_retry_s after a refusal."""
+    cfg = (policy.get("craft") or {}) if isinstance(policy, dict) else {}
+    retry = float(cfg["fuel_trickle_retry_s"]) if cfg.get("fuel_trickle_retry_s") is not None else 600.0
+    target = int(cfg["fuel_trickle_base_target"]) if cfg.get("fuel_trickle_base_target") is not None else 2000
+    fd = body(raw("view", {"station_id": base_id, "target": "faction"}, group="spacemolt_storage"))
+    fac = {}
+    for r in (fd.get("items") or fd.get("storage") or []):
+        if isinstance(r, dict) and r.get("item_id"):
+            fac[str(r["item_id"])] = fac.get(str(r["item_id"]), 0) + int(r.get("quantity") or 0)
+    plan, src = None, None
+    for name, stock in (("storage", stored or {}), ("faction", fac)):
+        plan = plan_fuel_trickle(stock, fac, base_id, target)
+        if plan:
+            src = name
+            break
+    if not plan:
+        return 0, 120.0
+    rid, runs, out_item, per = plan
+    req = {"recipe_id": rid, "quantity": int(runs) * int(per), "source": src, "deliver_to": "faction"}
+    quote = raw("craft", dict(req, dry_run=True), group="spacemolt")
+    det = body(quote)
+    det = det.get("details") if isinstance(det.get("details"), dict) else det
+    err = str(quote.get("error") or "") if isinstance(quote, dict) else "no answer"
+    if err or det.get("have_inputs", True) is False or det.get("have_credits", True) is False:
+        if say:
+            say("bursar_fuel_trickle skip %s (%s -> faction @ %s): %s" % (rid, src, base_id, (err or str(det.get("message") or "the quote lacks inputs or credits"))[:120]))
+        return 0, retry
+    done = raw("craft", req, group="spacemolt")
+    if pause:
+        time.sleep(pause)
+    if not isinstance(done, dict) or done.get("error"):
+        if say:
+            say("bursar_fuel_trickle ERR %s (%s -> faction @ %s): %s" % (rid, src, base_id, str(done.get("error") if isinstance(done, dict) else done)[:120]))
+        return 0, retry
+    if say:
+        say("bursar_fuel_trickle %dx %s (%s, %s -> faction @ %s, fleet_fc=%d)" % (int(runs) * int(per), out_item, rid, src, base_id, int(fleet_fc or 0)))
+    try:
+        per_run_ticks = float(det.get("effective_time_per_run") or 0.5)
+    except (TypeError, ValueError):
+        per_run_ticks = 0.5
+    return int(runs) * int(per), max(30.0, int(runs) * per_run_ticks * 10.0 + 10.0)
 
 
 CRIT_INFRA_UPKEEP = frozenset(("flex_polymer", "copper_wiring", "steel_plate", "power_cell", "coolant_fluid", "focused_crystal", "trade_authenticator", "catalytic_scrubber_cartridge"))
@@ -2588,7 +2791,11 @@ def main(argv=None):
                         _, sd_b = _call_json("GET", "/accounts/%s" % p_enc, timeout=20)
                         sh_b = ((sd_b.get("state") or {}).get("ship") or {}) if isinstance(sd_b, dict) else {}
                         free_h = max(0, int(sh_b.get("cargo_capacity") or 80) - int(sh_b.get("cargo_used") or 0))
-                        picks = _select_faction_surplus_to_pull(fac_here, book, reserved, free_h, max_kinds=8, catalog_vals=catalog_vals, depot_floors=_central_depot_floors(REPO, base_id), item_sizes=_bursar_item_sizes(DATA))
+                        # The goods the consolidation lane puts into faction storage are never pulled back out for sale.
+                        _cf_cfg = policy.get("consolidate_to_faction") or {}
+                        _no_pull = _consolidate_items(REPO, _cf_cfg) if isinstance(_cf_cfg, dict) and _cf_cfg.get("enabled", False) else set()
+                        _no_pull = set(_no_pull) | fuel_feedstock_kept(policy)   # nor the feedstock of our own fuel cells
+                        picks = _select_faction_surplus_to_pull(fac_here, book, set(reserved) | _no_pull, free_h, max_kinds=8, catalog_vals=catalog_vals, depot_floors=_central_depot_floors(REPO, base_id), item_sizes=_bursar_item_sizes(DATA))
                         for p_iid, p_q in picks:
                             rw = raw("withdraw", {"item_id": p_iid, "quantity": p_q, "target": "faction"}, group="spacemolt_storage")
                             time.sleep(TICK)
@@ -2642,6 +2849,14 @@ def main(argv=None):
                     except Exception:
                         pass
                 orders_resp = own_orders_at()
+                # Consolidation lane: the resort's goods this desk holds here go from its personal storage into faction
+                # storage, where the haulers' transfer jobs see them (never an item it lists here).
+                try:
+                    consolidate_to_faction(DATA, REPO, pilot, base_id, stored, orders_resp, policy, raw,
+                                           values=catalog_vals, notes=notes, say=say)
+                except Exception as _cte:
+                    say("consolidate err: %s: %s" % (type(_cte).__name__, str(_cte)[:100]))
+                    notes.append("consolidate err: %s" % type(_cte).__name__)
                 cr = get_credits()
                 try:
                     policy = load_policy(policy_path)
@@ -2814,7 +3029,8 @@ def main(argv=None):
                             sync_fleet_buys(DATA, pilot, _b_rs, _rows_rs)
                 except Exception:
                     pass
-                # Steady bounded internal fuel-cell trickle (<=15 cells/poll ONLY when faction fuel_cell < 1000) for outpost bunkers
+                # The fuel trickle at lockbox bases: the desk's own strategic stock goes into faction storage, then our own gas
+                # there is cracked into fuel cells while the base holds fewer than craft.fuel_trickle_base_target (fuel_trickle).
                 if (policy.get("craft") or {}).get("enabled", False) and (until - time.time()) > 60 and not stop_requested() and base_id in _bursar_active_lockboxes(DATA) and _bursar_can_withdraw_faction(DATA, pilot):
                     try:
                         _tot_fc = 0
@@ -2840,49 +3056,12 @@ def main(argv=None):
                                 if _strat_i == "fuel_cell":
                                     _tot_fc += _flush_q
                                 _st_fc[_strat_i] = max(0, _self_q - _flush_q)
-                        if _tot_fc < int((policy.get("craft") or {}).get("fuel_trickle_target", 3000)):
-                            _fd_fc = body(raw("view", {"station_id": base_id, "target": "faction"}, group="spacemolt_storage"))
-                            _f_map = {str(_fr["item_id"]): int(_fr.get("quantity") or 0) for _fr in (_fd_fc.get("items") or _fd_fc.get("storage") or []) if isinstance(_fr, dict) and _fr.get("item_id")}
-                            _have_fc = lambda k: int(_st_fc.get(k, 0)) + int(_f_map.get(k, 0))
-                            _fc_plan = None
-                            if _have_fc("crystallized_biogas") >= 2:
-                                _fc_plan = ("biogas_fuel_synthesis", min(20, _have_fc("crystallized_biogas")), [("crystallized_biogas", 1)], "fuel_cell", 2)
-                            elif _have_fc("plasma_gas") >= 6 and _have_fc("hydrogen_gas") >= 6:
-                                _fc_plan = ("crack_plasma_fuel_cells", min(20, _have_fc("plasma_gas") // 3, _have_fc("hydrogen_gas") // 3), [("plasma_gas", 3), ("hydrogen_gas", 3)], "fuel_cell", 2)
-                            elif _have_fc("liquid_hydrogen") >= 6 and _have_fc("steel_plate") >= 3:
-                                _fc_plan = ("craft_fuel_cell", min(20, _have_fc("liquid_hydrogen") // 2, _have_fc("steel_plate")), [("liquid_hydrogen", 2), ("steel_plate", 1)], "fuel_cell", 1)
-                            elif _have_fc("hydrogen_gas") >= 24 and _have_fc("steel_plate") >= 3 and _have_fc("liquid_hydrogen") < 30:
-                                _fc_plan = ("compress_hydrogen_gas", min(10, _have_fc("hydrogen_gas") // 8), [("hydrogen_gas", 8)], "liquid_hydrogen", 3)
-                            # Node Beta Central Depot repair-part auto-crafting (circuit_board < 400 or steel_plate < 2000)
-                            if _fc_plan is None and base_id == "node_beta_industrial_station":
-                                if int(_f_map.get("circuit_board", 0)) < 400 and _have_fc("copper_ore") >= 6 and _have_fc("silicon_ore") >= 4 and _have_fc("energy_crystal") >= 2:
-                                    _cb_r = min(10, _have_fc("copper_ore") // 3, _have_fc("silicon_ore") // 2, _have_fc("energy_crystal"))
-                                    _fc_plan = ("fabricate_circuit_boards", _cb_r, [("copper_ore", 3), ("silicon_ore", 2), ("energy_crystal", 1)], "circuit_board", 2)
-                                elif int(_f_map.get("steel_plate", 0)) < 2000 and _have_fc("iron_ore") >= 25:
-                                    _sp_r = min(20, _have_fc("iron_ore") // 5)
-                                    _fc_plan = ("refine_steel", _sp_r, [("iron_ore", 5)], "steel_plate", 2)
-                            if _fc_plan:
-                                _fr_id, _fr_runs, _fr_ins, _fr_out, _fr_per = _fc_plan
-                                _dry_f = raw("craft", {"recipe_id": _fr_id, "quantity": _fr_runs * _fr_per, "deliver_to": "storage", "dry_run": True}, group="spacemolt")
-                                _derr_f = str(_dry_f.get("error") or "") if isinstance(_dry_f, dict) else ""
-                                if not any(w in _derr_f.lower() for w in ("skill", "facility", "unlock", "unknown recipe", "not found")):
-                                    for _ii_f, _iu_f in _fr_ins:
-                                        _need_f = _iu_f * _fr_runs
-                                        _pull_i = min(max(0, _need_f - int(_st_fc.get(_ii_f, 0))), int(_f_map.get(_ii_f, 0)))
-                                        if _pull_i > 0:
-                                            raw("withdraw", {"item_id": _ii_f, "quantity": _pull_i, "target": "faction"}, group="spacemolt_storage")
-                                            time.sleep(TICK)
-                                    _rc_f = raw("craft", {"recipe_id": _fr_id, "quantity": _fr_runs * _fr_per, "deliver_to": "storage"}, group="spacemolt")
-                                    time.sleep(TICK)
-                                    if isinstance(_rc_f, dict) and not _rc_f.get("error"):
-                                        say("bursar_fuel_trickle %dx %s (%s, fleet_fc=%d)" % (_fr_runs * _fr_per, _fr_out, _fr_id, _tot_fc))
-                                        if _fr_out in ("fuel_cell", "steel_plate", "circuit_board"):
-                                            raw("withdraw", {"item_id": _fr_out, "quantity": _fr_runs * _fr_per, "target": "self"}, group="spacemolt_storage")
-                                            time.sleep(TICK)
-                                            raw("deposit", {"item_id": _fr_out, "quantity": _fr_runs * _fr_per, "target": "faction", "source": "cargo"}, group="spacemolt_storage")
-                                            time.sleep(TICK)
-                    except Exception:
-                        pass
+                        # The trickle itself: ONE craft command, no goods moved first (see fuel_trickle).
+                        if time.time() >= _FUEL_TRICKLE_NEXT.get(pilot, 0.0):
+                            _ft_made, _ft_wait = fuel_trickle(raw, body, base_id, _st_fc, policy, say=say, fleet_fc=_tot_fc)
+                            _FUEL_TRICKLE_NEXT[pilot] = time.time() + _ft_wait
+                    except Exception as _fte:
+                        say("bursar_fuel_trickle err: %s: %s" % (type(_fte).__name__, str(_fte)[:100]))
 
                 # Adaptive zero-fuel Logistics/Supply crafting at Lockbox hubs (open needs + station/outpost deficits -> faction storage!)
                 if (policy.get("craft") or {}).get("enabled", False) and (until - time.time()) > 60 and not stop_requested() and base_id in _bursar_active_lockboxes(DATA) and _bursar_can_withdraw_faction(DATA, pilot):

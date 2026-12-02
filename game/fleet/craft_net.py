@@ -230,10 +230,13 @@ def expand_demand_raw_inputs(world):
         gbid = world.get("global_bid") or {}
         ivals = world.get("item_vals") or {}
         _st_by = world.get("stock_by_item") or {}
+        _never_c = set(str(x) for x in (demand.get("never_commercial") or ()))
         for rec in recipes.values():
             if rec.get("facility_only") or not rec.get("inputs") or not rec.get("outputs"):
                 continue
             out_item, out_q = rec["outputs"][0]
+            if out_item in _never_c:  # the resort's goods are not profitable-discovery targets while it is short
+                continue
             mb, bq = gbid.get(out_item, (0.0, 0))
             if mb < 10.0 or bq < min_bq:
                 continue
@@ -376,6 +379,8 @@ def pick_craft_job(division, base_id, stored_items, credits, world, policy, skip
                         ind_caps[str(iid)] = max(ind_caps.get(str(iid), 0), cap)
 
     comm_targets = set((demand.get("commercial_targets") or {}).keys()) if is_trade else set()
+    # While the resort is short, Trade neither makes for sale nor spends a good of craft-demand never_commercial.
+    never_comm = set(str(x) for x in (demand.get("never_commercial") or ())) if is_trade else set()
     min_margin = float(sub.get("min_margin_pct") or 0.22)
     min_profit = float(sub.get("min_profit_cr") or 150)
     min_bq = int(sub.get("min_bid_qty") or 3)
@@ -390,6 +395,8 @@ def pick_craft_job(division, base_id, stored_items, credits, world, policy, skip
         if is_log and out_item not in ind_targets:
             continue
         if out_item in reserve:  # rule F24: a good an open need takes is never made for sale
+            continue
+        if never_comm and (out_item in never_comm or any(i in never_comm for i, _q in rec["inputs"])):
             continue
         # Trade overproduction & buy-wall cancellation guard:
         # NEVER craft commercial items past min(target_cap, 50% of live external market_guard-verified bid depth)!
