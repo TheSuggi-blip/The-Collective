@@ -37,10 +37,10 @@
   }
  ],
  "measured": {
-  "date": "2026-11-27",
-  "runs": 167,
-  "minutes": 17,
-  "credits_per_run": 240,
-  "cph_per_ship": 790
+  "date": "2026-12-01",
+  "runs": 204,
+  "minutes": 15,
+  "credits_per_run": 200,
+  "cph_per_ship": 620
  }
 }
