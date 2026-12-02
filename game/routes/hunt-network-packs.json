@@ -9,13 +9,13 @@
  "pirates_ok": false,
  "standing": true,
  "measured": {
-  "date": "2026-12-01",
-  "runs": 760,
-  "minutes": 16,
+  "date": "2026-12-02",
+  "runs": 630,
+  "minutes": 17,
   "credits_per_run": -40,
-  "cph_per_ship": -160,
+  "cph_per_ship": -120,
   "hours": 12,
-  "last_run": "2026-12-01T11:29:25Z"
+  "last_run": "2026-12-02T09:07:40Z"
  },
  "requires": {
   "wing_prefix": "1A-"
