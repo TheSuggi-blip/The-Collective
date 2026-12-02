@@ -5,9 +5,9 @@ The haulers fly three routes with three policy files (game/haul-policy.json, -tr
 that take stock out of a base (liquidate_surplus, consolidate_to_trader, internal_supply) keep at an own base what
 `hub_upkeep_targets` names, and at the central depot what `central_depot_targets` names. Until 2026-12-02 the Trade
 file carried its own copy with 7 station goods while the main lane kept, carried in and bought 110: Trade haulers
-took the resort's service goods and menu out again for sale (20 trade authenticators bought for 24,600 cr and sold
-for 19,500 the same morning; 12 more withdrawn 50 minutes after they were bought), and the resort's services died
-again each time. A policy is judged as a run loads it (haul.load_policy: the defaults under the file), so a file
+took the resort's service goods and menu out again (12 trade authenticators bought for the station between 08:18
+and 08:54 UTC were withdrawn by a Trade hauler at 09:08, by the station's own activity record; four Trade haulers
+had picked that lot), and a service fed that way dies again. A policy is judged as a run loads it (haul.load_policy: the defaults under the file), so a file
 that lacks the lists fails too. No game command, no store.
 
 USAGE: python3 -B scripts/tests/test_fleet_haul_policy_family.py
