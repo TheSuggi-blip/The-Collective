@@ -617,7 +617,11 @@ def _refresh_boards_cache(gate_mod, pilot, data_dir, graph, policy):
                     "t": int(now),
                 }
             return bid, None
-        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+        # The poll is bounded to 35 s. Leaving a `with` block of the pool waited for every poll queued (about 150
+        # stations, two at a time, each up to 10 s) while the board lock was held: minutes in which the run heard no
+        # stop. The polls not started by then are dropped (their answers were never used), at most two finish alone.
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=2)
+        try:
             futs = [ex.submit(_poll_one, bid) for bid in scan_list]
             done, _ = concurrent.futures.wait(futs, timeout=35)
             for f in done:
@@ -627,6 +631,8 @@ def _refresh_boards_cache(gate_mod, pilot, data_dir, graph, policy):
                         boards[bid] = bobj
                 except Exception:
                     pass
+        finally:
+            ex.shutdown(wait=False, cancel_futures=True)
         try:
             cache_p.write_text(json.dumps({"updated_at": int(now), "boards": boards}) + "\n", encoding="ascii")
         except OSError:

@@ -43,9 +43,11 @@ Stdlib only. ASCII only.
 
 import atexit
 import fcntl
+import http.client
 import json
 import os
 import re
+import select
 import sys
 import time
 import urllib.error
@@ -55,6 +57,50 @@ import urllib.request
 GATE = os.environ.get("FLEET_GATE", "http://172.30.0.32:7580")
 DATA = os.environ.get("FLEET_DATA_ROOT", "/srv/collective/data")
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+LISTEN_SLICE = 5.0           # seconds a goal waits for the engine's answer before the run asks again whether it was told to stop
+
+
+def listen(sock, seconds):
+    """True when `sock` has something to read within `seconds`: the engine's answer, or the end of the connection."""
+    try:
+        poller = select.poll()
+    except AttributeError:                     # no poll() on this system: select() (descriptors under 1024 only)
+        return bool(select.select([sock], [], [], max(0.0, seconds))[0])
+    poller.register(sock, select.POLLIN | select.POLLPRI | select.POLLERR | select.POLLHUP)
+    return bool(poller.poll(max(0.0, seconds) * 1000.0))
+
+
+class ListeningConnection(http.client.HTTPConnection):
+    """The connection a goal is sent on. The engine answers a goal when the goal has ended, minutes later, and a run
+    that waited in one read heard no stop for all that time (runhost.py tells a run to stop at its next sleep;
+    2026-12-02 about 60 runs a handover were still on the retiring worker when it was killed). This one calls the
+    run's own sleep, time.sleep(0), before it sends and every LISTEN_SLICE seconds while it waits: a run told to
+    stop leaves there (SystemExit) before it starts a new goal or within LISTEN_SLICE seconds of the stop, and urllib
+    closes the connection as the end of the worker would. The engine's goal goes on and the dispatcher gives the
+    ship work when the engine shows it idle. As a process the sleep is the real one and a signal ends the wait as
+    before. A wait past the timeout ends as a read past it did: TimeoutError."""
+
+    def connect(self):
+        time.sleep(0)                          # told to stop: no new goal is sent
+        super().connect()
+
+    def getresponse(self):
+        limit = self.timeout if isinstance(self.timeout, (int, float)) and self.timeout > 0 else None
+        end = None if limit is None else time.monotonic() + limit
+        while self.sock is not None and not listen(self.sock, LISTEN_SLICE if end is None else min(LISTEN_SLICE, max(0.0, end - time.monotonic()))):
+            time.sleep(0)                      # the run's own sleep: told to stop, it raises here
+            if end is not None and time.monotonic() >= end:
+                raise TimeoutError("timed out")
+        return super().getresponse()
+
+
+class ListeningHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(ListeningConnection, req)
+
+
+LISTENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), ListeningHandler())     # the goals' opener
 
 
 def credits_of(account):
@@ -396,7 +442,7 @@ def main():
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(GATE + path, data=data, method=method, headers={"Content-Type": "application/json"} if data else {})
         try:
-            with OPENER.open(request, timeout=timeout) as answer:
+            with (LISTENER if path.endswith("/goal") else OPENER).open(request, timeout=timeout) as answer:     # a goal listens for the stop
                 return answer.status, json.loads(answer.read().decode("utf-8", "replace") or "{}")
         except urllib.error.HTTPError as error:
             try:
@@ -510,16 +556,21 @@ def main():
     sold = {}
     wanted = [(pair.split(":")[0], int(pair.split(":")[1])) for pair in option(args, "--sell-items", "").split(",") if pair.count(":") == 1]
     gift, handed = gift_of(option(args, "--gift", "")), None       # r22: a mine route's `gift`, the hand-over instead of the sale
-    if stopped:
-        pass                                             # whoever stopped the run wants the ship now
-    elif gift and target == "self" and "loop not started" not in notes and not os.path.exists(os.path.join(DATA, "fleet", "STOP")) \
-            and strict_classes():                        # r22: with data/fleet/strict-classes-on the goods go to a pilot of ours, nothing is sold
-        handed = give_at_station(call, say, quoted, pilot, station, gift, notes, route_id)
-        print(handed["line"] if handed else "RESULT gift %s at %s: not docked, nothing given" % (pilot, station[2]), flush=True)
-    elif wanted and "loop not started" not in notes and not os.path.exists(os.path.join(DATA, "fleet", "STOP")):
-        sold = sell_at_station(call, say, quoted, station, wanted, notes, target)
-    elif "loop not started" not in notes and not os.path.exists(os.path.join(DATA, "fleet", "STOP")):
-        store_last_load(call, say, quoted, station, notes, target)  # a partial load left aboard closes every empty_hold route
+    try:
+        if stopped:
+            pass                                         # whoever stopped the run wants the ship now
+        elif gift and target == "self" and "loop not started" not in notes and not os.path.exists(os.path.join(DATA, "fleet", "STOP")) \
+                and strict_classes():                    # r22: with data/fleet/strict-classes-on the goods go to a pilot of ours, nothing is sold
+            handed = give_at_station(call, say, quoted, pilot, station, gift, notes, route_id)
+            print(handed["line"] if handed else "RESULT gift %s at %s: not docked, nothing given" % (pilot, station[2]), flush=True)
+        elif wanted and "loop not started" not in notes and not os.path.exists(os.path.join(DATA, "fleet", "STOP")):
+            sold = sell_at_station(call, say, quoted, station, wanted, notes, target)
+        elif "loop not started" not in notes and not os.path.exists(os.path.join(DATA, "fleet", "STOP")):
+            store_last_load(call, say, quoted, station, notes, target)  # a partial load left aboard closes every empty_hold route
+    except SystemExit as leave:                          # told to stop on the way to the station (its dock goal listens): the row is still written
+        stopped = leave.code if isinstance(leave.code, str) and leave.code else "stopped"
+        notes.append(stopped)
+        say("told to stop (%s) on the way to the station: the row is written; the engine's goal goes on" % stopped)
     credits_after, ore_after = numbers()
     took = (time.time() - started) / 60
     if credits_before is None or credits_after is None:

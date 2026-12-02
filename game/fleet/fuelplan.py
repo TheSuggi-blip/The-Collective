@@ -205,9 +205,9 @@ def cheap_public_fuel_depots(data, max_price=3, min_fuel=1500):
 
     Verified means the station's telemetry lists the service `refuel`: the price and the tank are its owner's
     settings and stay on show while the service itself is down (a struggling station drops services). On
-    2026-12-02 two such stations, 1 and 2 cr/u with full tanks and no refuel service, drew eleven scouts that
-    arrived low, took on nothing and asked again every minute (186 of 650 census runs in an hour). A station
-    whose services were never read is not verified either.
+    2026-12-02 two such stations, 1 and 2 cr/u with full tanks and no refuel service, drew eight scouts that
+    arrived low, took on nothing and asked again every minute (182 of the 186 census runs not flown in an
+    hour). A station whose services were never read is not verified either.
     """
     out = {}
     if not data:

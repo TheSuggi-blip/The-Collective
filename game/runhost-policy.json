@@ -1,0 +1,35 @@
+{
+ "about": "Worker pools of game/fleet/runhost.py: each pool is a worker process of its own for the route kinds it names (the kind is the first word of the order, as in data/fleet/hosting.json). \"pools\": [] is the one worker of before. The parent reads this file at start and again when it changes: a pool added starts at once, a pool taken out retires (its runs end; the default worker takes its kinds at once). Canary: {\"name\": \"haul\", \"kinds\": [\"haul\"], \"max_runs\": 160, \"max_rss_mb\": 700}; a pool may also set \"switch_ms\" (the interpreter switch interval, an experiment). \"default\": {\"max_rss_mb\": N} and \"total_rss_mb\": N set the default worker and the cap on all workers together.",
+ "note": "2026-12-02 12:00 UTC (Trinity): three pools on. Measured in the one worker: 1.53 cores at 449 runs (hunt_net 0.95, bursar 0.48) and 1.87 cores at 447 runs fourteen minutes after a fresh start (haul 0.70, bursar 0.43, hunt_net 0.41), with one interpreter lock for all of it: a world that loads in seconds alone took 350 to 630 s, haul runs waited a median 1,218 s for their first decision, and from 10:40 to 11:30 UTC almost no run started. Each pool is a process with a lock of its own. Back to one worker: \"pools\": [] (read live by the parent, no restart; the pools' runs end, the default worker takes their kinds at once). Read data/fleet/host/pools/<name>/state.json beside host/state.json.",
+ "pools": [
+  {
+   "name": "hunt",
+   "kinds": [
+    "hunt_net",
+    "hunt",
+    "guard"
+   ],
+   "max_runs": 260,
+   "max_rss_mb": 1600
+  },
+  {
+   "name": "haul",
+   "kinds": [
+    "haul"
+   ],
+   "max_runs": 200,
+   "max_rss_mb": 1400
+  },
+  {
+   "name": "desk",
+   "kinds": [
+    "bursar"
+   ],
+   "max_runs": 140,
+   "max_rss_mb": 1000
+  }
+ ],
+ "default": {
+  "max_rss_mb": 2400
+ }
+}

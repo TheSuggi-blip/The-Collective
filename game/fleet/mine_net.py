@@ -21,21 +21,72 @@ USAGE:
 Stdlib only. ASCII only.
 """
 import fcntl
+import http.client
 import json
 import os
 import re
+import select
 import signal
 import sqlite3
 import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from collections import deque
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]          # game/
 REPO = ROOT.parent
 DATA = Path(os.environ.get("FLEET_DATA_ROOT") or "/srv/collective/data")
+GATE = os.environ.get("FLEET_GATE", "http://172.30.0.32:7580")
+
+LISTEN_SLICE = 5.0           # seconds a goal waits for the engine's answer before the run asks again whether it was told to stop
+
+
+def listen(sock, seconds):
+    """True when `sock` has something to read within `seconds`: the engine's answer, or the end of the connection."""
+    try:
+        poller = select.poll()
+    except AttributeError:                     # no poll() on this system: select() (descriptors under 1024 only)
+        return bool(select.select([sock], [], [], max(0.0, seconds))[0])
+    poller.register(sock, select.POLLIN | select.POLLPRI | select.POLLERR | select.POLLHUP)
+    return bool(poller.poll(max(0.0, seconds) * 1000.0))
+
+
+class ListeningConnection(http.client.HTTPConnection):
+    """The connection a goal is sent on. The engine answers a goal when the goal has ended, minutes later, and a run
+    that waited in one read heard no stop for all that time (runhost.py tells a run to stop at its next sleep;
+    2026-12-02 about 60 runs a handover were still on the retiring worker when it was killed). This one calls the
+    run's own sleep, time.sleep(0), before it sends and every LISTEN_SLICE seconds while it waits: a run told to
+    stop leaves there (SystemExit) before it starts a new goal or within LISTEN_SLICE seconds of the stop, and urllib
+    closes the connection as the end of the worker would. The engine's goal goes on and the dispatcher gives the
+    ship work when the engine shows it idle. As a process the sleep is the real one and a signal ends the wait as
+    before. A wait past the timeout ends as a read past it did: TimeoutError."""
+
+    def connect(self):
+        time.sleep(0)                          # told to stop: no new goal is sent
+        super().connect()
+
+    def getresponse(self):
+        limit = self.timeout if isinstance(self.timeout, (int, float)) and self.timeout > 0 else None
+        end = None if limit is None else time.monotonic() + limit
+        while self.sock is not None and not listen(self.sock, LISTEN_SLICE if end is None else min(LISTEN_SLICE, max(0.0, end - time.monotonic()))):
+            time.sleep(0)                      # the run's own sleep: told to stop, it raises here
+            if end is not None and time.monotonic() >= end:
+                raise TimeoutError("timed out")
+        return super().getresponse()
+
+
+class ListeningHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(ListeningConnection, req)
+
+
+LISTENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), ListeningHandler())     # the goals' opener
+
 DEFAULT_POLICY_PATH = REPO / "game" / "mine-policy.json"
 
 DEFAULT_POLICY = {
@@ -1232,6 +1283,34 @@ def _heartbeat(order_path, every=60):
     return stop_ev
 
 
+def relocate(pilot, reloc, timeout=420):
+    """Send the pilot to the hub `reloc` (prepare-at-station there, refuel) and wait for the engine's answer: (status,
+    text). The wait listens for the stop (LISTENER): until 2026-12-02 it was gate.call's one read of up to 420 s,
+    in which a retiring worker's stop was not heard. An error other than the engine's own answer is raised, as
+    gate.call raised it."""
+    body = {"type": "prepare-at-station", "options": {"systemId": reloc["system"], "poiId": reloc["poi"], "baseId": reloc["base"], "refuel": True}}
+    req = urllib.request.Request(GATE + "/accounts/%s/goal" % urllib.parse.quote(pilot, safe=""), data=json.dumps(body).encode("utf-8"),
+                                 method="POST", headers={"Content-Type": "application/json"})
+    try:
+        with LISTENER.open(req, timeout=timeout) as resp:
+            return resp.status, resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as err:
+        return err.code, err.read().decode("utf-8", "replace")
+
+
+def tail_lines(path, count=40, limit=262144):
+    """The last `count` whole lines of a text file, read from its last `limit` bytes only. runs.jsonl held 107 MB on
+    2026-12-02: read whole at every mining run's end it cost 0.7 s and about 250 MB, four at once 2.5 s and 408 MB
+    (measured in the unit), and a retiring worker ends its mining runs together."""
+    with open(path, "rb") as handle:
+        size = handle.seek(0, 2)
+        handle.seek(max(0, size - limit))
+        lines = handle.read().decode("utf-8", "replace").splitlines()
+    if size > limit and lines:
+        lines = lines[1:]                          # the first line is cut
+    return lines[-count:]
+
+
 NO_BELT_NOTE = "no belt matched policy/tools: not reached"
 
 
@@ -1306,15 +1385,7 @@ def main(argv=None):
                         utc_now(), pilot, reloc["system"], reloc["hops"], reloc["belts"], reloc["top_resource"], reloc["score"]
                     ), flush=True)
                     try:
-                        import gate as _g_rel, urllib.parse as _up_rel
-                        _g_rel.call(
-                            "POST",
-                            "/accounts/%s/goal" % _up_rel.quote(pilot, safe=""),
-                            {"type": "prepare-at-station", "options": {
-                                "systemId": reloc["system"], "poiId": reloc["poi"], "baseId": reloc["base"], "refuel": True,
-                            }},
-                            timeout=420,
-                        )
+                        relocate(pilot, reloc, timeout=420)      # listens: a run told to stop leaves here (SystemExit), the goal goes on
                         return 0
                     except Exception as _re:
                         print("%s %s mine_net: relocate err: %s" % (utc_now(), pilot, str(_re)[:80]), flush=True)
@@ -1349,10 +1420,13 @@ def main(argv=None):
             cmd += ["--gift", json.dumps({"to": "trader", "items": [chosen["resource"]], "source": "both"})]
 
         import runhost as _rh
+        inner_stopped = []                       # mine.py's line when it was told to stop: the stop is spent there
         def _on_mine_line(line):
             nonlocal floor_hit
             if "field floor reached:" in line:
                 floor_hit = True
+            elif "told to stop (" in line:
+                inner_stopped.append(line)
         # Pre-run instant drain: if miner is ALREADY docked at any Lockbox hub, drain legacy personal storage immediately!
         if policy.get("auto_drain_personal_to_lockbox", True) and (_lockboxes or _owned_outposts):
             try:
@@ -1409,8 +1483,9 @@ def main(argv=None):
             env_extra={"FLEET_MEMBER": os.environ.get("FLEET_MEMBER") or "dispatch", "FLEET_HOLD": os.environ.get("FLEET_HOLD") or ("mine_net " + route_id)},
             on_line=_on_mine_line, caller_stdout=sys.stdout, caller_sleep=time.sleep,
         ) or 0
-        # Auto-drain trapped legacy personal locker ore at this Lockbox hub into shared Faction Lockbox
-        if policy.get("auto_drain_personal_to_lockbox", True) and (_dest_base in _lockboxes or _dest_base in _owned_outposts):
+        # Auto-drain trapped legacy personal locker ore at this Lockbox hub into shared Faction Lockbox; never after a
+        # stop (mine.py's rule: whoever stopped the run wants the ship now; its sleeps no longer hear a second stop)
+        if not inner_stopped and policy.get("auto_drain_personal_to_lockbox", True) and (_dest_base in _lockboxes or _dest_base in _owned_outposts):
             try:
                 import gate as _g_dr, urllib.parse as _up_dr
                 def _jraw(_raw_out):
@@ -1484,7 +1559,7 @@ def main(argv=None):
             try:
                 _rj = DATA / "routes" / "runs.jsonl"
                 if _rj.is_file():
-                    for _ln in reversed(_rj.read_text(encoding="utf-8", errors="replace").splitlines()[-40:]):
+                    for _ln in reversed(tail_lines(_rj, 40)):
                         if ('"pilot":"' + pilot + '"') in _ln or ('"pilot": "' + pilot + '"') in _ln:
                             _row = json.loads(_ln)
                             if _row.get("route") == route_id and int(_row.get("ore") or 0) == 0:

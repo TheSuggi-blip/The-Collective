@@ -13,6 +13,15 @@ WHAT: a runner (mine.py, route_run.py, hunt.py, census.py, guard.py) waits most 
         data/fleet/host/drain                  touch it to let the runs in flight end, take no new one, and
                                                start fresh; meanwhile the dispatcher starts processes
       Which kinds of run are hosted is the dispatcher's: data/fleet/hosting.json (see dispatch.py).
+      Worker pools (game/runhost-policy.json, read by the parent at start and again when the file changes; no file or
+      "pools": [] is the one worker of before, word for word): each pool is a worker process of its own for the route
+      kinds it names, so planners of different kinds no longer share one interpreter lock or one heap:
+        {"pools": [{"name": "haul", "kinds": ["haul"], "max_runs": 160, "max_rss_mb": 700}],
+         "default": {"max_rss_mb": 2400}, "total_rss_mb": 3800}       (a pool may set "switch_ms": an experiment)
+        data/fleet/host/pools/<pool>/state.json   a pool worker's state (with its kinds); its handover.json, drain
+      inbox/, running/ and stop/ stay shared: a job is claimed by a rename, a stop file is read by every worker and
+      acted on by the one that flies the run. The default worker takes every job but those of a kind whose pool
+      worker is alive and accepting, so a pool that is down, resting or full never strands its kinds.
 RULES:
   - A run sees what a process of its own would see: its arguments, its log (data/routes/logs/<pilot>.log),
     its own exit list (atexit), its own sys.excepthook, its own environment and a number of its own for
@@ -122,12 +131,19 @@ def write_json(path, value):
 
 # ---- the dispatcher's side ----
 
-def accepting(data, now=None):
-    """True while a host is alive and takes runs: its state file is younger than ALIVE seconds and says so."""
+def accepting(data, now=None, kind=None):
+    """True while a host is alive and takes runs: its state file is younger than ALIVE seconds and says so. With
+    `kind`: also True while the live pool worker of that kind takes runs (the default worker may be full)."""
     state = read_json(folder(data) / "state.json", {})
     at = state.get("at") if isinstance(state, dict) else None
     now = time.time() if now is None else now
-    return bool(isinstance(at, (int, float)) and -ALIVE <= now - at <= ALIVE and state.get("accepting"))
+    if isinstance(at, (int, float)) and -ALIVE <= now - at <= ALIVE and state.get("accepting"):
+        return True
+    if kind:
+        for pstate in pool_states(data, now).values():
+            if pstate.get("accepting") and kind in (pstate.get("kinds") or []):
+                return True
+    return False
 
 
 def _pid_alive(pid):
@@ -152,14 +168,17 @@ def _proc_rss_mb(pid):
         return 0
 
 
-def retiring_runs(data):
-    """Runs still flying in retiring worker generations during a drain-free handover."""
+def retiring_runs(data, pool=None):
+    """Runs still flying in retiring worker generations during a drain-free handover (of one pool's generations
+    when `pool` is given: '' the default worker's, a retiring file without a pool is the default worker's)."""
     home, total = folder(data), 0
     if not home.is_dir():
         return 0
     for path in sorted(home.glob("retiring.*.json")):
         info = read_json(path, {})
         if not isinstance(info, dict):
+            continue
+        if pool is not None and str(info.get("pool") or "") != pool:
             continue
         pid = info.get("pid")
         if _pid_alive(pid):
@@ -168,9 +187,105 @@ def retiring_runs(data):
 
 
 def load(data):
-    """Runs the host flies or is about to: active + retiring workers and those waiting in inbox."""
+    """Runs the host flies or is about to: active + retiring workers (every pool's too) and those waiting in inbox."""
     state = read_json(folder(data) / "state.json", {})
-    return int((state.get("runs") if isinstance(state, dict) else 0) or 0) + retiring_runs(data) + waiting(data)
+    pools = sum(int(st.get("runs") or 0) for st in pool_states(data).values())
+    return int((state.get("runs") if isinstance(state, dict) else 0) or 0) + pools + retiring_runs(data) + waiting(data)
+
+
+# ---- worker pools (game/runhost-policy.json; without pools the host is the one worker it always was) ----
+
+POOL_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,23}$")
+KIND = re.compile(r"^[a-z][a-z0-9_]*$")
+POOL_FAILS = 3               # a pool worker that ended this often within POOL_FAIL_WINDOW rests POOL_REST seconds
+POOL_FAIL_WINDOW = 300
+POOL_REST = 600
+
+
+def policy_path(fleet):
+    """The pools' policy: FLEET_HOST_POLICY, else game/runhost-policy.json beside the fleet folder."""
+    return Path(os.environ.get("FLEET_HOST_POLICY") or (Path(fleet).resolve().parent / "runhost-policy.json"))
+
+
+def read_policy(path):
+    """{"pools": [{name, kinds, max_runs, max_rss_mb, switch_ms}], "default": {max_runs, max_rss_mb, switch_ms}, "total_rss_mb": N or None,
+    "errors": [...]} from the policy file. No file, an unreadable one or an empty "pools": no pool, the one worker of
+    before. A pool with a bad name, no kind or a kind another pool already has is left out and named in errors."""
+    out = {"pools": [], "default": {}, "total_rss_mb": None, "errors": []}
+    raw = read_json(path, None)
+    if raw is None:
+        return out
+    if not isinstance(raw, dict):
+        out["errors"].append("the policy is no JSON object: no pool")
+        return out
+
+    def cap(value, what, errors):
+        if value is None:
+            return None
+        if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+            return value
+        errors.append("%s must be a whole number above 0" % what)
+        return None
+
+    def interval(value, errors):
+        if value is None:
+            return None
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and 0.05 <= value <= 20:
+            return float(value)
+        errors.append("switch_ms must be a number of milliseconds from 0.05 to 20")
+        return None
+    taken = {}
+    for n, spec in enumerate(raw.get("pools") or []):
+        name = spec.get("name") if isinstance(spec, dict) else None
+        if not isinstance(name, str) or not POOL_NAME.match(name):
+            out["errors"].append("pool %d: a name of 1-24 small letters, digits, '-' or '_' is needed: left out" % (n + 1))
+            continue
+        kinds = spec.get("kinds")
+        if not isinstance(kinds, list) or not kinds or not all(isinstance(k, str) and KIND.match(k) for k in kinds):
+            out["errors"].append("pool %s: `kinds` must be a list of route kinds (haul, hunt_net, ...): left out" % name)
+            continue
+        twice = sorted(k for k in kinds if k in taken)
+        if twice or name in [p["name"] for p in out["pools"]]:
+            out["errors"].append("pool %s: %s: left out" % (name, ("kind %s is pool %s's already" % (twice[0], taken[twice[0]])) if twice else "a second pool of that name"))
+            continue
+        errors = []
+        entry = {"name": name, "kinds": sorted(set(kinds)), "max_runs": cap(spec.get("max_runs"), "max_runs", errors),
+                 "max_rss_mb": cap(spec.get("max_rss_mb"), "max_rss_mb", errors), "switch_ms": interval(spec.get("switch_ms"), errors)}
+        out["errors"] += ["pool %s: %s" % (name, e) for e in errors]
+        out["pools"].append(entry)
+        for k in entry["kinds"]:
+            taken[k] = name
+    default = raw.get("default") if isinstance(raw.get("default"), dict) else {}
+    errors = []
+    out["default"] = {"max_runs": cap(default.get("max_runs"), "max_runs", errors), "max_rss_mb": cap(default.get("max_rss_mb"), "max_rss_mb", errors),
+                      "switch_ms": interval(default.get("switch_ms"), errors)}
+    out["total_rss_mb"] = cap(raw.get("total_rss_mb"), "total_rss_mb", errors)
+    out["errors"] += ["default: %s" % e for e in errors]
+    return out
+
+
+def job_kind(job):
+    """The route kind of a job: the first word of its `what` (`haul haul-network`, `census <system>`)."""
+    return str(job.get("what") or "").split(" ", 1)[0] if isinstance(job, dict) else ""
+
+
+def pool_folder(data, name):
+    return folder(data) / "pools" / name
+
+
+def pool_states(data, now=None):
+    """{pool: its state} of the pool workers alive now (a state file younger than ALIVE seconds); {} without pools."""
+    base = folder(data) / "pools"
+    if not base.is_dir():
+        return {}
+    now = time.time() if now is None else now
+    out = {}
+    for path in sorted(base.glob("*/state.json")):
+        state = read_json(path, None)
+        at = state.get("at") if isinstance(state, dict) else None
+        if isinstance(at, (int, float)) and -ALIVE <= now - at <= ALIVE:
+            out[path.parent.name] = state
+    return out
 
 
 def waiting(data):
@@ -407,7 +522,7 @@ def rss_mb():
 
 
 class Host:
-    def __init__(self, fleet, data, say=print, max_runs=MAX_RUNS, max_rss_mb=MAX_RSS_MB, managed=False, debounce=None):
+    def __init__(self, fleet, data, say=print, max_runs=MAX_RUNS, max_rss_mb=MAX_RSS_MB, managed=False, debounce=None, pool="", kinds=None):
         self.fleet, self.data, self.say = Path(os.path.realpath(fleet)), data, say
         self.max_runs, self.max_rss_mb = max_runs, max_rss_mb
         self.managed = bool(managed)
@@ -418,6 +533,13 @@ class Host:
         self.folder = folder(data)
         for part in ("inbox", "running", "stop"):
             (self.folder / part).mkdir(parents=True, exist_ok=True)
+        # A pool worker takes the jobs of its kinds only and keeps its state, handover request and drain file in
+        # host/pools/<pool>/; inbox, running and stop stay shared. The default worker ('') takes every other job,
+        # and a pool's kinds too while that pool has no live state file (down, resting, or not configured).
+        self.pool, self.kinds = str(pool or ""), (frozenset(kinds) if kinds else frozenset())
+        self.home = pool_folder(data, self.pool) if self.pool else self.folder
+        if self.pool:
+            self.home.mkdir(parents=True, exist_ok=True)
         (Path(data) / "routes" / "logs").mkdir(parents=True, exist_ok=True)
         if str(self.fleet) not in sys.path:
             sys.path.insert(0, str(self.fleet))          # a runner's `import division` finds it; a run's own sys.path is a copy
@@ -506,8 +628,18 @@ class Host:
     # -- one look --
 
     def recover(self, skip_live=False):
-        """Free the pilots of the runs a dead host left in `running/`; returns one line per run."""
+        """Free the pilots of the runs a dead host left in `running/`; returns one line per run. A job a dead worker had
+        claimed (taking.<pid>.<job>) but not started goes back to the inbox (the dispatcher's take_back sees it)."""
         lines = []
+        for path in sorted(self.folder.glob("taking.*.json")):
+            parts = path.name.split(".", 2)
+            pid = int(parts[1]) if len(parts) == 3 and parts[1].isdigit() else None
+            if pid is not None and pid != os.getpid() and _pid_alive(pid):
+                continue
+            try:
+                os.rename(path, self.folder / "inbox" / parts[2])
+            except (OSError, IndexError):
+                pass
         for path in sorted((self.folder / "running").glob("*.json")):
             job = read_json(path, {})
             if skip_live and isinstance(job, dict):
@@ -538,25 +670,33 @@ class Host:
             pass
 
     def take(self, path):
-        """One job of the inbox: flown, or refused and removed."""
+        """One job of the inbox: flown, or refused and removed. The job is first claimed by a rename (as the
+        dispatcher's take_back takes one): of two workers, or a worker and take_back, whoever renames first has it."""
+        name = path.name
+        claimed = self.folder / ("taking.%d.%s" % (os.getpid(), name))
+        try:
+            os.rename(path, claimed)
+        except OSError:
+            return None                                  # another worker, or the dispatcher, took it first
+        path = claimed
         job = read_json(path, None)
         if not isinstance(job, dict):
             return self.refuse({}, path, "the job file is no JSON object")
         pilot, script = str(job.get("pilot") or ""), str(job.get("script") or "")
-        if not pilot or "/" in pilot or pilot in (".", "..") or job_file(pilot) != path.name:
+        if not pilot or "/" in pilot or pilot in (".", "..") or job_file(pilot) != name:
             return self.refuse(job, path, "the job names no pilot of its file")
         if not SCRIPT.match(script) or not (self.fleet / script).is_file():
             return self.refuse(job, path, "`%s` is no script of the fleet folder" % script)
-        run_marker = self.folder / "running" / path.name
-        if path.name in self.runs:
-            self.runs[path.name][1].set()                # that run kept its order file stale for the dispatcher to give new work: it is stuck
+        run_marker = self.folder / "running" / name
+        if name in self.runs:
+            self.runs[name][1].set()                     # that run kept its order file stale for the dispatcher to give new work: it is stuck
             return self.refuse(job, path, "the pilot's last run has not ended; it is told to stop")
         if run_marker.exists() and self._running_elsewhere(run_marker):
             try:
                 (self.folder / "stop" / pilot).write_text("", encoding="ascii")
             except OSError:
                 pass
-            return self.refuse(job, path, "the pilot's last run has not ended in a retiring host; it is told to stop")
+            return self.refuse(job, path, "the pilot's last run has not ended in another worker; it is told to stop")
         if not self.order_names(job):
             return self.refuse(job, path, "the pilot's order file does not name this work")
         try:
@@ -565,16 +705,34 @@ class Host:
             return self.refuse(job, path, "%s does not compile: %s" % (script, " ".join(str(error).split())[:120]))
         job["since"] = stamp()
         job["pid"] = os.getpid()
+        if self.pool:
+            job["pool"] = self.pool
         try:
-            write_json(self.folder / "running" / path.name, job)
+            write_json(self.folder / "running" / name, job)
             path.unlink()
         except OSError as error:
             return self.refuse(job, path, "the job could not be moved: %s" % error)
         stop = Stop()
-        thread = threading.Thread(target=self.fly, args=(job, path.name, code, stop), name="run " + pilot, daemon=True)
-        self.runs[path.name] = (thread, stop, job)
+        thread = threading.Thread(target=self.fly, args=(job, name, code, stop), name="run " + pilot, daemon=True)
+        self.runs[name] = (thread, stop, job)
         self.flown += 1
         thread.start()
+
+    def wants(self, path, pooled):
+        """True when this worker takes the job of `path`: a pool worker the jobs of its kinds; the default worker every
+        job but those of a kind whose pool worker is alive and accepting (`pooled`: those kinds now)."""
+        if not self.pool and not pooled:
+            return True                                  # no pool: the one worker of before takes every job
+        kind = job_kind(read_json(path, None))
+        return (kind in self.kinds) if self.pool else (kind not in pooled)
+
+    def pooled_kinds(self, now):
+        """The kinds the live, accepting pool workers take now (the default worker leaves those jobs to them)."""
+        out = set()
+        for name, state in pool_states(self.data, now).items():
+            if name != self.pool and state.get("accepting") and isinstance(state.get("kinds"), list):
+                out.update(str(k) for k in state["kinds"])
+        return out
 
     def _retire_path(self):
         return self.folder / ("retiring.%d.json" % os.getpid())
@@ -583,7 +741,7 @@ class Host:
         if len(self.runs) == self.retire_wrote[0] and 0 <= now - self.retire_wrote[1] < 5:
             return
         try:
-            write_json(self._retire_path(), {"pid": os.getpid(), "runs": len(self.runs), "memory_mb": rss_mb(),
+            write_json(self._retire_path(), {"pid": os.getpid(), "runs": len(self.runs), "memory_mb": rss_mb(), "pool": self.pool,
                                              "reason": self.draining, "at": now, "updated_at": stamp(now)})
             self.retire_wrote = (len(self.runs), now)
         except OSError:
@@ -634,6 +792,11 @@ class Host:
                     self.retired_at = now
                     if self.draining.startswith("memory above") and self.leave_after:
                         self.leave_after = min(self.leave_after, float(MEMORY_LEAVE_AFTER))
+                    if self.pool and read_json(self.home / "state.json", {}).get("pid") == os.getpid():
+                        try:
+                            (self.home / "state.json").unlink()      # a pool that leaves: the default takes its kinds at once
+                        except OSError:
+                            pass
                     self.say("retiring for drain-free handover (%s): %d run(s) finish cleanly while replacement accepts" % (self.draining, len(self.runs)))
                 else:
                     self.say("draining (%s): %d run(s) in flight end first, no new run is taken" % (self.draining, len(self.runs)))
@@ -642,16 +805,16 @@ class Host:
                 found = self.changed(now)
                 if found:
                     want = "%s changed on disk" % found
-                elif (self.folder / "drain").exists():
+                elif (self.home / "drain").exists():
                     want = "the drain file"
                 elif self.max_rss_mb and rss_mb() > self.max_rss_mb:
                     want = "memory above %d MB" % self.max_rss_mb
                 if want:
                     if self.managed:
-                        if not self.handover_requested or not (self.folder / "handover.json").exists():
+                        if not self.handover_requested or not (self.home / "handover.json").exists():
                             self.handover_requested = want
                             try:
-                                write_json(self.folder / "handover.json", {"pid": os.getpid(), "reason": want, "at": now})
+                                write_json(self.home / "handover.json", {"pid": os.getpid(), "reason": want, "at": now})
                             except OSError:
                                 pass
                             self.say("requesting drain-free handover (%s): continuing to accept until replacement is confirmed" % want)
@@ -667,7 +830,7 @@ class Host:
                 self.say("retired worker ended cleanly: %s" % self.draining)
                 return False
             try:
-                (self.folder / "drain").unlink()
+                (self.home / "drain").unlink()
             except OSError:
                 pass
             self.write_state(now, False)
@@ -685,12 +848,14 @@ class Host:
             self._write_retiring(now)
             return True
         if not self.draining:
-            used_other = retiring_runs(self.data) if self.managed else 0
+            used_other = retiring_runs(self.data, self.pool) if self.managed else 0
+            pooled = self.pooled_kinds(now) if not self.pool else set()
             for path in sorted((self.folder / "inbox").glob("*.json")):
                 if len(self.runs) + used_other >= self.max_runs:
                     break
-                self.take(path)
-        used_other = retiring_runs(self.data) if self.managed else 0
+                if self.wants(path, pooled):
+                    self.take(path)
+        used_other = retiring_runs(self.data, self.pool) if self.managed else 0
         self.write_state(now, not self.draining and (len(self.runs) + used_other) < self.max_runs)
         return True
 
@@ -702,6 +867,8 @@ class Host:
                  "threads": threading.active_count()}
         if self.tuned:
             state["tuned"] = dict(self.tuned)
+        if self.pool:
+            state.update(pool=self.pool, kinds=sorted(self.kinds), max_runs=self.max_runs, max_rss_mb=self.max_rss_mb)
         cache = sys.modules.get("worldcache")
         if cache is not None and hasattr(cache, "stats"):
             try:
@@ -709,7 +876,7 @@ class Host:
             except Exception:
                 pass
         try:
-            write_json(self.folder / "state.json", state)
+            write_json(self.home / "state.json", state)
             self.wrote = (accepting_now, len(self.runs), now)
         except OSError:
             pass
@@ -780,9 +947,13 @@ class Host:
 
 def _run_worker(args, say):
     tuned = tune_worker()                         # before the first run thread exists
+    pool = str(getattr(args, "pool", "") or "")
+    kinds = [k for k in str(getattr(args, "kinds", "") or "").split(",") if k]
     host = Host(args.fleet, args.data, say=say, max_runs=int(os.environ.get("FLEET_HOST_MAX_RUNS") or MAX_RUNS),
-                max_rss_mb=int(os.environ.get("FLEET_HOST_MAX_MB") or MAX_RSS_MB), managed=True)
+                max_rss_mb=int(os.environ.get("FLEET_HOST_MAX_MB") or MAX_RSS_MB), managed=True, pool=pool, kinds=kinds)
     host.tuned = tuned
+    if pool:
+        say("pool %s: worker %d takes %s" % (pool, os.getpid(), ", ".join(sorted(kinds))))
     for line in host.recover(skip_live=True):
         say(line)
     leaving = []
@@ -813,6 +984,32 @@ def _file_sig(path):
         return None
 
 
+def worker_command(args, spec=None):
+    """(argv, env) of one worker process: the default worker's is the command of before, word for word; a pool's adds
+    --pool and --kinds, and its caps (or the default's caps from the policy) ride in FLEET_HOST_MAX_RUNS / _MAX_MB."""
+    script = os.path.realpath(__file__)
+    cmd = [sys.executable, "-I", "-B", script, "--worker", "--fleet", args.fleet, "--data", args.data]
+    env = dict(os.environ)
+    spec = spec or {}
+    if spec.get("name"):
+        cmd += ["--pool", spec["name"], "--kinds", ",".join(spec["kinds"])]
+    if spec.get("max_runs"):
+        env["FLEET_HOST_MAX_RUNS"] = str(spec["max_runs"])
+    if spec.get("max_rss_mb"):
+        env["FLEET_HOST_MAX_MB"] = str(spec["max_rss_mb"])
+    if spec.get("switch_ms"):
+        env["FLEET_HOST_SWITCH_MS"] = str(spec["switch_ms"])     # an experiment per pool: the interpreter's switch interval
+    return cmd, env
+
+
+def wanted_slots(policy):
+    """{slot: spec} the parent keeps running: '' the default worker (with the policy's default caps), then each pool."""
+    out = {"": dict(policy.get("default") or {}, name="")}
+    for spec in policy.get("pools") or []:
+        out[spec["name"]] = dict(spec)
+    return out
+
+
 def _run_parent(args, say):
     home = folder(args.data)
     for part in ("inbox", "running", "stop"):
@@ -822,7 +1019,9 @@ def _run_parent(args, say):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         sys.exit("another host flies the runs: this one ends")
-    for stale in list(home.glob("retiring.*.json")) + [home / "handover.json"]:
+    stale_files = list(home.glob("retiring.*.json")) + [home / "handover.json"]
+    stale_files += list(home.glob("pools/*/state.json")) + list(home.glob("pools/*/handover.json"))
+    for stale in stale_files:
         try:
             stale.unlink()
         except OSError:
@@ -838,15 +1037,73 @@ def _run_parent(args, say):
     max_retiring = int(os.environ.get("FLEET_HOST_MAX_RETIRING") or MAX_RETIRING)
     max_retiring_age = float(os.environ.get("FLEET_HOST_MAX_RETIRING_AGE") or MAX_RETIRING_AGE)
     retiring_grace = float(os.environ.get("FLEET_HOST_RETIRING_GRACE") or 15.0)
-    total_rss_cap = int(os.environ.get("FLEET_HOST_TOTAL_MB") or TOTAL_RSS_MB)
-    cmd = [sys.executable, "-I", "-B", script, "--worker", "--fleet", args.fleet, "--data", args.data]
+    ppath = policy_path(args.fleet)
+    policy_sig, policy_changed_at = _file_sig(ppath), 0.0
+    policy = read_policy(ppath)
+    for line in policy["errors"]:
+        say("runhost policy %s: %s" % (ppath.name, line))
 
-    def spawn_worker():
-        return subprocess.Popen(cmd, env=dict(os.environ))
+    def total_cap():
+        return int(os.environ.get("FLEET_HOST_TOTAL_MB") or policy.get("total_rss_mb") or TOTAL_RSS_MB)
 
-    active = spawn_worker()
+    def slot_home(name):
+        return pool_folder(args.data, name) if name else home
+
+    def label(name):
+        return ("pool %s: " % name) if name else ""
+
+    def spawn(name, spec):
+        cmd, env = worker_command(args, spec)
+        if name:
+            slot_home(name).mkdir(parents=True, exist_ok=True)
+        return subprocess.Popen(cmd, env=env)
+
+    def forget_pool_state(name):
+        """A pool that stops taking runs drops its state at once: the default worker takes its kinds from now on."""
+        if name:
+            for f in (slot_home(name) / "state.json", slot_home(name) / "handover.json"):
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+
+    slots = {}               # slot -> {"spec", "proc", "respawn_at", "fails": [epochs], "rest_until"}
+    for name, spec in wanted_slots(policy).items():
+        slots[name] = {"spec": spec, "proc": spawn(name, spec), "respawn_at": 0.0, "fails": [], "rest_until": 0.0}
     retiring = []
-    say("host supervisor started (drain-free handover enabled, active worker pid %d)" % active.pid)
+    pending = {}             # slot -> why it is to hand over as soon as the caps allow (a drain or a change of runhost.py)
+    drain_done = None        # the host drain file's signature already passed on to the pools
+    if len(slots) == 1:
+        say("host supervisor started (drain-free handover enabled, active worker pid %d)" % slots[""]["proc"].pid)
+    else:
+        say("host supervisor started (drain-free handover enabled, %d workers: %s)" % (len(slots), ", ".join(
+            "%s pid %d" % (n or "default", s["proc"].pid) for n, s in sorted(slots.items()))))
+
+    def handover(name, reason):
+        slot = slots[name]
+        total_rss = sum(_proc_rss_mb(s["proc"].pid) for s in slots.values() if s["proc"] is not None) + \
+            sum(_proc_rss_mb(e["proc"].pid) for e in retiring)
+        own_retiring = sum(1 for e in retiring if e["pool"] == name)
+        cap = total_cap()
+        if own_retiring >= max_retiring or (cap and total_rss >= cap):
+            return False
+        for f in (slot_home(name) / "handover.json", slot_home(name) / "drain"):
+            try:
+                f.unlink()
+            except OSError:
+                pass
+        old = slot["proc"]
+        if hasattr(signal, "SIGUSR2"):
+            try:
+                old.send_signal(signal.SIGUSR2)
+            except OSError:
+                pass
+        retiring.append({"proc": old, "retired_at": time.time(), "term_at": 0.0, "pool": name})
+        slot["proc"] = spawn(name, slot["spec"])
+        say("%sdrain-free handover (%s): worker %d retiring (%d retiring total), new worker %d accepting immediately" % (
+            label(name), reason, old.pid, len(retiring), slot["proc"].pid))
+        return True
+
     try:
         while not leaving:
             now_ts = time.time()
@@ -858,6 +1115,12 @@ def _run_parent(args, say):
                         (home / ("retiring.%d.json" % proc.pid)).unlink()
                     except OSError:
                         pass
+                    # A retiring worker past its limit gets SIGTERM, gives its runs 8 s (Host.close) and ends by itself
+                    # with the deaf ones still on it: their markers and order files stayed, and until 2026-12-02 only the
+                    # SIGKILL branch below and a worker's start freed them (the ships stood 11 to 20 minutes, until the
+                    # order's age let the dispatcher in). Runs of live workers are skipped.
+                    for _rline in Host(args.fleet, args.data, say=say).recover(skip_live=True):
+                        say(_rline)
                     continue
                 if max_retiring_age > 0 and (now_ts - entry["retired_at"]) >= max_retiring_age:
                     if not entry["term_at"]:
@@ -890,58 +1153,95 @@ def _run_parent(args, say):
                     still.append(entry)
             retiring = still
 
-            if active.poll() is not None:
-                rc = active.returncode
-                try:
-                    (home / "handover.json").unlink()
-                except OSError:
-                    pass
-                for line in Host(args.fleet, args.data, say=say).recover(skip_live=True):
-                    say(line)
-                if leaving:
-                    break
-                time.sleep(0.5 if rc == 0 else 1.5)
-                active = spawn_worker()
-                say("active worker restarted (previous exit %s -> pid %d)" % (rc, active.pid))
-                continue
+            # the policy: read again once it has been quiet for the debounce; pools come, go or change in place
+            now_psig = _file_sig(ppath)
+            if now_psig != policy_sig:
+                policy_sig, policy_changed_at = now_psig, now_ts
+            if policy_changed_at and now_ts - policy_changed_at >= debounce:
+                policy_changed_at = 0.0
+                policy = read_policy(ppath)
+                for line in policy["errors"]:
+                    say("runhost policy %s: %s" % (ppath.name, line))
+                want = wanted_slots(policy)
+                for name in sorted(set(slots) - set(want)):
+                    slot = slots.pop(name)
+                    pending.pop(name, None)
+                    forget_pool_state(name)
+                    if slot["proc"] is not None and slot["proc"].poll() is None:
+                        if hasattr(signal, "SIGUSR2"):
+                            try:
+                                slot["proc"].send_signal(signal.SIGUSR2)
+                            except OSError:
+                                pass
+                        retiring.append({"proc": slot["proc"], "retired_at": now_ts, "term_at": 0.0, "pool": name})
+                    say("%sleft the policy: its worker retires, the default worker takes its kinds" % label(name))
+                for name, spec in sorted(want.items()):
+                    if name not in slots:
+                        slots[name] = {"spec": spec, "proc": spawn(name, spec), "respawn_at": 0.0, "fails": [], "rest_until": 0.0}
+                        say("%sstarted by the policy: worker %d takes %s" % (label(name), slots[name]["proc"].pid, ", ".join(spec["kinds"])))
+                    elif slots[name]["spec"] != spec:
+                        slots[name]["spec"] = spec
+                        if name:
+                            forget_pool_state(name)
+                        pending[name] = "the policy changed"
 
-            reason = ""
-            ho_path = home / "handover.json"
-            ho = read_json(ho_path, None) if ho_path.exists() else None
-            if isinstance(ho, dict) and ho.get("pid") == active.pid:
-                reason = str(ho.get("reason") or "module changed")
-            elif (home / "drain").exists():
-                reason = "the drain file"
-            else:
-                now_sig = _file_sig(script)
-                if now_sig != script_sig:
-                    script_sig = now_sig
-                    script_changed_at = time.time()
-                if script_changed_at and (time.time() - script_changed_at) >= debounce:
-                    script_changed_at = 0.0
-                    reason = "runhost.py changed on disk"
+            # the host's drain file hands over every worker: the default worker reads it as its own drain file (below);
+            # with pools each pool is handed over once per drain file (its signature), as soon as the caps allow
+            drain_now = _file_sig(home / "drain")
+            if len(slots) > 1 and drain_now is not None and drain_now != drain_done:
+                drain_done = drain_now
+                for name in slots:
+                    if name:
+                        pending.setdefault(name, "the drain file")
+            for name, slot in sorted(slots.items()):
+                proc = slot["proc"]
+                if proc is None:
+                    if leaving or now_ts < max(slot["respawn_at"], slot["rest_until"]):
+                        continue
+                    slot["proc"] = spawn(name, slot["spec"])
+                    say("%sactive worker restarted (previous exit %s -> pid %d)" % (label(name), slot.get("rc"), slot["proc"].pid))
+                    continue
+                if proc.poll() is not None:
+                    rc = proc.returncode
+                    forget_pool_state(name)
+                    try:
+                        (slot_home(name) / "handover.json").unlink()
+                    except OSError:
+                        pass
+                    for line in Host(args.fleet, args.data, say=say).recover(skip_live=True):
+                        say(line)
+                    slot.update(proc=None, rc=rc, respawn_at=now_ts + (0.5 if rc == 0 else 1.5))
+                    if name and rc != 0:
+                        slot["fails"] = [t for t in slot["fails"] if now_ts - t < POOL_FAIL_WINDOW] + [now_ts]
+                        if len(slot["fails"]) >= POOL_FAILS:
+                            slot["rest_until"], slot["fails"] = now_ts + POOL_REST, []
+                            say("%sits worker failed %d times in %d s: it rests %d s and the default worker takes its kinds" % (
+                                label(name), POOL_FAILS, POOL_FAIL_WINDOW, POOL_REST))
+                    continue
+                reason = ""
+                ho_path = slot_home(name) / "handover.json"
+                ho = read_json(ho_path, None) if ho_path.exists() else None
+                if isinstance(ho, dict) and ho.get("pid") == proc.pid:
+                    reason = str(ho.get("reason") or "module changed")
+                elif (slot_home(name) / "drain").exists():
+                    reason = "the drain file"
+                elif name in pending:
+                    reason = pending[name]
+                if reason and handover(name, reason):
+                    pending.pop(name, None)
 
-            if reason:
-                total_rss = sum(_proc_rss_mb(p.pid) for p in [active] + [e["proc"] for e in retiring])
-                if len(retiring) < max_retiring and (not total_rss_cap or total_rss < total_rss_cap):
-                    for f in (ho_path, home / "drain"):
-                        try:
-                            f.unlink()
-                        except OSError:
-                            pass
-                    if hasattr(signal, "SIGUSR2"):
-                        try:
-                            active.send_signal(signal.SIGUSR2)
-                        except OSError:
-                            pass
-                    old_pid = active.pid
-                    retiring.append({"proc": active, "retired_at": time.time(), "term_at": 0.0})
-                    active = spawn_worker()
-                    say("drain-free handover (%s): worker %d retiring (%d retiring total), new worker %d accepting immediately" % (
-                        reason, old_pid, len(retiring), active.pid))
+            # a change of runhost.py hands over every worker (each also asks for it itself: it watches this file)
+            now_sig = _file_sig(script)
+            if now_sig != script_sig:
+                script_sig = now_sig
+                script_changed_at = time.time()
+            if script_changed_at and (time.time() - script_changed_at) >= debounce:
+                script_changed_at = 0.0
+                for name in slots:
+                    pending.setdefault(name, "runhost.py changed on disk")
             time.sleep(min(0.5, float(os.environ.get("FLEET_HOST_EVERY") or EVERY)))
     finally:
-        procs = [p for p in [active] + [e["proc"] for e in retiring] if p is not None and p.poll() is None]
+        procs = [p for p in [s["proc"] for s in slots.values()] + [e["proc"] for e in retiring] if p is not None and p.poll() is None]
         for p in procs:
             try:
                 p.terminate()
@@ -957,7 +1257,9 @@ def _run_parent(args, say):
                 except OSError:
                     pass
                 p.wait()
-        for stale in list(home.glob("retiring.*.json")) + [home / "handover.json"]:
+        stale_files = list(home.glob("retiring.*.json")) + [home / "handover.json"]
+        stale_files += list(home.glob("pools/*/state.json")) + list(home.glob("pools/*/handover.json"))
+        for stale in stale_files:
             try:
                 stale.unlink()
             except OSError:
@@ -972,6 +1274,8 @@ def main():
     parser.add_argument("--fleet", default=str(here))
     parser.add_argument("--data", default="/srv/collective/data")
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--pool", default="", help=argparse.SUPPRESS)        # a pool worker: its name and its kinds
+    parser.add_argument("--kinds", default="", help=argparse.SUPPRESS)
     args = parser.parse_args()
     sys.path.insert(0, str(here))
     import division                               # who is asking

@@ -65,9 +65,11 @@ import atexit
 import calendar
 import fcntl
 import glob
+import http.client
 import json
 import os
 import re
+import select
 import sys
 import time
 import urllib.error
@@ -76,6 +78,51 @@ import urllib.request
 
 GATE = 'http://172.30.0.32:7580'
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+LISTEN_SLICE = 5.0           # seconds a goal waits for the engine's answer before the run asks again whether it was told to stop
+
+
+def listen(sock, seconds):
+    """True when `sock` has something to read within `seconds`: the engine's answer, or the end of the connection."""
+    try:
+        poller = select.poll()
+    except AttributeError:                     # no poll() on this system: select() (descriptors under 1024 only)
+        return bool(select.select([sock], [], [], max(0.0, seconds))[0])
+    poller.register(sock, select.POLLIN | select.POLLPRI | select.POLLERR | select.POLLHUP)
+    return bool(poller.poll(max(0.0, seconds) * 1000.0))
+
+
+class ListeningConnection(http.client.HTTPConnection):
+    """The connection a goal is sent on. The engine answers a goal when the goal has ended, minutes later, and a run
+    that waited in one read heard no stop for all that time (runhost.py tells a run to stop at its next sleep;
+    2026-12-02 about 60 runs a handover were still on the retiring worker when it was killed). This one calls the
+    run's own sleep, time.sleep(0), before it sends and every LISTEN_SLICE seconds while it waits: a run told to
+    stop leaves there (SystemExit) before it starts a new goal or within LISTEN_SLICE seconds of the stop, and urllib
+    closes the connection as the end of the worker would. The engine's goal goes on and the dispatcher gives the
+    ship work when the engine shows it idle. As a process the sleep is the real one and a signal ends the wait as
+    before. A wait past the timeout ends as a read past it did: TimeoutError."""
+
+    def connect(self):
+        time.sleep(0)                          # told to stop: no new goal is sent
+        super().connect()
+
+    def getresponse(self):
+        limit = self.timeout if isinstance(self.timeout, (int, float)) and self.timeout > 0 else None
+        end = None if limit is None else time.monotonic() + limit
+        while self.sock is not None and not listen(self.sock, LISTEN_SLICE if end is None else min(LISTEN_SLICE, max(0.0, end - time.monotonic()))):
+            time.sleep(0)                      # the run's own sleep: told to stop, it raises here
+            if end is not None and time.monotonic() >= end:
+                raise TimeoutError('timed out')
+        return super().getresponse()
+
+
+class ListeningHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(ListeningConnection, req)
+
+
+LISTENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), ListeningHandler())     # the goals' opener
+
 HOME = {'systemId': 'nexus_prime', 'poiId': 'the_core', 'baseId': 'central_nexus', 'refuel': True}
 SHIPS = '/srv/collective/data/fleet/ships/'
 args = sys.argv[1:]
@@ -153,7 +200,7 @@ def call(method, path, body=None, timeout=900):
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(GATE + path, data=data, method=method, headers={'Content-Type': 'application/json'} if data else {})
     try:
-        with OPENER.open(req, timeout=timeout) as r:
+        with (LISTENER if path.endswith('/goal') else OPENER).open(req, timeout=timeout) as r:     # a goal listens for the stop
             return r.status, json.loads(r.read().decode('utf-8', 'replace') or '{}')
     except urllib.error.HTTPError as e:
         try:
@@ -276,10 +323,24 @@ def cargo():
     return {r.get('item_id'): r.get('quantity') or 0 for r in (d if isinstance(d, list) else []) if isinstance(r, dict)}
 
 
+COMBAT = ['']                                # the combat mode this run set last and the engine took
+
+
 def combat_mode(mode):
     status, d = call('PATCH', f'/accounts/{P}/combat-mode', {'mode': mode}, timeout=30)
     say(f'combat mode {mode}: {status} {json.dumps(d)[:80]}')
+    if status == 200:
+        COMBAT[0] = mode
     return status == 200
+
+
+def flee_on_leave():
+    """At the run's end (atexit): a run that set the combat mode `external` and did not set it back (told to stop
+    inside a goal or a fight, a crash) gives the engine back its own answer to a fight, `flee`. In `external` the
+    engine waits for this script to drive a fight, and a ship left in it with no run neither fights nor flees until
+    the next run (2026-11-23). A run killed with its worker sets nothing: this is what a stop does better."""
+    if COMBAT[0] == 'external':
+        combat_mode('flee')
 
 
 def reload_if_low(floor=1):
@@ -578,6 +639,7 @@ kills, started, hunt_minutes = 0, time.time(), 0.0
 if not STEP and '--no-order' not in args:
     order('hunt ' + route_id)
     atexit.register(order_done)
+atexit.register(flee_on_leave)                # the last registered runs first: the mode is set back before the order ends
 AMMO = ammo_ids()
 SHORT = None if STEP else fuel_first(GAME, os.path.dirname(os.path.dirname(MARKET)))   # requests ENT-369: never out on a dry tank
 if SHORT:

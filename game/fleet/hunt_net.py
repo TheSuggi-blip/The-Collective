@@ -32,10 +32,12 @@ USAGE:
 Stdlib only. ASCII only.
 """
 import fcntl
+import http.client
 import json
 import math
 import os
 import re
+import select
 import signal
 import sqlite3
 import subprocess
@@ -53,6 +55,51 @@ REPO = ROOT.parent
 DATA = Path(os.environ.get("FLEET_DATA_ROOT") or "/srv/collective/data")
 GATE = os.environ.get("FLEET_GATE", "http://172.30.0.32:7580")
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+LISTEN_SLICE = 5.0           # seconds a goal waits for the engine's answer before the run asks again whether it was told to stop
+
+
+def listen(sock, seconds):
+    """True when `sock` has something to read within `seconds`: the engine's answer, or the end of the connection."""
+    try:
+        poller = select.poll()
+    except AttributeError:                     # no poll() on this system: select() (descriptors under 1024 only)
+        return bool(select.select([sock], [], [], max(0.0, seconds))[0])
+    poller.register(sock, select.POLLIN | select.POLLPRI | select.POLLERR | select.POLLHUP)
+    return bool(poller.poll(max(0.0, seconds) * 1000.0))
+
+
+class ListeningConnection(http.client.HTTPConnection):
+    """The connection a goal is sent on. The engine answers a goal when the goal has ended, minutes later, and a run
+    that waited in one read heard no stop for all that time (runhost.py tells a run to stop at its next sleep;
+    2026-12-02 about 60 runs a handover were still on the retiring worker when it was killed). This one calls the
+    run's own sleep, time.sleep(0), before it sends and every LISTEN_SLICE seconds while it waits: a run told to
+    stop leaves there (SystemExit) before it starts a new goal or within LISTEN_SLICE seconds of the stop, and urllib
+    closes the connection as the end of the worker would. The engine's goal goes on and the dispatcher gives the
+    ship work when the engine shows it idle. As a process the sleep is the real one and a signal ends the wait as
+    before. A wait past the timeout ends as a read past it did: TimeoutError."""
+
+    def connect(self):
+        time.sleep(0)                          # told to stop: no new goal is sent
+        super().connect()
+
+    def getresponse(self):
+        limit = self.timeout if isinstance(self.timeout, (int, float)) and self.timeout > 0 else None
+        end = None if limit is None else time.monotonic() + limit
+        while self.sock is not None and not listen(self.sock, LISTEN_SLICE if end is None else min(LISTEN_SLICE, max(0.0, end - time.monotonic()))):
+            time.sleep(0)                      # the run's own sleep: told to stop, it raises here
+            if end is not None and time.monotonic() >= end:
+                raise TimeoutError("timed out")
+        return super().getresponse()
+
+
+class ListeningHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(ListeningConnection, req)
+
+
+LISTENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), ListeningHandler())     # the goals' opener
+
 DEFAULT_POLICY_PATH = REPO / "game" / "hunt-policy.json"
 
 DEFAULT_POLICY = {
@@ -1903,7 +1950,7 @@ def _gate_call(method, path, body_obj=None, timeout=60):
     data = None if body_obj is None else json.dumps(body_obj).encode()
     req = urllib.request.Request(GATE + path, data=data, method=method, headers={"Content-Type": "application/json"} if data else {})
     try:
-        with OPENER.open(req, timeout=timeout) as resp:
+        with (LISTENER if method == "POST" and path.endswith("/goal") else OPENER).open(req, timeout=timeout) as resp:     # a goal listens for the stop
             return resp.status, json.loads(resp.read().decode("utf-8", "replace") or "{}")
     except urllib.error.HTTPError as err:
         try:
@@ -1928,6 +1975,8 @@ def _goal_msg(pilot, gtype, opts, timeout_s=240):
     TypeError whenever a hunter was sent to another ground with a refuel stop."""
     q = urllib.parse.quote(pilot, safe="")
     t_lim = max(30, int(timeout_s or 240))
+    # the engine answers this POST when the goal has ended; _gate_call waits on LISTENER, so a run told to stop leaves
+    # within LISTEN_SLICE seconds (the loop below runs only for an answer without `success`; its sleeps hear the stop)
     st, ans = _gate_call("POST", "/accounts/%s/goal" % q, {"type": gtype, "options": opts}, timeout=t_lim)
     if st not in (200, 201) or not isinstance(ans, dict) or "error" in ans:
         return False, str((ans.get("error") if isinstance(ans, dict) else None) or "http %s" % st)[:300]

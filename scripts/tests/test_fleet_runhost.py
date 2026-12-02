@@ -584,5 +584,257 @@ class DrainFreeHandoverTests(Shelf):
         proc.terminate()
         self.assertEqual(proc.wait(timeout=12), 0)
 
+    def test_a_retiring_worker_that_ends_by_itself_frees_the_pilots_it_left(self):
+        """Past its limit a retiring worker gets SIGTERM, gives its runs 8 s and ends by itself with the deaf ones
+        still on it. The parent then frees their pilots (running marker and order file): until 2026-12-02 only the
+        SIGKILL branch and a worker's start did, and the ships stood 11 to 20 minutes."""
+        helper = self.fleet / "helper_free.py"
+        helper.write_text("VALUE = 1\n", encoding="ascii")
+        self.runner(
+            "deaf_mod.py",
+            "import helper_free, select\n"
+            "print('started', helper_free.VALUE, flush=True)\n"
+            "select.select([], [], [], 90)\n",          # a wait that hears no stop, as a read of the engine's answer
+        )
+        env = dict(os.environ)
+        for key in ("HERMES_SESSION_PROFILE", "HERMES_HOME", "HERMES_SCRATCH_DIR", "TMPDIR", "FLEET_HOST_POLICY"):
+            env.pop(key, None)
+        env.update(FLEET_MEMBER="runhost", FLEET_HOST_EVERY="0.05", FLEET_HOST_DEBOUNCE="0.1",
+                   FLEET_HOST_MAX_RETIRING_AGE="1.0", FLEET_HOST_RETIRING_GRACE="40")     # SIGTERM at 1 s, no SIGKILL in this test
+        proc = subprocess.Popen(
+            [sys.executable, "-I", "-B", str(FLEET / "runhost.py"), "--fleet", str(self.fleet), "--data", str(self.data)],
+            env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        )
+
+        def cleanup():
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            if proc.stdout:
+                proc.stdout.close()
+        self.addCleanup(cleanup)
+
+        def accepting_pid(other=None):
+            st = self.runhost.read_json(self.home / "state.json", {})
+            return st.get("pid") if st.get("accepting") and st.get("pid") and st.get("pid") != other else None
+
+        def until(done, seconds):
+            limit = time.time() + seconds
+            while time.time() < limit and not done():
+                time.sleep(0.05)
+            return done()
+        self.assertTrue(until(accepting_pid, 10))
+        pid1 = accepting_pid()
+        self.submit("miner-1", "deaf_mod.py")
+        self.assertTrue(until(lambda: self.log("miner-1").exists() and "started 1" in self.log("miner-1").read_text(), 10))
+        marker = self.home / "running" / "miner-1.json"
+        order = self.data / "fleet" / "orders" / "miner-1.json"
+        self.assertTrue(marker.exists() and order.exists())
+        time.sleep(0.25)
+        helper.write_text("VALUE = 2\n", encoding="ascii")                 # a module changed: the worker hands over
+        self.assertTrue(until(lambda: accepting_pid(other=pid1), 10))
+        self.assertEqual(self.runhost.read_json(marker, {}).get("pid"), pid1)   # the deaf run stays on the retiring worker
+        # limit 1 s, SIGTERM, 8 s for its runs (Host.close), then the worker ends by itself; the parent frees the pilot
+        freed = until(lambda: not marker.exists() and not order.exists(), 25)
+        self.assertFalse(marker.exists(), "the run's marker stayed after its worker had ended")
+        self.assertFalse(order.exists(), "the pilot's order stayed after its worker had ended: the ship stands until the order's age")
+        self.assertTrue(freed)
+        proc.terminate()
+        self.assertEqual(proc.wait(timeout=12), 0)
+
+
+class PoolTests(Shelf):
+    """Worker pools (game/runhost-policy.json): routing by kind, the default that is the one worker of before."""
+
+    def policy(self, value):
+        path = Path(self.temp.name) / "runhost-policy.json"          # beside the made-up fleet folder, as game/ is beside game/fleet
+        path.write_text(json.dumps(value), encoding="ascii")
+        return path
+
+    def wait(self, done, seconds=20):
+        """Wait until done() holds, stepping no host of this process (the workers are the parent's processes)."""
+        limit = time.time() + seconds
+        while not done() and time.time() < limit:
+            time.sleep(0.02)
+        self.assertTrue(done(), "not reached in %d s" % seconds)
+
+    def pool_host(self, name="haul", kinds=("haul",), **options):
+        return self.runhost.Host(str(self.fleet), str(self.data), say=self.said.append, pool=name, kinds=list(kinds), **options)
+
+    def test_no_policy_or_no_pool_is_the_one_worker_of_before_word_for_word(self):
+        args = type("Args", (), {"fleet": str(self.fleet), "data": str(self.data)})()
+        before = [sys.executable, "-I", "-B", os.path.realpath(self.runhost.__file__), "--worker", "--fleet", str(self.fleet), "--data", str(self.data)]
+        for policy in (None, {"pools": []}, {"about": "text only"}):
+            path = self.policy(policy) if policy is not None else Path(self.temp.name) / "absent.json"
+            found = self.runhost.read_policy(path)
+            self.assertEqual((found["pools"], found["errors"]), ([], []))
+            slots = self.runhost.wanted_slots(found)
+            self.assertEqual(list(slots), [""])
+            cmd, env = self.runhost.worker_command(args, slots[""])
+            self.assertEqual(cmd, before)                                # the command of before
+            self.assertEqual(env, dict(os.environ))                      # and its environment, nothing added
+        self.assertEqual(self.runhost.policy_path(str(self.fleet)), Path(self.temp.name).resolve() / "runhost-policy.json")
+        self.assertEqual(self.host.pool, "")
+        self.assertEqual(self.host.home, self.home)                      # its state, drain and handover files where they were
+
+    def test_the_policy_keeps_the_good_pools_and_names_the_bad(self):
+        found = self.runhost.read_policy(self.policy({"pools": [
+            {"name": "haul", "kinds": ["haul", "passenger_net"], "max_runs": 160, "max_rss_mb": 900},
+            {"name": "Bad Name", "kinds": ["hunt_net"]},
+            {"name": "hunt", "kinds": []},
+            {"name": "again", "kinds": ["haul"]},
+            {"name": "mine", "kinds": ["mine_net"], "max_runs": -3, "switch_ms": 1}],
+            "default": {"max_rss_mb": 2600}, "total_rss_mb": 4200}))
+        self.assertEqual([p["name"] for p in found["pools"]], ["haul", "mine"])
+        self.assertEqual(found["pools"][0], {"name": "haul", "kinds": ["haul", "passenger_net"], "max_runs": 160, "max_rss_mb": 900, "switch_ms": None})
+        self.assertIsNone(found["pools"][1]["max_runs"])                  # a bad cap is dropped, the pool stays
+        self.assertEqual((found["default"]["max_rss_mb"], found["total_rss_mb"]), (2600, 4200))
+        self.assertEqual(len(found["errors"]), 4, found["errors"])
+        self.assertTrue(any("kind haul is pool haul's already" in e for e in found["errors"]))
+        args = type("Args", (), {"fleet": str(self.fleet), "data": str(self.data)})()
+        cmd, env = self.runhost.worker_command(args, found["pools"][0])
+        self.assertEqual(cmd[-4:], ["--pool", "haul", "--kinds", "haul,passenger_net"])
+        self.assertEqual((env["FLEET_HOST_MAX_RUNS"], env["FLEET_HOST_MAX_MB"]), ("160", "900"))
+        self.assertNotIn("FLEET_HOST_SWITCH_MS", env)
+        self.assertEqual(self.runhost.worker_command(args, found["pools"][1])[1]["FLEET_HOST_SWITCH_MS"], "1.0")
+
+    def test_a_pool_takes_its_kinds_and_the_default_worker_the_rest(self):
+        self.runner("waits.py", WAITS)
+        pool = self.pool_host()
+        self.submit("ship-h1", "waits.py", self.go, what="haul haul-network", order="haul haul-network")
+        self.submit("ship-m1", "waits.py", self.go, what="mine belt", order="mine belt")
+        pool.step()                                                      # the pool takes the haul job only and says so
+        self.assertEqual(sorted(pool.runs), ["ship-h1.json"])
+        self.assertEqual(self.runhost.read_json(self.home / "pools" / "haul" / "state.json", {}).get("kinds"), ["haul"])
+        self.submit("ship-h2", "waits.py", self.go, what="haul haul-network", order="haul haul-network")
+        self.host.step()                                                 # the default leaves haul to the live pool
+        self.assertEqual(sorted(self.host.runs), ["ship-m1.json"])
+        self.assertTrue((self.home / "inbox" / "ship-h2.json").exists())
+        self.assertEqual(self.runhost.read_json(self.home / "running" / "ship-h1.json", {}).get("pool"), "haul")
+        self.assertNotIn("pool", self.runhost.read_json(self.home / "state.json", {}))   # the default's state file as before
+        Path(self.go).write_text("")
+        self.until(lambda: (pool.step() or True) and not pool.runs and (self.host.step() or True) and not self.host.runs)
+
+    def test_a_pool_that_is_down_full_or_resting_never_strands_its_kinds(self):
+        self.runner("waits.py", WAITS)
+        pool_home = self.home / "pools" / "haul"
+        pool_home.mkdir(parents=True)
+        for state in ({"at": time.time() - self.runhost.ALIVE - 5, "accepting": True, "kinds": ["haul"]},   # silent: down
+                      {"at": time.time(), "accepting": False, "kinds": ["haul"]}):                          # alive but full
+            (pool_home / "state.json").write_text(json.dumps(state))
+            name = "ship-h%d" % len(self.host.runs)
+            self.submit(name, "waits.py", self.go, what="haul haul-network", order="haul haul-network")
+            self.host.step()
+            self.assertIn(name + ".json", self.host.runs)
+        (pool_home / "state.json").unlink()                              # gone (the parent drops it when a pool rests or leaves)
+        self.submit("ship-h9", "waits.py", self.go, what="haul haul-network", order="haul haul-network")
+        self.host.step()
+        self.assertIn("ship-h9.json", self.host.runs)
+        Path(self.go).write_text("")
+        self.fly()
+
+    def test_a_job_is_claimed_once_however_many_workers_look(self):
+        self.runner("quick.py", "print('ok')")
+        self.submit("ship-h1", "quick.py", what="haul haul-network", order="haul haul-network")
+        other = self.runhost.Host(str(self.fleet), str(self.data), say=self.said.append)
+        path = self.home / "inbox" / "ship-h1.json"
+        self.host.take(path)
+        self.assertIsNone(other.take(path))                              # gone: no refusal, no second run
+        self.assertEqual(self.said, [])
+        self.fly()
+        self.assertEqual(self.log("ship-h1").read_text(), "ok\n")
+
+    def test_a_job_a_dead_worker_had_claimed_goes_back_to_the_inbox(self):
+        self.runner("quick.py", "print('ok')")
+        self.submit("ship-h1", "quick.py", what="haul haul-network", order="haul haul-network")
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        os.rename(self.home / "inbox" / "ship-h1.json", self.home / ("taking.%d.ship-h1.json" % dead.pid))
+        self.host.recover(skip_live=True)
+        self.assertTrue((self.home / "inbox" / "ship-h1.json").exists())
+        self.fly()
+        self.assertEqual(self.log("ship-h1").read_text(), "ok\n")
+
+    def test_a_stop_file_reaches_the_worker_that_flies_the_run(self):
+        self.runner("waits.py", WAITS)
+        pool = self.pool_host()
+        self.submit("ship-h1", "waits.py", self.go, what="haul haul-network", order="haul haul-network")
+        pool.step()
+        self.until(lambda: self.log("ship-h1").exists() and "started" in self.log("ship-h1").read_text())
+        marker = self.home / "running" / "ship-h1.json"
+        job = self.runhost.read_json(marker, {})
+        marker.write_text(json.dumps(dict(job, pid=os.getppid())))       # as the pool's own process would have it
+        (self.home / "stop" / "ship-h1").write_text("")
+        self.host.step()                                                 # the default worker: not its run, left alone
+        self.assertTrue((self.home / "stop" / "ship-h1").exists())
+        pool.step()                                                      # the pool: its run, told to stop
+        self.assertFalse((self.home / "stop" / "ship-h1").exists())
+        self.until(lambda: (pool.step() or True) and not pool.runs)
+        self.assertIn(self.runhost.STOPPED, self.log("ship-h1").read_text())
+
+    def test_the_dispatchers_figures_count_every_pool(self):
+        pool_home = self.home / "pools" / "haul"
+        pool_home.mkdir(parents=True)
+        now = time.time()
+        (self.home / "state.json").write_text(json.dumps({"at": now, "accepting": False, "runs": 400}))
+        (pool_home / "state.json").write_text(json.dumps({"at": now, "accepting": True, "runs": 90, "kinds": ["haul"]}))
+        self.assertEqual(self.runhost.load(str(self.data)), 490)
+        self.assertFalse(self.runhost.accepting(str(self.data), now))                # the default worker is full
+        self.assertTrue(self.runhost.accepting(str(self.data), now, kind="haul"))    # its haul pool is not
+        self.assertFalse(self.runhost.accepting(str(self.data), now, kind="mine"))
+        (self.home / ("retiring.%d.json" % os.getpid())).write_text(json.dumps({"pid": os.getpid(), "runs": 7, "pool": "haul"}))
+        self.assertEqual((self.runhost.retiring_runs(str(self.data), "haul"), self.runhost.retiring_runs(str(self.data), "")), (7, 0))
+        self.assertEqual(self.runhost.retiring_runs(str(self.data)), 7)
+
+    def test_two_pools_fly_hand_over_and_fall_back_under_the_real_parent(self):
+        self.runner("waits.py", WAITS)
+        self.policy({"pools": [{"name": "haul", "kinds": ["haul"]}]})
+        env = dict(os.environ, FLEET_MEMBER="runhost", FLEET_HOST_EVERY="0.05", FLEET_HOST_DEBOUNCE="0.2")
+        for key in ("HERMES_SESSION_PROFILE", "HERMES_HOME", "HERMES_SCRATCH_DIR", "TMPDIR", "FLEET_HOST_POLICY"):
+            env.pop(key, None)
+        proc = subprocess.Popen([sys.executable, "-I", "-B", str(FLEET / "runhost.py"), "--fleet", str(self.fleet), "--data", str(self.data)],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+
+        def cleanup():
+            if proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+            if proc.stdout:
+                proc.stdout.close()
+        self.addCleanup(cleanup)
+        pool_state = self.home / "pools" / "haul" / "state.json"
+
+        def pids():
+            a, b = self.runhost.read_json(self.home / "state.json", {}), self.runhost.read_json(pool_state, {})
+            return (a.get("pid") if a.get("accepting") else None), (b.get("pid") if b.get("accepting") else None)
+        self.wait(lambda: all(pids()))
+        default_pid, pool_pid = pids()
+        self.assertNotEqual(default_pid, pool_pid)
+        self.submit("ship-h1", "waits.py", self.go, what="haul haul-network", order="haul haul-network")
+        self.submit("ship-m1", "waits.py", self.go, what="mine belt", order="mine belt")
+        marker = lambda p: self.runhost.read_json(self.home / "running" / (p + ".json"), {}).get("pid")
+        self.wait(lambda: marker("ship-h1") and marker("ship-m1"))
+        self.assertEqual((marker("ship-h1"), marker("ship-m1")), (pool_pid, default_pid))        # routed by kind
+        (self.home / "pools" / "haul" / "drain").write_text("")                                     # one pool hands over
+        self.wait(lambda: pids()[1] not in (None, pool_pid))
+        self.assertEqual(pids()[0], default_pid)                                                    # the other flies on
+        self.assertEqual(marker("ship-h1"), pool_pid)                                              # its run ends in the old one
+        (self.home / "stop" / "ship-h1").write_text("")                                            # a stop file finds it there
+        self.wait(lambda: not (self.home / "running" / "ship-h1.json").exists())
+        self.assertIn(self.runhost.STOPPED, self.log("ship-h1").read_text())
+        self.policy({"pools": []})                                                                  # the switch back
+        self.wait(lambda: not pool_state.exists())
+        self.submit("ship-h2", "waits.py", self.go, what="haul haul-network", order="haul haul-network")
+        self.wait(lambda: marker("ship-h2"))
+        self.assertEqual(marker("ship-h2"), default_pid)                                           # the default takes haul again
+        Path(self.go).write_text("")
+        proc.terminate()
+        self.assertEqual(proc.wait(timeout=15), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
