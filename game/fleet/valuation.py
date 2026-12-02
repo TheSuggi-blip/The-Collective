@@ -280,7 +280,9 @@ def _load_snapshot_uncached(data_dir, now_t):
 
 
 def _snapshot(data_dir, now_t=None):
-    if now_t is not None:
+    # a caller's own "now" (within the cache's life) shares the cached snapshot: the store values every run of a
+    # recount and once loaded the whole market per run (2026-12-02: its first pass did not end in 10 minutes)
+    if now_t is not None and abs(float(now_t) - time.time()) > CACHE_TTL_S:
         return _load_snapshot_uncached(data_dir, float(now_t))
     d_str = str(Path(data_dir))
     buys_sig = worldcache.file_sig(Path(data_dir) / "fleet" / "bursar_buys.json")
