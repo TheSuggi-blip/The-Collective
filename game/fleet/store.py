@@ -349,7 +349,7 @@ def recount(conn):
 def sum_routes(conn, keys):
     for route, hour in keys:
         conn.execute(
-            "INSERT OR REPLACE INTO route_hour SELECT route, ?, COUNT(*), SUM(minutes), "
+            "INSERT OR REPLACE INTO route_hour (route, hour, runs, minutes, read_minutes, credits, one_time) SELECT route, ?, COUNT(*), SUM(minutes), "
             "SUM(CASE WHEN readable = 1 THEN minutes ELSE 0 END), SUM(CASE WHEN readable = 1 THEN credits ELSE 0 END), "
             "SUM(CASE WHEN readable = 1 THEN one_time ELSE 0 END) FROM runs WHERE route = ? AND t >= ? AND t < ? GROUP BY route",
             (hour, route, hour, hour + HOUR))
