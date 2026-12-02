@@ -410,7 +410,7 @@ def _load_wrecked_own_bases_uncached(data):
     return out
 
 
-def recent_pirate_systems(data, hours=6.0):
+def recent_pirate_systems(data, hours=2.0):
     """Systems with a pirate reading within `hours`: the readings main() adds to the stronghold set
     (observations kind 'pirate', subject `system[:poi]`; public_battles category 'pirate')."""
     import worldcache as _wc
@@ -2913,14 +2913,14 @@ def main(argv=None):
         has_hazmat = any("hazmat" in m for m in mods)
         avail_cash = 0 if pilot_has_protected_fund(DATA, pilot) else max(0, before - int(policy.get("fuel_reserve_cr") or 6000))
         strongholds = set(load_stronghold_bases(DATA)) if policy.get("exclude_strongholds", True) else set()
-        # Also exclude systems with recent pirate sightings (<6h) from calm buy-wall arbitrage/liquidation
+        # Also exclude systems with recent pirate sightings (policy pirate_avoid_hours, 2 h) from calm buy-wall arbitrage/liquidation
         try:
             _pdb = DATA / "store" / "read.db"
             if _pdb.is_file():
                 import worldcache as _wc_p
                 _pc = _wc_p.ro_db(_pdb, timeout=3.0)
                 try:
-                    _cut_p = time.time() - float(policy.get("pirate_avoid_hours") or 6.0) * 3600.0
+                    _cut_p = time.time() - float(policy.get("pirate_avoid_hours") or 2.0) * 3600.0
                     for (_psubj,) in _pc.execute("SELECT DISTINCT subject FROM observations WHERE kind = 'pirate' AND t >= ?", (_cut_p,)):
                         if _psubj:
                             strongholds.add(str(_psubj).split(":", 1)[0].strip())
@@ -3275,7 +3275,7 @@ def main(argv=None):
                 if not hasattr(_ep, "mark_convoy_started"):
                     import importlib as _il_h
                     _ep = _il_h.reload(_ep)
-                _p_thr = _ep.load_pirate_threat(DATA, hours=6.0)
+                _p_thr = _ep.load_pirate_threat(DATA, hours=float(policy.get("pirate_avoid_hours") or 2.0))
                 _r_sys = _ep.load_recent_raids(DATA, hours=24.0)
                 _s_meta = {}
                 try:

@@ -1,6 +1,7 @@
 {
   "policed_only": true,
   "exclude_strongholds": true,
+  "pirate_avoid_hours": 2,
   "max_jumps_pickup": 16,
   "max_jumps_delivery": 32,
   "min_cr_per_jump": 250,

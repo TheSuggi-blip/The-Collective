@@ -1490,9 +1490,9 @@ def command(route, pilot, argument, root):
 
 
 LOSS_HOURS = 6               # the window a route's runs are judged over
-PIRATE_HOURS = 6             # orders D9: a hunt, a mine or a guard where a pirate was seen within this many hours is closed
+PIRATE_HOURS = 2             # a hunt, a mine or a guard where a pirate was seen within this many hours is closed (Suggi 2026-12-02: 2 h, was 6)
 PIRATE_HEAVY = 1000          # a pack whose hull and shield, read in one census, add up to this or more ...
-PIRATE_HEAVY_HOURS = 24      # ... closes its system this long (requests ENT-250: six Nyx elites at Violethall)
+PIRATE_HEAVY_HOURS = 6       # ... closes its system this long (was 24; 2026-12-02) (requests ENT-250: six Nyx elites at Violethall)
 PIRATE_TAIL = 4 * 1024 * 1024    # bytes of the sightings record read from its end: six hours of service sight's passes
 
 

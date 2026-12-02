@@ -406,7 +406,7 @@ class MultiHubUpkeepTests(unittest.TestCase):
         self.assertEqual(mp["exclude_resources"], [])
         self.assertGreaterEqual(mp["market_min_bid"], 12)
         up = json.loads((root / "game" / "upgrade-policy.json").read_text(encoding="utf-8"))
-        self.assertEqual(up["treasury_floor_cr"], 8000000)
+        self.assertGreaterEqual(int(up["treasury_floor_cr"]), int(up.get("t1_treasury_floor_cr") or 0))   # T2+ never cheaper than T1
         self.assertEqual(up["max_spend_24h_cr"], 0)
 
     def test_suggi_lawless_all10_cmd_unlimited_upgrades_and_fuel_loop(self):

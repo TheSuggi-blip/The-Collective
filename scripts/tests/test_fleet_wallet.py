@@ -67,7 +67,8 @@ class WalletTests(unittest.TestCase):
     def test_each_low_wallet_is_topped_up_by_the_richest_of_its_division_and_never_twice(self):
         rows = self.wallet.wallets(str(self.data))
         gifts = self.wallet.plan_gifts(rows, {})
-        self.assertEqual(gifts, [("miner-3", "miner-1", 22500), ("miner-3", "miner-2", 21500), ("Prime Directive", "trader-1", 45000)])  # Option A: workers 25k, traders 50k
+        T = self.wallet.TARGET                                    # a worker is topped up to its working float, a trader to 50k
+        self.assertEqual(gifts, [("miner-3", "miner-1", T - 2500), ("miner-3", "miner-2", T - 3500), ("Prime Directive", "trader-1", 45000)])
         sent = []
         self.wallet.give = lambda donor, pilot, credits: (sent.append((donor, pilot, credits)) or True, "ok")
         os.environ["HERMES_SESSION_PROFILE"] = "unity"
@@ -76,7 +77,7 @@ class WalletTests(unittest.TestCase):
         self.assertEqual(sent, gifts)
         rows = json.loads((self.data / "fleet" / "onetime.json").read_text())
         tops = [r[1:] for r in rows if r[2] == "Wallet top-up"]
-        self.assertEqual(tops[:2], [["miner-3", "Wallet top-up", -22500], ["miner-1", "Wallet top-up", 22500]])
+        self.assertEqual(tops[:2], [["miner-3", "Wallet top-up", -(self.wallet.TARGET - 2500)], ["miner-1", "Wallet top-up", (self.wallet.TARGET - 2500)]])
         self.assertEqual(sum(r[3] for r in rows if r[2] == "Wallet top-up"), 0)               # the fleet's money does not move
         sent.clear()
         self.wallet.main(["topup", "--data", str(self.data)])                                  # the wallets still read low: no second gift
@@ -122,10 +123,10 @@ class WalletTests(unittest.TestCase):
         self.assertEqual(self.wallet.main(["topup", "--data", str(self.data)]), 1)             # one gift failed: the pass says so and goes on
         self.assertEqual(calls, ["miner-1", "miner-2", "trader-1"])
         gifts = [json.loads(line) for line in (self.data / "fleet" / "gifts.jsonl").read_text().splitlines()]
-        self.assertEqual([(g["from"], g["to"], g["credits"]) for g in gifts if g["credits"]], [("miner-3", "miner-1", 22500), ("Prime Directive", "trader-1", 45000)])
-        self.assertEqual([(g["to"], g["credits"], g["unsure"]) for g in gifts if "unsure" in g], [("miner-2", 0, 21500)])
+        self.assertEqual([(g["from"], g["to"], g["credits"]) for g in gifts if g["credits"]], [("miner-3", "miner-1", self.wallet.TARGET - 2500), ("Prime Directive", "trader-1", 45000)])
+        self.assertEqual([(g["to"], g["credits"], g["unsure"]) for g in gifts if "unsure" in g], [("miner-2", 0, (self.wallet.TARGET - 3500))])
         rows = json.loads((self.data / "fleet" / "onetime.json").read_text())
-        self.assertEqual([r[3] for r in rows if r[2] == "Wallet top-up"], [-22500, 22500, -45000, 45000])
+        self.assertEqual([r[3] for r in rows if r[2] == "Wallet top-up"], [-(self.wallet.TARGET - 2500), (self.wallet.TARGET - 2500), -45000, 45000])
         calls.clear()
         self.wallet.main(["topup", "--data", str(self.data)])                                  # all three on cooldown: none is given twice
         self.assertEqual(calls, [])
@@ -138,7 +139,7 @@ class WalletTests(unittest.TestCase):
         self.wallet.give = late
         self.wallet.main(["topup", "--data", str(self.data)])
         gifts = [json.loads(line) for line in (self.data / "fleet" / "gifts.jsonl").read_text().splitlines()]
-        self.assertEqual([(g["to"], g["credits"]) for g in gifts], [("miner-1", 22500), ("trader-1", 45000)])     # the wallet showed each: booked
+        self.assertEqual([(g["to"], g["credits"]) for g in gifts], [("miner-1", (self.wallet.TARGET - 2500)), ("trader-1", 45000)])     # the wallet showed each: booked
         self.put({"miner-1": 2500, "miner-3": 80000})
         (self.data / "fleet" / "gifts.jsonl").write_text("")
         self.wallet.give, self.wallet.BUDGET = give, -1                                         # the pass's seconds are used up: the gift waits for the next pass
@@ -863,7 +864,11 @@ if __name__ == "__main__":
         # 4C / 5A manifest Bursars organically keep 100k (sweep at 120k), while regular workers stay 25k/35k
         self.assertEqual(w.keep_for("MCV Shekel"), (100000, 120000))
         self.assertEqual(w.keep_for("IFV Hephaestus"), (100000, 120000))
-        self.assertEqual(w.keep_for("miner-1"), (25000, 35000))
+        keep, sweep_at = w.keep_for("miner-1")
+        self.assertLess(keep, sweep_at)                          # a sweep leaves the float, never takes it
+        self.assertGreaterEqual(keep, w.TARGET)                  # a top-up never lifts a worker past its own keep: no ping-pong
+        self.assertGreater(w.TARGET, w.LOW)
+        self.assertGreater(w.LOW, w.FLOOR)
 
     def test_book_direct_deposit_uses_canonical_lock_with_zero_lost_updates(self):
         import concurrent.futures

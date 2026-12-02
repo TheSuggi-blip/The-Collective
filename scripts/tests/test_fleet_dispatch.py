@@ -84,8 +84,9 @@ class PirateTests(Tree):
             for row in rows:
                 handle.write(json.dumps(row) + "\n")
 
-    def test_a_hunt_a_mine_and_a_guard_where_a_pirate_was_seen_within_six_hours_are_closed(self):
-        self.sightings({"at": self.stamp(2), "system": "far", "poi": "nebula", "pilots": [], "pirates": 1, "creatures": 3},
+    def test_a_hunt_a_mine_and_a_guard_where_a_pirate_was_seen_within_the_window_are_closed(self):
+        inside, outside = self.dispatch.PIRATE_HOURS * 0.5, self.dispatch.PIRATE_HOURS + 1
+        self.sightings({"at": self.stamp(inside), "system": "far", "poi": "nebula", "pilots": [], "pirates": 1, "creatures": 3},
                        {"at": self.stamp(1), "system": "home", "poi": "core", "pilots": [], "pirates": 0, "creatures": 0})
         seen = self.dispatch.pirates(str(self.data), self.now)
         self.assertEqual(set(seen), {"far"})
@@ -97,10 +98,10 @@ class PirateTests(Tree):
         guard = {"id": "watch", "kind": "guard", "title": "t", "guards": "mine", "station": "home:core:base"}
         self.assertIn("pirates seen in far", self.dispatch.why_not(pilot, "watch", guard, dict(state, root=str(self.root), orders={"miner-1": "mine mine"}))[0])
         self.assertIsNone(self.dispatch.why_not(pilot, "missions", routes["missions"], state)[0])      # a circuit at home is not touched
-        self.sightings({"at": self.stamp(7), "system": "far", "poi": "nebula", "pilots": [], "pirates": 2, "creatures": 3})
-        self.assertEqual(self.dispatch.pirates(str(self.data), self.now), {})                         # older than six hours: open again
+        self.sightings({"at": self.stamp(outside), "system": "far", "poi": "nebula", "pilots": [], "pirates": 2, "creatures": 3})
+        self.assertEqual(self.dispatch.pirates(str(self.data), self.now), {})                         # older than the window: open again
         (self.data / "observations").mkdir()
-        (self.data / "observations" / "intel.jsonl").write_text(json.dumps({"t": self.stamp(3), "kind": "pirate", "subject": "far", "fields": {}}) + "\n"
+        (self.data / "observations" / "intel.jsonl").write_text(json.dumps({"t": self.stamp(inside), "kind": "pirate", "subject": "far", "fields": {}}) + "\n"
                                                                  + json.dumps({"t": self.stamp(1), "kind": "pirate", "subject": "home", "fields": {"last": self.stamp(30)}}) + "\n"
                                                                  + "not json\n")
         self.assertEqual(set(self.dispatch.pirates(str(self.data), self.now)), {"far"})              # a member's line counts; a summary by its last fight
@@ -1219,15 +1220,16 @@ class TurnT2130Tests(Tree):
         old = dict(short, started=self.stamp(3))
         self.assertEqual(self.pick("drone-1", rows=[old, dict(old), dict(old)])[0], "missions")   # three short runs: still no try
 
-    def test_a_heavy_pirate_pack_closes_its_system_a_day_a_light_one_six_hours(self):
+    def test_a_heavy_pirate_pack_closes_its_system_longer_than_a_light_one(self):
         (self.data / "observations").mkdir()
-        lines = [{"t": self.stamp(10), "kind": "pirate", "subject": "far", "fields": {"hull": 120, "shield": 100}} for _ in range(5)]
-        lines.append({"t": self.stamp(10), "kind": "pirate", "subject": "home", "fields": {"hull": 120, "shield": 100}})
+        between = (self.dispatch.PIRATE_HOURS + self.dispatch.PIRATE_HEAVY_HOURS) / 2.0    # past the light window, inside the heavy one
+        lines = [{"t": self.stamp(between), "kind": "pirate", "subject": "far", "fields": {"hull": 120, "shield": 100}} for _ in range(5)]
+        lines.append({"t": self.stamp(between), "kind": "pirate", "subject": "home", "fields": {"hull": 120, "shield": 100}})
         (self.data / "observations" / "intel.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
-        self.assertEqual(set(self.dispatch.pirates(str(self.data), self.now)), {"far"})       # 1,100 of hull and shield: 24 h
-        lines = [dict(r, t=self.stamp(30)) for r in lines]
+        self.assertEqual(set(self.dispatch.pirates(str(self.data), self.now)), {"far"})       # 1,100 of hull and shield: the heavy window
+        lines = [dict(r, t=self.stamp(self.dispatch.PIRATE_HEAVY_HOURS + 1)) for r in lines]
         (self.data / "observations" / "intel.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines))
-        self.assertEqual(self.dispatch.pirates(str(self.data), self.now), {})                 # older than a day: open again
+        self.assertEqual(self.dispatch.pirates(str(self.data), self.now), {})                 # older than the heavy window: open again
 
     def test_a_mine_route_with_deposit_faction_runs_mine_py_with_deposit_faction(self):
         route = dict(ROUTES["mine"], deposit="faction")

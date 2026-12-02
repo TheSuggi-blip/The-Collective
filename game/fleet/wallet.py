@@ -96,8 +96,10 @@ import dispatch                                   # noqa: E402  flagships, roles
 import division                                   # noqa: E402  who asks, which roles are whose
 
 FLOOR = 3000                   # rule F7: hard HALT line
-LOW = 15000                    # Option A (Suggi 2026-11-28): 25k worker floor frees ~10.4M cr for Twin-Capital builds
-TARGET = 25000                 # ... topped up to 25k safe floor (zero ping-pong with KEEP_WORK=25k / SWEEP_WORK=35k)
+LOW = 4000                     # a worker under this is topped up (Suggi 2026-12-02: money goes to upgrades, not floats)
+TARGET = 10000                 # ... to this: fuel and repairs for a run (the fleet's whole fuel bill is about 250 cr a
+                               # ship-hour); 25k pushed about 2.1M cr a day from the treasury into 400 wallets and held
+                               # the treasury at its 100k top-up floor, under every upgrade floor (2026-12-02)
 LOW_TRADER = 25000             # trader/command wallet under this is topped up
 TARGET_TRADER = 50000          # ... to 50k safe floor
 KEEP = 50000                   # a P2P donor never drops below its own 50k safe floor
@@ -116,8 +118,8 @@ KEEP_BURSAR = 100000           # Option A (Suggi 2026-11-29): organic 100k MM wo
 SWEEP_BURSAR = 120000          # ... sweep excess above 100k once a Bursar hits 120k (wallet.py drain pulls anytime)
 SWEEP_HAUL = 35000             # Option A: hauler/liner sweeps above 25k into Treasury until Twin Capital is funded
 KEEP_HAUL = 25000              # Option A: 25k safe working floor for haulers/liners (Traders stay 50k)
-SWEEP_WORK = 35000             # Option A: workers sweep above 25k into Treasury for fast Wave 1/2 & Lanternwick builds
-KEEP_WORK = 25000              # Option A: 25k safe working floor (Bursars/Traders stay 50k; zero dry-ship stalls)
+SWEEP_WORK = 14000             # workers (miners, hunters, scouts) sweep above KEEP_WORK into the treasury once they hold this
+KEEP_WORK = 10000              # a worker's working float (top-up TARGET reaches it, never past it: no ping-pong)
 DRAIN_FLOOR = 25000            # default floor for emergency mass liquidity drain to Treasury
 DRAIN_MIN_FLOOR = 10000        # hard lower guardrail for emergency drain
 FULL_PURSE_ROLES = frozenset(("trader", "command"))

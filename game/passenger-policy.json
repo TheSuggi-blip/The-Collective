@@ -17,7 +17,7 @@
   "lounge_detour_max_hops": 4,
   "lounge_min_free_slots": 2,
   "policed_only": false,
-  "avoid_pirate_hours": 4.0,
+  "avoid_pirate_hours": 2,
   "avoid_pirate_strongholds": true,
   "min_fuel_pct_before_jump": 25.0,
   "max_reposition_hops": 18,

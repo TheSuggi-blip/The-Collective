@@ -125,7 +125,7 @@
   "exclude_strongholds": true,
   "note": "2026-11-27 (Trinity, Suggi approved): Strictly 1 Bursar per station (priority_max_per_station=1, max_per_station=1) across all 55 desks (25 4C + 30 5A): all 33 Empire NPC hubs + Collective Resort Ridgecrest + top 21 liquid calm rival Exchanges (BUSY/IRLC/HEXC/DEAD/BEIN/BEAT/CRFT). Empty zero-depth neutral stations excluded.",
   "exclude_pirates": true,
-  "pirate_avoid_hours": 6.0,
+  "pirate_avoid_hours": 2,
   "include_empty_neutral_stations": false,
   "enabled": true,
   "priority_max_per_station": 1,

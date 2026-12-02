@@ -176,7 +176,10 @@ class WalletRoleCapTests(unittest.TestCase):
         }
         named = {"Prime Directive": {"role": "command"}}
         plan = wallet.plan_sweep(fleet, "Prime Directive", set(), named)
-        self.assertEqual(plan, [("miner-2", 57000), ("hauler-2", 43000), ("drone-1", 40000), ("trader-2", 25000), ("miner-1", 24999)])
+        K = wallet.KEEP_WORK                                      # workers keep their float, haulers 25k, traders 50k
+        expect = [("miner-2", 82000 - K), ("hauler-2", 68000 - wallet.KEEP_HAUL), ("drone-1", 65000 - K),
+                  ("trader-2", 75000 - wallet.KEEP_SHIP), ("miner-1", 49999 - K)]
+        self.assertEqual(plan, sorted(expect, key=lambda r: -r[1]))
         drain_plan = wallet.plan_drain(fleet, "Prime Directive", set(), floor=25000)
         self.assertEqual(drain_plan[0], ("miner-2", 57000))
         self.assertEqual(dict(drain_plan)["miner-1"], 24999)
