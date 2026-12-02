@@ -89,8 +89,8 @@ Kept by Apollo. Routes: 76. Ships: 90.
 | 67 | [join-krynn-bloodforge](join-krynn-bloodforge.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 20 jumps | once per pilot, up to 60 ships, empty hold, under corporation_management 7, standing work | all 90 |
 | 68 | [craft-network](craft-network.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | -- | up to 12 ships, standing work | all 90 |
 | 69 | [passenger-network](passenger-network.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | -- | up to 28 ships, standing work, on | all 90 |
-| 70 | [haul-network-builder](haul-network-builder.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | -- | up to 1 ships, from corporation_management 7, standing work | all 90 |
-| 71 | [haul-network](haul-network.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | -- | up to 100 ships, under corporation_management 7, standing work | all 90 |
+| 70 | [haul-network-builder](haul-network-builder.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | -- | up to 1 ships, standing work | all 90 |
+| 71 | [haul-network](haul-network.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | -- | up to 100 ships, standing work | all 90 |
 | 72 | [supply-bunker-gsc-0044-own-cells](supply-bunker-gsc-0044-own-cells.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 6 jumps | up to 1 ships, empty hold, from 5,000 cr, with 29 fuel_cell stored at node_beta_industrial_station, standing work | all 90 |
 | 73 | [supply-bunker-gsc-0044](supply-bunker-gsc-0044.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 6 jumps | up to 1 ships, empty hold, from 12,000 cr, standing work | all 90 |
 | 74 | [supply-bunker-atria-own-cells](supply-bunker-atria-own-cells.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 7 jumps | up to 1 ships, empty hold, from 5,000 cr, with 29 fuel_cell stored at node_beta_industrial_station, standing work | all 90 |
