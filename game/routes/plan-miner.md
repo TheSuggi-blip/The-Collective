@@ -152,7 +152,7 @@ Kept by Zero. Routes: 172. Ships: 130.
 | 130 | [gather-garnet-belt](gather-garnet-belt.json) | [Off](index-off.md) | beyond the border, 5 jumps | up to 3 ships, empty hold, standing work, off | all 130 |
 | 131 | [gather-glasslight-shoal-silicon](gather-glasslight-shoal-silicon.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 10 jumps | up to 1 ships, empty hold, standing work | all 130 |
 | 132 | [gather-gliese-876-belt-carbon](gather-gliese-876-belt-carbon.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 7 jumps | up to 3 ships, empty hold, standing work | all 130 |
-| 133 | [gather-goldcrest-gold](gather-goldcrest-gold.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 7 jumps | up to 2 ships, empty hold, standing work | all 130 |
+| 133 | [gather-goldcrest-gold](gather-goldcrest-gold.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 7 jumps | up to 3 ships, empty hold, standing work | all 130 |
 | 134 | [gather-gsc-0007-dark-beacon-silicon](gather-gsc-0007-dark-beacon-silicon.json) | [Standing Work, Reading and Waiting](index-standing-work.md) | beyond the border, 27 jumps | up to 1 ships, empty hold, born nebula, standing work | all 130 |
 | 135 | [gather-gsc-0044-belt-faction](gather-gsc-0044-belt-faction.json) | [Off](index-off.md) | beyond the border, 6 jumps | up to 3 ships, empty hold, standing work, off | all 130 |
 | 136 | [gather-gsc-0044-forgotten-tailings-faction](gather-gsc-0044-forgotten-tailings-faction.json) | [Off](index-off.md) | beyond the border, 6 jumps | up to 3 ships, empty hold, standing work, off | all 130 |
