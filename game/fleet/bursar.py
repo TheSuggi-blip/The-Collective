@@ -1750,8 +1750,9 @@ _FUEL_TRICKLE_NEXT = {}     # pilot -> the time before which its desk does not a
 
 
 def fuel_feedstock_kept(policy):
-    """Goods a desk never pulls out of faction storage for sale while the trickle is on: the feedstock of our own
-    fuel cells (craft.fuel_trickle_keep; one unit of crystallized biogas is two cells, which we otherwise buy)."""
+    """Goods a desk at a lockbox base never sells while the trickle is on, neither pulled out of faction storage nor
+    listed from its own storage: the feedstock of our own fuel cells (craft.fuel_trickle_keep; one unit of
+    crystallized biogas is two cells, which we otherwise buy)."""
     cfg = (policy.get("craft") or {}) if isinstance(policy, dict) else {}
     if not isinstance(cfg, dict) or not cfg.get("enabled", False):
         return set()
@@ -2769,6 +2770,10 @@ def main(argv=None):
                         pass
                 book = save_station(base_id, sys_id)
                 open_needs, reserved, catalog_vals = load_needs_and_reserves(REPO, DATA)
+                if base_id in _bursar_active_lockboxes(DATA):
+                    # At a lockbox base the feedstock of our own fuel cells is cracked (fuel_trickle), never sold: not pulled
+                    # out of faction storage for sale, not listed from the desk's own storage (a copy: the set is shared).
+                    reserved = set(reserved) | fuel_feedstock_kept(policy)
                 hold = get_cargo()
                 for iid, q in list(hold.items()):
                     if q > 0 and iid not in PROTECTED_ITEMS:
@@ -2794,7 +2799,6 @@ def main(argv=None):
                         # The goods the consolidation lane puts into faction storage are never pulled back out for sale.
                         _cf_cfg = policy.get("consolidate_to_faction") or {}
                         _no_pull = _consolidate_items(REPO, _cf_cfg) if isinstance(_cf_cfg, dict) and _cf_cfg.get("enabled", False) else set()
-                        _no_pull = set(_no_pull) | fuel_feedstock_kept(policy)   # nor the feedstock of our own fuel cells
                         picks = _select_faction_surplus_to_pull(fac_here, book, set(reserved) | _no_pull, free_h, max_kinds=8, catalog_vals=catalog_vals, depot_floors=_central_depot_floors(REPO, base_id), item_sizes=_bursar_item_sizes(DATA))
                         for p_iid, p_q in picks:
                             rw = raw("withdraw", {"item_id": p_iid, "quantity": p_q, "target": "faction"}, group="spacemolt_storage")

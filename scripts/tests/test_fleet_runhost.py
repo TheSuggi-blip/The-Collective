@@ -472,7 +472,8 @@ class DrainFreeHandoverTests(Shelf):
         os.environ["FLEET_HOST_MAX_RETIRING_AGE"] = "2"
         self.addCleanup(os.environ.pop, "FLEET_HOST_MAX_RETIRING_AGE", None)
         host = self.runhost.Host(self.fleet, self.data, say=self.said.append, managed=True, debounce=0.0)
-        self.assertEqual(host.leave_after, 1.0)                         # half of a short limit; 180 s before 900 s
+        self.assertEqual(host.leave_after, 1.0)                         # half of a short limit; 450 s before 900 s
+        self.assertGreaterEqual(self.runhost.RETIRING_STOP_BEFORE, 450)  # 180 s left 76 of 229 told runs to the kill
         self.runner("waits.py", WAITS)
         self.submit("ship-m1", "waits.py", self.go)
         self.assertTrue(host.step(now=100.0))

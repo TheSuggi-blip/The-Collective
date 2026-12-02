@@ -1276,7 +1276,7 @@ def _relocate_with_refuel(pilot, ship_doc, reloc, world, data_dir, repo_root):
                     print("%s %s hunt_net: relocate refuel pit-stop -> %s (%s) en route to %s" % (
                         utc_now(), pilot, pit[0], pit[2], dst_sys
                     ), flush=True)
-                    ok_p, _ = _goal(pilot, "prepare-at-station", {
+                    ok_p, _ = _goal_msg(pilot, "prepare-at-station", {
                         "systemId": pit[0], "poiId": pit[1], "baseId": pit[2], "refuel": True,
                     }, timeout_s=360)
                     if not ok_p:
@@ -1284,7 +1284,7 @@ def _relocate_with_refuel(pilot, ship_doc, reloc, world, data_dir, repo_root):
                     pos = pit[3]
         except Exception as _re:
             print("%s %s hunt_net: relocate pit-stop err: %s" % (utc_now(), pilot, str(_re)[:80]), flush=True)
-    ok, msg = _goal(pilot, "prepare-at-station", {
+    ok, msg = _goal_msg(pilot, "prepare-at-station", {
         "systemId": reloc["system"], "poiId": reloc["poi"], "baseId": reloc["base"], "refuel": True,
     }, timeout_s=540)
     if (not ok) and "insufficient fuel" in str(msg or "").lower() and cur_sys:
@@ -1296,7 +1296,7 @@ def _relocate_with_refuel(pilot, ship_doc, reloc, world, data_dir, repo_root):
             near2 = _fp_r2.nearest_fuel(adj, cur_sys, fst2)
             if near2:
                 _goal(pilot, "prepare-at-station", {"systemId": near2[1], "poiId": near2[2], "baseId": near2[3], "refuel": True}, timeout_s=300)
-                ok, msg = _goal(pilot, "prepare-at-station", {
+                ok, msg = _goal_msg(pilot, "prepare-at-station", {
                     "systemId": reloc["system"], "poiId": reloc["poi"], "baseId": reloc["base"], "refuel": True,
                 }, timeout_s=540)
         except Exception:
@@ -1921,21 +1921,31 @@ def _raw(pilot, action, params=None, group="spacemolt"):
     return st, sc, ans
 
 
-def _goal(pilot, gtype, opts, timeout_s=240):
+def _goal_msg(pilot, gtype, opts, timeout_s=240):
+    """Give the engine one goal and wait for it: (ok, message). The message is what the engine answered when the goal
+    was not carried out (a caller reads "insufficient fuel" from it), "" when it was. _goal is the same without the
+    message: from 2026-11-29 three callers unpacked `ok, msg = _goal(...)` from its one bool and ended their run on a
+    TypeError whenever a hunter was sent to another ground with a refuel stop."""
     q = urllib.parse.quote(pilot, safe="")
     t_lim = max(30, int(timeout_s or 240))
     st, ans = _gate_call("POST", "/accounts/%s/goal" % q, {"type": gtype, "options": opts}, timeout=t_lim)
     if st not in (200, 201) or not isinstance(ans, dict) or "error" in ans:
-        return False
+        return False, str((ans.get("error") if isinstance(ans, dict) else None) or "http %s" % st)[:300]
     if "success" in ans:
-        return bool(ans.get("success"))
+        ok = bool(ans.get("success"))
+        return ok, ("" if ok else json.dumps(ans, sort_keys=True, default=str)[:300])
     end_t = time.time() + t_lim
     while time.time() < end_t and not (DATA / "fleet" / "STOP").exists():
         _, acc = _gate_call("GET", "/accounts/" + q, timeout=20)
-        if not acc.get("hasExecutingGoal"):
-            return True
+        if not (acc.get("hasExecutingGoal") if isinstance(acc, dict) else False):
+            return True, ""
         time.sleep(6)
-    return False
+    return False, "not finished within %d s" % t_lim
+
+
+def _goal(pilot, gtype, opts, timeout_s=240):
+    """Give the engine one goal and wait for it: True when it was carried out (see _goal_msg for the reason)."""
+    return _goal_msg(pilot, gtype, opts, timeout_s=timeout_s)[0]
 
 
 def _foreign_ranched(c):

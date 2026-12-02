@@ -157,6 +157,22 @@ class TrickleTests(unittest.TestCase):
             self.assertEqual(used - bound, set(), ast.dump(c)[:200])
         self.assertNotIn("fuel_trickle_target", src)
         self.assertIn('say("bursar_fuel_trickle err:', src)                 # a failure of the lane is written, never swallowed
+        # One rule for the feedstock: at a lockbox base it joins the desk's reserved set before anything is pulled or
+        # planned for sale (the sell planner runs before the trickle in a pass and listed what it was to crack).
+        keep = src.index("reserved = set(reserved) | fuel_feedstock_kept(policy)")
+        self.assertIn("if base_id in _bursar_active_lockboxes(DATA):", src[keep - 400:keep])
+        self.assertLess(keep, src.index("_select_faction_surplus_to_pull("))
+        self.assertLess(keep, src.index("plan_bursar_actions("))
+
+    def test_the_sell_planner_lists_no_reserved_feedstock(self):
+        book = {"crystallized_biogas": {"best_buy": 60, "best_buy_qty": 500, "best_sell": 90, "best_sell_qty": 100},
+                "ore_x": {"best_buy": 90, "best_buy_qty": 50, "best_sell": 110, "best_sell_qty": 50}}
+        stored = {"crystallized_biogas": 80, "ore_x": 8}
+        vals = {"crystallized_biogas": 80, "ore_x": 100}
+        sells = lambda reserved: {a[1] for a in bursar.plan_bursar_actions(book, stored, [], {}, reserved, vals, 80000, bursar.DEFAULT_POLICY)
+                                  if a[0].startswith("sell_")}
+        self.assertIn("crystallized_biogas", sells(set()))
+        self.assertEqual(sells(bursar.fuel_feedstock_kept(POLICY)), {"ore_x"})
 
     def test_the_live_policy_carries_the_lanes_keys(self):
         craft = json.loads((ROOT / "game" / "bursar-policy.json").read_text(encoding="ascii"))["craft"]

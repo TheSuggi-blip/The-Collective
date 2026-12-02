@@ -79,7 +79,9 @@ MAX_RETIRING = 3             # retiring worker generations allowed in flight dur
 MAX_RETIRING_AGE = 900       # hard ceiling (15m) before a retiring worker is SIGTERM/SIGKILL'd
 TOTAL_RSS_MB = 5800          # cap total RSS across active + retiring workers before pausing new handovers (8 GiB runner container)
 DEBOUNCE = 5.0               # seconds watched files stay quiet before requesting a single handover
-RETIRING_STOP_BEFORE = 180   # a retiring worker tells its runs to stop this long before MAX_RETIRING_AGE (at most half of it)
+RETIRING_STOP_BEFORE = 450   # a retiring worker tells its runs to stop this long before MAX_RETIRING_AGE (at most half of it);
+#                              180 s left 76 of 229 and 61 of 145 told runs on the worker at its kill (2026-12-02): a run
+#                              hears the stop at its next sleep, and one inside a long engine goal sleeps minutes later
 STACK_KB = 1024              # a run thread's stack (the system's 8 MB held 1.58 MB of memory per idle thread in gVisor)
 SWITCH_MS = 0                # the interpreter's switch interval in ms; 0 keeps Python's own 5 ms (an experiment's knob only)
 MEMORY_LEAVE_AFTER = 120     # a worker retired for its memory tells its runs to stop after this many seconds
