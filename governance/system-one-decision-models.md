@@ -20,8 +20,10 @@ calibrated probabilities, no generated text) help run the fleet? Short answer:
 ship hot path, never for numbers, never as the accountant.** This file records
 what was verified, where it fits our architecture, and the gated rollout plan.
 
-Status: **PROPOSAL -- nothing integrated.** Needs Suggi's go for an API key and
-a budget cap (section 8).
+Status: **analysis-only use live** (`game/fleet/oracle.py`, `game/oracle-policy.json`
+`decision_model`; tool `oracle view=strategy` judges with it); **no ship-path
+integration**. The `decide.py` service and `game/decide-policy.json` below are
+planned, not built; they need Suggi's go for an API key and a budget cap (section 8).
 
 ## 1. What these models are (checked 2026-11-30)
 

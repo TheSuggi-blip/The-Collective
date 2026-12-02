@@ -18,8 +18,9 @@ Living strategic progression manual for The Collective (`[CLTV]`), tracking:
 2. **Where we stand right now:** live Consolidated Enterprise Value, fleet
    readiness, territory, and rate-limiting bottlenecks.
 3. **Where we are going:** the three-horizon progression ladder (**Immediate Days ->
-   Mid-Term Weeks -> Long-Term Months**) mapped directly to Suggi's Standing
-   Orders (`S1-S5`) and Standing Goals (`G1-G5`).
+   Mid-Term Weeks -> Long-Term Months**) mapped to Suggi's six Standing Goals
+   (`SG1-SG6`, the orders in force) and the phases of the business plan
+   (`governance/fleet-division-handbook.md`).
 
 The conceptual architecture below is human/architect-curated; the live metrics,
 12-rung completion bars, milestone unlocks, and weekly/monthly financial ledgers
@@ -29,11 +30,11 @@ Command Station HUD under `Docs -> Progression`).
 
 ## 1. The Three Strategic Horizons
 
-| Horizon | Core Objective | Governing Orders & Gates | Key Unlock |
+| Horizon | Core Objective | Standing Goals & Rules | Key Unlock |
 | :-- | :-- | :-- | :-- |
-| **Horizon 1: Days (Immediate)** | Flip 24h steady cashflow positive, commission first Tier-2 class hulls (`Resonance Miner`, `Recursion`, `Apophenia`), and found Frontier Outpost #2 (`Atria`). | `S1`, `S2`, `S3`, `F8`, `F17`, `F37` | 2.8x miner cargo holds, 3-weapon hunters, zero empty jump-loop burn, north-road staging bunker. |
-| **Horizon 2: Weeks (1-3 Weeks)** | Seat all `246` Wave-3 ships (`400` cap via `Guild Hall`), standardize Tier-2 hulls + Tier-3 modules across divisions, complete up to `8` resource-monopoly outposts, and scale Station Bursar market-making (`contracts.log`). | `S2`, `S3`, `S4`, `G2`, `G3`, `G4`, `F11`, `F33`, `F39` | Full faction storage/tax synergy, high-margin regional arbitrage, self-feeding outpost supply chains. |
-| **Horizon 3: Months (1-3+ Months)** | Construct Sovereign Station #1 at `Yildun` (`station_core_foundry` + `station_core`), expand armada to `500` ships (`G5`), launch civilian passenger lines (`G1`), unlock Tier-3/4 hulls + Tier-5 Flagship Mobile City (`F10`), and contend for Galactic Top-3 (`[BUSY]`, `[HEXC]`, `[IRLC]`). | `S1-S5`, `G1-G5`, `F10`, `F16` | Zero-fee sovereign industrial hub, 500-ship autonomous economy, mobile flagship city, multi-billion EV contention. |
+| **Horizon 1: Days (Now)** | The chain running end to end without attention: 24h core operating profit above zero, then a 50% margin; the resort stocked from our own production; public fuel toward 1 cr/u; treasury above its floors; T2 hulls by wing as the upgrade policy allows. | `SG2`, `SG3`, `SG4`, `F8`, `F17`, `F37` | Self-paying fleet, stocked venues, cheap public fuel. |
+| **Horizon 2: Weeks (1-3 Weeks)** | Station #2 (`Lanternwick`), outposts #4-#8 and ranches at the chosen sites of `game/map/sites.tsv`; T2 hulls and T3 modules across wings; rival capability gaps closed (wormhole routing, owned ranches, in-space refuelling, escorted mining). | `SG1`, `SG3`, `SG4`, `SG5`, `F11`, `F33`, `F39` | Twin capital, self-feeding outpost supply chains, regional market-making. |
+| **Horizon 3: Months (1-3+ Months)** | Stations #3-#5 and the gate network; T3+ hulls and the Tier-5 Mobile Base (`F10`); the second 500 ships (1,000 seats); contention for galactic #1. | `SG1`-`SG6`, `F10`, `F16` | 5-station utility network, 1,000-ship economy, mobile flagship city. |
 
 ## 2. Live Progression Gauges, Milestones & Period Ledgers
 

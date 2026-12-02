@@ -1,7 +1,7 @@
 ---
 id: 20261124T104013Z
 title: Competitive Intelligence Sweep and Strategic Improvement Plan
-status: active
+status: snapshot-2026-11-24
 owner: Command
 updated: 2026-11-24
 scope: galactic-rivals-benchmark-and-improvement
@@ -10,7 +10,12 @@ tags: [strategy, rivals, benchmark, upgrades, economy, hud, playbooks]
 
 # Competitive Intelligence Sweep and Strategic Improvement Plan
 
-Living competitive audit of The Collective (CLTV) against all active galactic
+> **ARCHIVED 2026-12-02 -- historical snapshot** of 2026-11-24 10:35 UTC; its counts
+> (seats, bases, Officers, hull tiers) are frozen at that hour and not in force. Live:
+> `hive.py rival`, `hive.py rivals`, tool `fleet view=rival`. Current plan:
+> `governance/fleet-division-handbook.md`.
+
+Competitive audit of The Collective (CLTV) against all active galactic
 factions tracked in `read.db` (`rival_snapshots`, `met`, `books`,
 `public_battles`, `stations`) and the Command Station Empire HUD
 (`game/fleet/rivals.py`). Snapshot window: **35.7 hours** ending

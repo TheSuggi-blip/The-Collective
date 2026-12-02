@@ -4,6 +4,7 @@ id: 20261122T035948Z
 tier: governance
 author: Trinity
 updated: 2026-11-24
+status: archived-2026-12-02
 links:
   - governance/the-collective-constitution.md
   - governance/strategy.md
@@ -18,6 +19,11 @@ links:
 ---
 
 # The Collective -- Agent Roles, Swarm Orchestration & Engineering Learnings
+
+> **ARCHIVED 2026-12-02** -- describes the retired multi-Admiral model (Unity and five
+> Division Admirals as Hermes agents taking turns, to 2026-11-27); not in force. Since
+> 2026-11-28 Trinity, the Fleet Admiral, is the sole operator. Current:
+> `governance/fleet-division-handbook.md`.
 
 Lasting blueprint of how The Collective's six autonomous agents are structured,
 why this multi-agent architecture succeeds in an open-ended economic sandbox,

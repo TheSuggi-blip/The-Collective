@@ -7,6 +7,8 @@ author: Trinity
 
 # Passenger and Resort Liners Wing (6B) Strategy, Tourism Economics, and Activation Roadmap
 
+> **Status 2026-12-02:** wing research note of 2026-11-27. Its figures are dated snapshots; current values live in the files it names (`game/*-policy.json`, `game/upgrade-policy.json`, `game/fleet/wallet.py`), never in this text. The plan, this wing's KPIs and its hand-offs: `governance/fleet-division-handbook.md`.
+
 ## Abstract
 
 Wing `6B. Passenger & Resort Liners` is The Collective's 28-ship dedicated commercial tourism and passenger-transport wing, manned by Outer Rim Logistic Support Vessels (`LSV` prefix) earmarked for SpaceMolt's luxury liner progression ladder (`loose_change` -> `consortium` -> `concordia` -> `comet`) [1][2]. Unlike every other active wing in the 500-ship fleet, `6B` hull upgrades are deliberately held at `max_auto_tier: 0` in `game/upgrade-policy.json` until a dedicated, profitable `passenger-network` AutoNet (`passenger_net.py`) is engineered and live-verified -- preventing millions of credits from sitting idle in specialized luxury cabins before the booking runner is online [1][3]. Rival intelligence confirms why `6B` is a strategic goldmine once activated: `[IRLC]` operates 28 T3 `Concordia` luxury passenger liners as a core pillar of its `+4.22M cr/h` wealth engine, and `[HEXC]` monetizes `Hex Star` resort tourism directly alongside its 11 sovereign bases [4]. With Collective Resort Ridgecrest (`a2cee88abdcb31db229c04315f0ef6e1`) already live with 13 active rent-free facilities and hospitality supply chains (`purified_water`, `space_pizza`, `solarian_biotic`, `station_seltzer`, `void_espresso`, `lumen_honey_cake`) built into `bursar-policy.json`, `6B` represents The Collective's highest-upside untapped revenue vertical [5][6][7]. Until `passenger-network` launches, `6B` ships stay productively employed in core Logistics haulage and piloting/navigation leveling rather than sitting docked. Directly supporting Standing Goals 1, 3, 4, and 6 (utilizing every profitable mechanic SpaceMolt offers without artificial self-handicaps), Wing `6B` stages 28 Outer Rim luxury liners to transform Collective Resort Ridgecrest and four future regional stations into high-margin commercial tourism hubs [1][7]. By intentionally holding `6B` hull capex at zero while pilots build Piloting and Navigation mastery in transitional Logistics work -- and unlocking `Loose Change -> Consortium -> Concordia -> Comet` upgrades immediately after a profitable `passenger-network` live soak -- The Collective maximizes capital efficiency today while locking in `[IRLC]`-scale uncorrelated tourism cash flow tomorrow [1][3][4].
@@ -42,7 +44,7 @@ Even before `passenger_net.py` is coded, three critical foundations of the touri
 ### Engineering Blueprint for Future `passenger-network` Activation
 
 Activating `6B` as a full autonomous profit center requires five coordinated engineering deliverables across the fleet stack [3][7]:
-1. **Board Ingestion (`store.py` & `bursar.py`):** Poll and persist live station passenger/charter boards across all 55+ Bursar hubs and owned resorts into `read.db` (extending the existing 60-second `missions`/`books` polling loop) [6].
+1. **Board Ingestion (`store.py` & `bursar.py`):** Poll and persist live station passenger/charter boards across all 55+ Bursar hubs and owned resorts into `read.db` (extending the existing per-poll (`poll_interval_s`) `missions`/`books` polling loop) [6].
 2. **Dynamic Liner Runner (`game/fleet/passenger_net.py` + `game/passenger-policy.json`):** Score multi-hop passenger charters by `(fare_cr - jump_fuel_cr) / total_jumps`, batch multiple passengers heading along shared empire corridors into one cabin fill, avoid active pirate systems (`pirate_avoid_hours`), and route VIP resort traffic directly through Collective Resort Ridgecrest and future regional resorts [7].
 3. **Cabin Fitting (`fit-policy.json`):** Add `6B.` luxury/standard passenger cabin, shield, and navigation-speed loadouts backed by authoritative `read.db:items.slot` lookup [12].
 4. **Wing-Locked Route (`game/routes/passenger-network.json`):** Lock `wing_prefix: ["6B."]`, `max_ships: 28`, so all 28 liners shift atomically onto passenger operations [3].
@@ -77,12 +79,12 @@ The operational roadmap for `6B` follows a disciplined four-gate launch sequence
 ## Sources
 
 1. `the-collective:game/upgrade-policy.json` -- Exact `6B. Passenger & Resort Liners` count (`28` Outer Rim `LSV`), `loose_change -> comet` ladder, and deliberate hold pending Passenger AutoNet.
-2. `knowledge/spacemolt-fleet-500-blueprint-and-empire-mechanics.md` -- `6B` wing design and Outer Rim transit speed synergies.
+2. Trinity's workspace knowledge file `spacemolt-fleet-500-blueprint-and-empire-mechanics.md` (private; not in this repository) -- `6B` wing design and Outer Rim transit speed synergies.
 3. `TASKS.md` -- Passenger AutoNet activation roadmap and staged rollout gating.
-4. `knowledge/spacemolt-rival-strategies-intelligence.md` -- `[IRLC]` (`28 Concordia`) and `[HEXC]` (`Hex Star`) tourism benchmarks.
+4. Trinity's workspace knowledge file `spacemolt-rival-strategies-intelligence.md` (private; not in this repository) -- `[IRLC]` (`28 Concordia`) and `[HEXC]` (`Hex Star`) tourism benchmarks.
 5. `the-collective:data/store/read.db` -- Verified `13` active rent-free facilities at Collective Resort Ridgecrest (`a2cee88abdcb31db229c04315f0ef6e1`) audited 2026-11-27.
 6. `the-collective:game/bursar-policy.json` -- Live hospitality consumable procurement and refining list (`space_pizza`, `solarian_biotic`, `void_espresso`, `purified_water`).
-7. `knowledge/spacemolt-stations-and-passenger-plan.md` -- Sovereign resort architecture, 5-station regional plan, and passenger mechanics.
+7. Trinity's workspace knowledge file `spacemolt-stations-and-passenger-plan.md` (private; not in this repository) -- Sovereign resort architecture, 5-station regional plan, and passenger mechanics.
 8. `the-collective:game/routes/craft-network.json` -- Mechanical `exclude_wing_prefix` isolating `6B` from docked crafting.
 9. `the-collective:game/routes/bursar-network.json` -- Mechanical `wing_prefix: ["4C.", "5A."]` confirming `6B` exclusion from stationary desks.
 10. `the-collective:game/fleet/haul.py` -- `_hub_upkeep_keep_floor` protecting resort hospitality stockpiles.

@@ -18,7 +18,7 @@ links:
 
 This blueprint documents how every credit, fuel unit, module purchase, mission reward,
 vault item, and internal handover flows from the live SpaceMolt engine through our
-bookkeeping layer into GAAP/IFRS-aligned financial statements, Admiral briefings, and
+bookkeeping layer into GAAP/IFRS-aligned financial statements, session briefings, and
 every tab of the Command Station HUD (`:8445`).
 
 ---
@@ -38,7 +38,7 @@ accounting is sufficient alone**:
    **Liquidity & Cash Burn** (you cannot buy fuel or pay NPC rent with unsold ore).
 2. **GAAP / IFRS Reconciliation & Managerial Layer (`game/fleet/accounting.py`):** Bridges
    the cash ledger to international accounting standards (**US GAAP / IFRS**, **IFRS 18**,
-   **IAS 7**, **IAS 2 / ASC 330**, and **Intercompany Transfer Pricing**) so Admirals and
+   **IAS 7**, **IAS 2 / ASC 330**, and **Intercompany Transfer Pricing**) so the Fleet Admiral and
    Suggi never mistake profitable reserve-building or one-time mission fuel for structural
    operating losses, nor mistake thin speculative market bids for real balance-sheet wealth.
 
@@ -145,7 +145,7 @@ accrual_operating_h = recurring_cash_h + inventory_accrual_h
 
 - **Why BOTH metrics appear together:** `recurring_cash_h` enforces liquidity discipline
   (convert surplus into cash; kill empty jump loops), while `accrual_operating_h` proves
-  true recurring economic value creation so Admirals never panic-dump strategic build
+  true recurring economic value creation so the fleet never panic-dumps strategic build
   reserves (`outpost-kit`, `circuit_board`, `sol_alloy_ore`) at fire-sale prices.
 
 ### 3.3 Managerial Accounting: Intercompany Transfer Pricing & Full-Chain Support
@@ -192,7 +192,7 @@ in `station/server.py` (strict CSP, zero `innerHTML`, read-only SQLite):
 | **Inventory Tab** | `/api/inventory` + `/api/ops` | `craftbook.py` (`storage.json`) + `balance_sheet` | Full item/station catalog inventory (`base_value`) with header reconciliation showing IAS 2 NRV and Instant Bid Depth so Inventory and Metrics never contradict each other. |
 | **Empire -> Progression Subtab** | `/api/progression` | `game/fleet/progression.py` + `accounting.py` | IAS 2 Enterprise Net Worth (+ Leaderboard Catalog basis), 12-Rung Roadmap across Days/Weeks/Months, and Weekly/Monthly `stats_money_hour` cash rollups. |
 | **Empire -> Rivals & Playbooks** | `/api/rivals` + `/api/ops` | `game/fleet/rivals.py` + `rival_playbook.py` | Rival wealth compared apples-to-apples on SpaceMolt Catalog leaderboard basis alongside 8 dynamically ranked Copy/Counter Strategy Playbooks. |
-| **Watchdog & Agent Briefings** | CLI / MCP `fleet` | `watchdog.py` + `scorecard.py` + `accounting.py` | `watchdog.py` evaluates `ROUTE_BLEED` on `matched_cr = credits + one_time` (never falsely flagging profitable one-time missions); `hive.py briefing` prints both matched recurring cash and transfer-priced accrual value-add for every Admiral. |
+| **Watchdog & Session Briefings** | CLI / MCP `fleet` | `watchdog.py` + `scorecard.py` + `accounting.py` | `watchdog.py` evaluates `ROUTE_BLEED` on `matched_cr = credits + one_time` (never falsely flagging profitable one-time missions); `hive.py briefing` prints both matched recurring cash and transfer-priced accrual value-add for every Admiral. |
 
 ---
 

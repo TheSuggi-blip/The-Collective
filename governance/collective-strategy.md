@@ -2,7 +2,7 @@
 name: collective-strategy
 id: 20261124T091702Z
 tier: governance
-status: living-standing-plan
+status: archived-2026-12-02
 author: Trinity
 updated: 2026-11-24
 links:
@@ -21,6 +21,10 @@ links:
 ---
 
 # The Collective -- Living Fleet Playstyle & Standing Strategy Blueprint
+
+> **ARCHIVED 2026-12-02** -- history of the six-division model run by Unity and five
+> Division Admirals (to 2026-11-27); its figures and duties are not in force. The
+> current plan is `governance/fleet-division-handbook.md`.
 
 > **Living Standing Plan Notice:** Unlike `governance/strategy.md` (our approval-locked eternal
 > North Star covering Goals G1-G5 and Operational Subgoals O1-O10), this document captures **how

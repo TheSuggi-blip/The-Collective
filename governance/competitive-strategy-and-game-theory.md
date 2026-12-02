@@ -53,14 +53,14 @@ one station, marginal price collapses while lawless scarce veins (`lead_ore`,
 under-exploited.
 
 - **Specialized Wing Partitioning (Division of Labor):**
-  - **`3A Precision` (38 ships) & `3C Deep-Core & Rad` (18 ships):** Shielded
+  - **`3A Precision` & `3C Deep-Core & Rad`:** Shielded
     from low-value P3 bulk needs (`< 20 cr/u` like `iron_ore` and `carbon_ore`)
     so precision extractors stay anchored on `32-120 cr/u` lawless and crystal
     veins (`4x-8x` higher value per jump and per fuel credit).
-  - **`3B Bulk` (22 ships):** Dedicated industrial feedstock wing feeding
+  - **`3B Bulk`:** Dedicated industrial feedstock wing feeding
     `steel_plate` and station construction needs without pulling precision hulls
     off scarce veins.
-  - **`3D Gas` (40 ships) & `3E Ice` (30 ships):** High-ROF frontier gas and
+  - **`3D Gas` & `3E Ice`:** High-ROF frontier gas and
     ice harvesting (`plasma_gas`, `methane_ice`, `water_ice`, `tritium_ice`)
     converting directly into fleet fuel autonomy and high-margin cash sales.
 - **Anti-Flood Liquidity Discipline:** Never mine beyond `85%` of real net
@@ -191,7 +191,7 @@ controls:
    `crystal_melt`), Bursars anchor against the galactic top bid and post
    limit sell orders (`sell_create`) instead of giving away `97%` of value.
 2. **Arbitrage Slippage & Thin-Book Ticket Discipline (`haul.py`):** Tighten
-   arbitrage book freshness to `15m`, cap capture at `50%` of live external
+   arbitrage book freshness (`game/haul-policy.json` `max_book_age_minutes`), cap capture at `50%` of live external
    bid depth (`min_arb_bid_qty >= 15`), and cap single-ticket exposure on thin
    books (`bid_qty < 40`) at `12,000 cr` -- eliminating `-30k cr` failed
    arbitrage fallbacks (`arb listed`) on illiquid high-ticket modules.
@@ -207,21 +207,11 @@ controls:
 4. **Owned Station Anti-Ping-Pong Invariant:** `consolidate_to_trader` never
    pulls sovereign station upkeep items out of an owned station.
 
-### 6.2 Measurable Eternal Standing-Goal Frontiers (`13` Hard Late-Game KPIs)
-Prose goals do not compound unless tracked live against moving galactic rivals.
-The Collective measures 13 concrete, hard-to-achieve late-game Standing Goals:
-- **Galactic Supremacy Ratios:** Wealth `>= 2.0x` #1 rival bloc, Military Fleet
-  Value `>= 2.0x` #1 rival, Tourism Hub Appeal/Revenue `>= +15%` above #1 rival
-  resort, Manufacturing Output `>= 2.0x` #1 rival, Resource Extraction `>= 2.0x`
-  #1 rival.
-- **Fleet & Territory Frontiers:** `1,000` Grand Fleet Seats (`500` Phase-1),
-  Dynamic Hull Modernization (`T1 -> T5` scaling with Piloting), Dynamic Module
-  Fitting (`T1 -> T5`), `5` Regional Sovereign Stations + `8` Corridor Outposts,
-  and Galactic Omniscience (`<= 10m` galaxy / `<= 5m` rival hub freshness).
-- **Open-Ended Compounding Economics:** Dynamic tier-scaled **Core Operating
-  Profit (IFRS 15 EBIT, Ex-Seeds)**, **Core Operating Margin (`50%+` Target /
-  `70%+` Elite)**, and **Trade & Procurement Execution Edge (TCA)** -- all
-  unbounded above par with persistent HWM ratcheting.
+### 6.2 Standing Goals and Their KPIs (pointer)
+Suggi's six Standing Goals (`SG1-SG6`, the orders in force) and the scoreboard's KPI ids
+(`kpi_engine.py` `SG-*`, tool `kpis`) are mapped once, in `governance/fleet-division-handbook.md`
+("Standing Goals and their KPIs"). This manual keeps the method (ratcheting targets against
+the #1 rival, high-water marks, open-ended scores above par), never the goal list.
 
 ## Platform Monopoly & Two-Sided Open-Market Economics (Staged Activation)
 

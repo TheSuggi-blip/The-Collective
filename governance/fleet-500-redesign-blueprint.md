@@ -4,11 +4,18 @@ id: 20261126T165520Z
 tier: strategy
 author: Trinity
 links: [governance/birth-plans.md, governance/strategy.md, governance/empire.md]
+status: executed-2026-11-27
 ---
 
 # fleet-500-redesign-blueprint.md -- Approved 500-Ship Job-Based Min-Max Fleet Blueprint
 
-Status: **APPROVED BLUEPRINT (Ready for Pre-Flight Code Prep; zero births or fund transfers executed until Wave 1 cutover begins).**
+> **EXECUTED 2026-11-26/27 -- runbook ARCHIVED 2026-12-02.** The roster, naming and
+> wing design (sections 2-4, 3B, 3C) describe the fleet as born; the cutover runbook
+> (section 5) is history and not in force. Upgrade gating since 2026-11-28:
+> `game/upgrade-policy.json`. NPC pirates: stand-down since 2026-11-26 (rule F27).
+> Current plan: `governance/fleet-division-handbook.md`.
+
+Status: **EXECUTED 2026-11-26/27** (approved blueprint; the text below keeps its pre-cutover wording).
 Last Updated: 2026-11-26 | Catalog: `0.734.6.json` | Live Audit: `read.db` + `pilots.json`.
 
 ## 1. Strategic Architecture & Operating Model
@@ -86,6 +93,9 @@ Every wing in `game/fleet-500-manifest.tsv` (`target_t1`) and `game/upgrade-poli
 
 ## 5. Section-by-Section Cutover Runbook (Zero Cash-Flow Interruption)
 
+> History: executed 2026-11-26/27. Its hard directive to keep upgrades disabled is
+> superseded (2026-11-28: `game/upgrade-policy.json`, `game/fit-policy.json`).
+
 ### Phase 0: Pre-Flight Code & Policy Prep (Live fleet keeps farming!)
 1. **Prefix Compatibility:** Update `game/fleet/division.py`, `station/fleet.py`, and `station/static/app.js` to recognize both legacy prefixes (`miner-`, `trader-`, `hauler-`, `drone-`, `sentinel-`, `scout-`) and the 7 new prefixes (`GSV `, `ROU `, `EUV `, `MCV `, `IFV `, `LSV `, `VSV `) side-by-side so old and new sections run cleanly together during cutover.
 2. **AutoNet Upgrades:** Wire `rad_harvester` + `deep_core_extractor` + `precision_factor` into `mine_net.py`, Crafter-Bursar hybrid into `craft_net.py` + `bursar.py`, Passenger Liner routing into Logistics, and load the final T2-T5 `upgrade-policy.json` & `fit-policy.json`.
@@ -108,7 +118,7 @@ For each wave: **(a)** stop old section pilots (`stop_pilot.py`), **(b)** sweep 
 Every manifest wing is mechanically locked to its specialty via `game/fleet/manifest_wings.py`, `dispatch.py` (`requires.wing_prefix` / `wing_contains` / `exclude_wing_prefix`), and per-engine specialization:
 
 - **Mining (`130` EUV, `mine_net.py` + `mine-policy.json`):** `3A` Ore Precision (`3.0x` crystals/rare ores), `3B` Ore Bulk (`3.0x` bulk industrial ores), `3C` Deep-Core & Rad (`3.5x` uranium/thorium/darksteel/exotics), `3D` Gas (`4.0x` gas once fitted with `gas_harvester`, T0 ore fallback), `3E` Ice (`4.0x` ice once fitted with `ice_harvester`, T0 ore fallback). `allow_xp_fallback=true`, 5-empire deposit hubs, and automatic 60m belt cooldown + 6h per-pilot skip on `Target system not found`.
-- **Military (`150` Combat, `hunt_net.py` + `hunt-policy*.json`):** `1A-Prime` (`10`, `gsc_0044`), `1A-Alpha` (`8`, `atria`), and `1A-Beta` (`8`, `felis`) run coordinated Command Task Force pack farming via `hunt-network-packs` (`requires.wing_prefix="1A-"`, `min_member_power=350`, `pirates_enabled=true`, `solo.enabled=true` fallback). `1B` Battle Line (`20`) and `2A` Heavy Hunters (`50`) run `hunt-network` packs + heavy herds (`hull>=65`), `1C` Sentinels (`24`) farm + escort on demand, and `2B` Fast Hunters (`30`) run high-tempo solo sweeps (no rally wait) for peak Piloting XP.
+- **Military (`150` Combat, `hunt_net.py` + `hunt-policy*.json`):** `1A-Prime` (`10`, `gsc_0044`), `1A-Alpha` (`8`, `atria`), and `1A-Beta` (`8`, `felis`) run coordinated Command Task Force pack farming via `hunt-network-packs` (`requires.wing_prefix="1A-"`, `min_member_power=350`, `solo.enabled=true` fallback; wildlife only since the NPC-pirate stand-down of 2026-11-26, `packs.pirates_enabled` in `game/hunt-policy-packs.json`). `1B` Battle Line (`20`) and `2A` Heavy Hunters (`50`) run `hunt-network` packs + heavy herds (`hull>=65`), `1C` Sentinels (`24`) farm + escort on demand, and `2B` Fast Hunters (`30`) run high-tempo solo sweeps (no rally wait) for peak Piloting XP.
 - **Trade & Craft (`85` MCV/IFV):** `4A` Express Arbitrage (`12`) and `4B` Bulk Trade (`8`) run dedicated `haul-network-trade` (`game/haul-policy-trade.json`, excluded from docked Bursar desks) for profit + per-jump Piloting XP. `4C` Pure Bursars (`25`, zero-craft market-makers), `5A` Station Refiners (`30`, stationary Exchange-hub refiners), and `5B` Mobile Field Workshops (`10`, deployable crafter-hauler hybrids -- T1 `congregation` -> T3 `subcontract` `720 crg` / `340 fuel` / `field_workshop` for frontier outposts & forward construction sites) share `bursar-network` (`max_ships=65`) during T1 boot; `5A`/`5B` + opportunistic docked `6A` own `craft-network`.
 - **Logistics (`90` LSV, `haul.py` `wing_lanes`):** `6A` Supply Bulk (`50`) runs full logistics backbone, `6B` Passenger Liners (`28`) run high-jump `public_freight` + `backhaul_mission` to race to P10 while Passenger AutoNet is paused, `6C` Fuel Tankers (`6`) prioritize `hub_upkeep` (Outpost bunkers/repairs FIRST), and `6C` Combat Salvage (`6`) prioritizes loot/surplus consolidation + freight while `game/fleet/salvage_net.py` (`game/salvage-policy.json` `enabled: false`, `game/routes/salvage-network.json` `status: off`) stands pre-built and ready to flip on once Suggi enables active battlefield wreck salvaging.
 - **Intel (`45` VSV):** `7B` Deep-Core Surveyors (`25`) run `census-deep-core` (top 45 resource systems, `survey_system` Piloting/Scanning XP bonus + fresh belt telemetry for Miners); `7A` Covert Recon (`20`) owns `census-far-1..5` cloaked frontier recon.

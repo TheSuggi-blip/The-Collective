@@ -4,9 +4,15 @@ id: 20261122T172119Z
 tier: strategy
 author: Trinity
 links: [governance/strategy.md, governance/empire.md, game/birth-plans.tsv]
+status: archived-2026-12-02
 ---
 
 # birth-plans.md -- Approved 500-Ship & 600-Ship Multi-Empire Birthing Plans
+
+> **ARCHIVED 2026-12-02** -- describes the birthing plans approved 2026-11-22 (Plan 500
+> waves on a Voidborn baseline, Wave 4 to 600); superseded on 2026-11-26 by
+> `governance/fleet-500-redesign-blueprint.md`, executed 2026-11-26/27; not in force.
+> Births remain Suggi's alone. Current: `governance/fleet-division-handbook.md`.
 
 Approved by Suggi on 2026-11-22. Structured rows live in
 `game/birth-plans.tsv` and mirror automatically into the SQLite table

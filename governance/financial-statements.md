@@ -1,7 +1,7 @@
 # Financial Statements Blueprint (v7.4 -- Strict GAAP / IFRS 15 Realized Basis & IFRS 8 Sub-Wing Transfers)
 
-Owner: Command (Unity) & All 5 Division Admirals
-Audience: Suggi (Owner / Investor Relations), Unity, and Division Admirals
+Owner: the Fleet Admiral (Trinity)
+Audience: Suggi (Owner / Investor Relations) and the Fleet Admiral
 Live Implementation: `game/fleet/accounting.py` + `station/static/app.js` (`Metrics -> Financial Statements (IR)`)
 
 ## 1. Accounting Standard & Core Principle (IFRS 15 / ASC 606 & IAS 2)

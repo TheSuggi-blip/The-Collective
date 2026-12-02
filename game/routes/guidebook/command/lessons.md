@@ -1,7 +1,7 @@
 # Command guidebook -- Lessons (lessons.md)
 
 ### About DESIGN.md
-Status: proven. Updated: 2026-11-18. Evidence: migrated from DESIGN.md, the text above its first section.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md, the text above its first section. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 How the fleet is built and why: the layers of command, accounts,
 divisions, sizes, growth, the engine and the work cycle. It holds the

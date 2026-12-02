@@ -1,7 +1,7 @@
 # Command guidebook -- Topic: design (topic-design.md)
 
 ### Three Layers, Three Speeds
-Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 3.1.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md section 3.1. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 | Layer | Who | Decides | Speed |
 |---|---|---|---|
@@ -14,7 +14,7 @@ ships is bounded by credits, the faction's limit, courtesy to the
 server and the quality of the code, not by attention.
 
 ### Accounts and Names
-Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 3.2.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md section 3.2. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 - One account per pilot under Suggi's one website account; the key
   and the registration code are in the engine alone. Exactly one
@@ -30,7 +30,7 @@ Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 3
   data by `fleetfile.py`, never typed; no credential stands in it.
 
 ### Divisions
-Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 3.3.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md section 3.3. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 | Division | Admiral | Ships | Job (rule F16) | Hull line (Voidborn; catalog of 2026-11-14) | Today | Aimed for |
 |---|---|---|---|---|---|---|
@@ -48,7 +48,7 @@ Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 3
   divisions are read from a ship's name, not from a faction role.
 
 ### Specialists, Not Allrounders
-Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 3.4.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md section 3.4. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 - A pilot has one role for life. An allrounder splits its training
   and carries a fit that is best at nothing. Each division flies
@@ -63,7 +63,7 @@ Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 3
 - Sizes follow the pipeline, not equal shares.
 
 ### Growth
-Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 3.5.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md section 3.5. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 - The fleet we aim for is about 500 ships as the territory is
   explored; outposts come first; each wave is born on Suggi's word

@@ -1,40 +1,36 @@
 # Trade guidebook -- the Class Card (card.md)
 
 ### Class Card
-Status: proven. Updated: 2026-11-24. Evidence: governance/collective-strategy.md; game/bursar-policy.json; game/fleet/workclass.py; read.db tables hulls, books, ship_listings.
+Status: proven. Updated: 2026-12-02. Evidence: governance/fleet-division-handbook.md (Traders and Bursars; Crafters); game/bursar-policy.json; game/fleet/workclass.py; read.db tables hulls, books, ship_listings.
 
-Trade is the fleet's Profit Center across all five empires (Voidborn,
-Nebula, Solarian, Outer Rim, Crimson). Core duties under F23: (1)
-multi-hub `bursar-network` market-making (`bursar-policy.json`, 60+ safe empire & non-pirate neutral hubs permanently staffed via `bursar-network` `max_ships=65`, `max_hull_tier=0, max_cargo=150` so T1/T2 `Prayer`/`Apophenia` & `Cargo Expander II` ships stay reserved for mobile trading & crafting),
-(2) final liquidation of Mining/Military handovers and surplus vaults,
-(3) zero-fuel **commercial value-added crafting** at public NPC
-refineries/factories for profit and rival buy-walls (`silver_bar`,
-gourmet rations, components, modules -- Logistics crafts empire
-building materials), and (4) wholesale procurement (including
-`station_core` ~13M cr and cheap rival surplus).
+Trade (code division: wings 4A-4C and the crafter wings 5A/5B, whose
+entries live in this guidebook) is the fleet's Profit Center (live
+empire mix: `hive.py upgrades trade`). Core duties under F23: (1)
+`bursar-network` market-making, one desk per station
+(`max_per_station`; desks: the route's `max_ships`, 4C and 5A), docked
+at no fuel; (2) final liquidation of Mining/Military handovers and
+surplus, with patient orders above the price guard's floor; (3)
+zero-fuel **commercial value-added crafting** (5A desks, 5B
+`craft-network`) -- Logistics crafts building materials; (4)
+wholesale procurement where cheaper than gathering.
 
 ### Ships
-Status: proven. Updated: 2026-11-24. Evidence: read.db tables hulls, ship_listings, books; game/fleet/upgrades.py.
+Status: proven. Updated: 2026-12-02. Evidence: game/upgrade-policy.json (Trade cohorts); read.db tables hulls, ship_listings, books.
 
 - Cross-empire rule (`05-galaxy.md`): flying another empire's hull
-  carries **zero penalty** and keeps native empire bonuses -- pick the
-  best hull by job (`Prayer`/`Ledger`/`Floor Price`/`Apophenia`).
-- Policy rule (`O3`): tune fleet-wide caps in `bursar-policy.json`
-  (`bursar_buys.json` caps fleet open buys at `needs.tsv` short) rather
-  than turning core buy/sell lanes off.
-- Tier 0 starters across Voidborn, Nebula, Solarian, Outer Rim, and
-  Crimson (cargo 45-65) should skip straight to Piloting-0 bulk hulls
-  without waiting for Piloting 10: `Floor Price` (400c, P0), `Ledger`
-  (480c, P0, shielded), `Prayer` (540c, P0), or `Congregation`
-  (1,900c, P0). Check `hive.py upgrades trade` or SQL `ship_listings`
-  for live galaxy prices (`upgrades.py queue add` automatically buys
-  cheaper listed hulls via `buy_listed_ship` for instant delivery).
-- Tier 2 (Piloting 10+): `Apophenia` (Voidborn, 240c, shielded) and
-  empire equivalents; check `ship_listings` before commissioning.
-- Fit: `cargo_expander_ii/iii` and `shield_booster_ii` from live
-  Exchange asks (`read.db:books`); strip off-role starter lasers.
-- Style: dock to dock, stance flee, never fight; Bursars stay docked
-  at 0 fuel burn.
+  carries **zero penalty** and keeps the pilot's native empire bonus.
+  `upgrades.py queue add` auto-buys cheaper listed hulls via
+  `ship_listings`.
+- Ladders by wing (`game/upgrade-policy.json` wins; live:
+  `hive.py upgrades trade`): 4A `prayer -> dust_devil -> syndicate ->
+  macguffin`; 4B `dividend -> junk_convoy -> enterprise ->
+  frankenhauler`; 4C `congregation` (stationary desk); 5A
+  `congregation -> conglomerate`; 5B `congregation -> subcontract`.
+- Policy rule (`O3`): tune caps in `bursar-policy.json` rather than
+  turning core buy/sell lanes off.
+- Fit: cargo expanders and shield boosters from live asks
+  (`read.db:books`); strip off-role starter lasers.
+- Style: dock to dock, stance flee, never fight; desks stay docked.
 
 ### Skills
 Status: proven. Updated: 2026-11-24. Evidence: table ship_skills; catalog table skills; `hive.py stats xp`.

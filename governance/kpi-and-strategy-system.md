@@ -18,8 +18,9 @@ links:
 
 # The Collective -- KPI, Shared Faction Metrics & Adaptive Strategy Blueprint
 
-This blueprint explains how The Collective measures enterprise health, binds all six
-divisions into shared faction KPIs, pins rival playstyles and multi-empire strategies to
+This blueprint explains how The Collective measures enterprise health (method only: the
+goals, the plan and each division's KPIs are in `governance/fleet-division-handbook.md`),
+binds all divisions into shared faction KPIs, pins rival playstyles and multi-empire strategies to
 automated live metrics, and automatically ranks, adjusts, and retires priorities without
 manual curation.
 
@@ -27,9 +28,8 @@ manual curation.
 
 ## 1. Design Philosophy: Mission Command + Automated Telemetry
 
-Under the Puppeteer Doctrine (`governance/the-collective-constitution.md`), Unity and
-the five Admirals make every operational decision autonomously while deterministic code
-supplies live truth:
+Trinity, the Fleet Admiral and sole operator since 2026-11-28, makes every operational
+decision while deterministic code supplies live truth:
 
 - **One number, one function (`game/metrics.md`):** Every KPI is computed automatically
   from SQLite (`read.db`) and collector files (`fleet.json`, `empire.json`, `history.json`).
@@ -37,14 +37,10 @@ supplies live truth:
   `hive.py scorecard`, `hive.py progression`, `governance/rival-sedcards.md`, and the
   Command Station HUD (`:8445`).
 - **3-Tier Mandate Alignment:**
-  1. **Eternal Strategic Goals (`G1-G5`):** Sovereignty & territory (`G1`), industrial &
-     financial compounding (`G2`), military superiority (`G3`), galactic intelligence (`G4`),
-     and diplomatic hegemony (`G5`).
-  2. **Anchored Operational Subgoals (`O1-O10`):** Concrete capability gates (`O1` faction
-     seating, `O2` hull/module saturation, `O3` steady positive cashflow, `O4` supply chains,
-     `O5` frontier outposts/stations, `O6` industrial crafting/ships, `O7` <3h galaxy intel,
-     `O8` combat readiness & pirate farming, `O9` rival counter/copy parity, `O10` diplomacy).
-  3. **Live `<80%` Triggers & Weighted Triage Queues (`scorecard.py`):** Every KPI is
+  1. **Standing Goals (`SG1-SG6`) and Operational Subgoals (`O1-O10`):** as written in the
+     orders in force (newest entry of `communications/orders.log`); their mapping to the
+     scoreboard's KPI ids is in `governance/fleet-division-handbook.md` (never restated here).
+  2. **Live `<80%` Triggers & Weighted Triage Queues (`scorecard.py`):** Every KPI is
      evaluated continuously against clear numeric targets (`>=80%` standard, `>=90%` fleet
      employment, `0` unescorted combat losses, `<90%` file-cap hygiene).
 
@@ -80,30 +76,31 @@ KPI (`rivals.py`) enters one unified queue sorted strictly by:
      finish almost-done projects instead of stranding capital at 95%.
    - `direction_mult`: `1.20` if `WORSENING`, `1.00` if `FLAT`, `0.85` if `IMPROVING`.
    - `effort`: `1` (immediate tactical action), `2` (multi-turn build), `3` (long horizon).
-3. **Anti-Metric-Fatigue Caps:** Each Admiral receives at most **6-8 top-ranked items** in
-   `hive.py briefing` (and Unity at most **10 enterprise items**), and at most one primary
-   blocker per strategy per division owner.
+3. **Anti-Metric-Fatigue Caps:** `hive.py briefing` caps the items shown per division and
+   for the enterprise (`scorecard.py`), and at most one primary blocker per strategy per
+   division owner.
 
 ---
 
 ## 3. Division Health Scores & Strict Zero-Idle Accounting
 
-Every division (`Command`, `Mining`, `Trade`, `Logistics`, `Military`, `Intel`) receives a
+Every code division (`Command`, `Mining`, `Trade`, `Logistics`, `Military`, `Intel`; Command
+owns no ships of its own: the flagships fly in Military's plan) receives a
 weighted **Division Health Score (`0..100`)**:
 
 | Pillar | Weight | Live Data Source | Alarm / Warn Threshold |
 | :--- | :---: | :--- | :--- |
 | **Operational Employment** | `30%` | `fleet.json` / `ships` | Strict Zero-Idle: only ships executing an active order (flight, docked craft, Bursar desk, `market_poll`) count as working; unassigned parked ships are IDLE (`<80%` WARN, `<60%` ALARM; Fleet `<90%`). |
-| **Division Role KPI** | `30%` | `stats_figures`, `supply_status`, `places`, `faction` | Mining: ore/ship-h & reserve supply; Trade: `sell_cph` & cash net; Logistics: `chains_at_keep` & P1/P2 kits; Military: combat XP/ship-h, kills & `0` losses; Intel: `<3h` place freshness & open partner comms; Command: seating cap & open requests. |
+| **Division Role KPI** | `30%` | `stats_figures`, `supply_status`, `places`, `faction` | Mining: ore/ship-h & reserve supply; Trade: `sell_cph` & cash net; Logistics: `chains_at_keep` & P1/P2 kits; Military: combat XP/ship-h, kills & `0` losses; Intel: place freshness (SG-INTEL) & open partner comms; Command: seating cap & open requests. |
 | **Upgrades (Hulls & Fits)** | `25%` | `ships`, `hulls`, `ship_modules`, `ship_skills` | `60%` Hull Upgrades (`P10+ -> T2+` when eligible, else Piloting progress toward `P10`) + `40%` Module Slot Saturation (`<80%` WARN, `<60%` ALARM, `0` off-role starter fits). |
-| **Trend & Hygiene** | `15%` | `stats_money_hour`, `division_playbooks` | Cashflow direction (`IMPROVING`/`FLAT`/`WORSENING`) + chapter cap health (`>=90%` WARN, `>=100%` ALARM; aligned with `size-guard.py`, `guidebook.py`, `playbook_anchor.py`). |
+| **Trend & Hygiene** | `15%` | `stats_money_hour`, `division_playbooks` | Cashflow direction (`IMPROVING`/`FLAT`/`WORSENING`) + chapter cap health (`>=90%` WARN, `>=100%` ALARM; aligned with `guidebook.py`, `playbook_anchor.py`). |
 
 ---
 
 ## 4. Shared Faction KPIs & Cross-Division Coupling
 
 A single division cannot win SpaceMolt alone (Goldratt's Theory of Constraints; `game/metrics.md`).
-Shared faction KPIs couple all six divisions into one closed loop:
+Shared faction KPIs couple all divisions into one closed loop:
 
 1. **Shared Pull Reserve (`game/needs.tsv` -> `need_status`):**
    - Any division registers a priority material need (`P1`/`P2`, e.g., `atria-outpost-kit`,
@@ -113,17 +110,17 @@ Shared faction KPIs couple all six divisions into one closed loop:
    - Once stocked (`>=100%`), `surplus.py` automatically releases excess inventory to Trade
      for cash monetization, and `scorecard.py` drops the completed `NEED_*` item from every
      division's triage queue.
-2. **Supply Buffers (`game/supply.tsv` -> `supply_status`):**
+2. **Supply Buffers (`game/supply/chains.tsv` -> `supply_status`):**
    - Tracks fuel cells, repair kits, and reserve inputs across sovereign outposts (`GSC-0044`,
      `Atria`) and hub stations (`faction_storage` joined with `holdings`).
    - Drops automatically from Logistics's triage queue when `status == OK`.
-3. **Faction Seating & Autonomous Treasury (`wallet.py`, `build.py`, `F11`/`F12`/`F16`):**
-   - All 500+ standing ships across multiple origin empires share one treasury and storage.
-   - Surplus pilot cash above role floors (`50k` Trade/Command, `30k` working roles) sweeps
+3. **Faction Seating & Autonomous Treasury (`wallet.py`, `F7`/`F11`/`F12`/`F16`):**
+   - Every standing ship shares one treasury and storage.
+   - Surplus pilot cash above each role's keep (`wallet.py` `keep_for`) sweeps
      automatically into the treasury (`wallet.py sweep`).
-   - Admirals fund their own division's hulls/modules autonomously (`wallet.py fund`,
-     uncapped per pilot/day, preserving `>=500k` treasury floor) and Logistics builds
-     routine facilities (`build.py <=500k` above `500k` floor) without blocking on Unity.
+   - The Fleet Admiral funds hulls and modules from the treasury (tool `fund`, above
+     `FUND_FLOOR`) and `wallet.py serve_station_builds` builds routine station facilities
+     above the treasury floors (`governance/fleet-division-handbook.md`).
 4. **12-Rung Enterprise Progression Roadmap (`game/fleet/progression.py`):**
    - Tracks 12 live gauges (`0..100%`) across Immediate (`Days`), Mid-Term (`1-3 Weeks`),
      and Long-Term (`1-3+ Months`) horizons, auto-writing `governance/progression-roadmap.md`
@@ -146,13 +143,13 @@ decoded into **8 actionable Copy/Counter Playbooks** defined declaratively in
 | 5 | **Outerrim Frontier & Sovereign Expansion** | `Outerrim` | Logistics, Intel, Command | Copy fast frontier outpost claims (`0` NPC rent) and deep-space logistics chains. |
 | 6 | **Multi-Empire Standing Armada & Seating** | `All 5 Empires` | Command, All | Scale standing fleet (`500+` ships) across all 5 origin empires and unlock `Guild Hall` (`400+` seats). |
 | 7 | **Zero-Deadhead High-Margin Logistics** | `Voidborn` / `Solarian` | Logistics, Trade | Eliminate empty jump loops (`train-jumps-*`); pair every haul with cargo or crafting. |
-| 8 | **NPC Pirate Farming & Scalable Formations** | `Crimson` / `Voidborn` | Military, Intel, Trade | Copy rival pirate-bounty farming using scalable combat formations (`3/5/10/20+` ships, `pirates_ok: true`, `F9`/`F27`), converting pirate bounties & rare salvage into cash and T2+ fits. |
+| 8 | **NPC Pirate Farming & Scalable Formations** | `Crimson` / `Voidborn` | Military, Intel, Trade | Dormant: NPC-pirate stand-down in force (Suggi, 2026-11-26; `game/hunt-policy.json` `packs.pirates_enabled`, rule `F27`). When lifted: rival pirate-bounty farming with scalable formations (`F9`). |
 
 ### 5.1 How Playbooks Auto-Update, Auto-Rank, and Auto-Retire
 
 1. **Automated Data Inputs (Zero Manual Entry):** Every playbook declares 4 live SQL/API
    KPI checks (`matched: True/False`, `current`, `target`, `owner` division) evaluated fresh
-   on every hourly `intel-pass.sh` and live `/api/ops` / `hive.py scorecard` call from
+   on every hourly `intel-pass.sh` (the intel-track service) and live `/api/ops` / `hive.py scorecard` call from
    `ships`, `ship_skills`, `ship_modules`, `hulls`, `holdings`, `supply_status`, `runs`,
    `books`, `faction`, and `bases`.
 2. **Automatic Dynamic Ranking (`scorecard.py`):** Each playbook specifies `posture_weights`
@@ -163,12 +160,12 @@ decoded into **8 actionable Copy/Counter Playbooks** defined declaratively in
 3. **Automatic Self-Adjustment on Completion or Removal:**
    - When all KPIs of a playbook reach `matched = True` (`readiness_pct = 100%`), its
      `dynamic_weight` drops automatically to `0` and every `STRAT_*` item vanishes from
-     all Admiral and Unity triage queues.
+     every triage queue.
    - If a supply chain recovers, a need finishes, or a playbook is edited/removed in
      `rival_playbook.py`, the next pass automatically recalculates weights and drops
      obsolete items with zero code changes in `scorecard.py` or the HUD.
-4. **Turn-Start Usability for Admirals:** At the start of every 6-hour turn, each Admiral's
-   `hive.py briefing` prints their division's health score, matched cash + accrual value-add,
+4. **Session-Start Usability:** At the start of each session, `hive.py briefing` prints
+   each division's health score, matched cash + accrual value-add,
    active playbook match counts (`3/4 PARTIAL`), and strictly ordered triage queue (`#1..#6`).
    Full sedcards and copy/counter tactics live in `governance/rival-sedcards.md` and the HUD
    `Empire -> Rivals` & `Empire -> Playbooks` subtabs.
@@ -184,7 +181,7 @@ SpaceMolt Game Server
    +--> game/fleet/store.py (10-min ETL) ------> read.db (ships, runs, books, holdings,
    |                                             stock_hour, supply_status, need_status,
    |                                             stats_figures, stats_money_hour, places)
-   +--> scripts/intel-pass.sh (hourly) --------> rivals.py -> governance/rival-sedcards.md
+   +--> intel-pass.sh (intel-track, hourly) ---> rivals.py -> governance/rival-sedcards.md
    |                                             progression.py -> governance/progression-roadmap.md
    |                                             playbook_anchor.py -> division_playbooks
    |
@@ -194,7 +191,7 @@ SpaceMolt Game Server
    +--> game/fleet/watchdog.py ----------------> 7-dimension velocity & stall audit
    |
    +--> Consumers:
-        1. Agents at turn start: `hive.py briefing` / `hive.py scorecard` / MCP `fleet`
+        1. The Fleet Admiral at session start: `hive.py briefing` / `hive.py scorecard` / tool `fleet`
         2. Suggi & Operators: Command Station HUD (`:8445` -> `Metrics`, `Empire`, `Docs`)
 ```
 
@@ -218,12 +215,12 @@ and the Command Station HUD enforce four structural mechanisms:
      Chains & Fulfillment SLA`** (Keep supply chain health + dynamic open P1/P2
      needs/requests backlog; reads `0 open backlog` once build kits close -- no
      permanent build-kit tie).
-   - **Intel (`Recon Cost Center`):** Scored on `< 3h` market/belt freshness
-     and zero losses (`0` profit penalty).
-   - **Command (`Investment / Capital Center`):** Scored on fleet employment,
-     seating, officer coverage, and enterprise progression.
+   - **Intel (`Recon Cost Center`):** Scored on market/belt freshness (SG-INTEL,
+     `game/census-policy.json`) and zero losses (`0` profit penalty).
+   - **Command (`Investment / Capital Center`, no ships of its own):** Scored on fleet
+     employment, seating, officer coverage, and enterprise progression.
 2. **Gap-to-Goal Burndown Display (`-> 0`):**
-   - Both Admiral briefings and HUD division cards lead with **remaining gaps
+   - The briefing and the HUD division cards lead with **remaining gaps
      to full completion (`-> 0`)**: idle ships remaining, missing hull upgrades,
      missing module slots, and each division's individual Role KPI progress bar.
 3. **Anti-Clutter Spread & Congestion Guards (`routes.py` + `scorecard.py`):**
@@ -238,7 +235,7 @@ and the Command Station HUD enforce four structural mechanisms:
      outpost bunkering, workshop crafting) stacks safely.
    - **Optional `P3 MENU` Playbooks:** When a division is already `>= 85%`
      employed with `< 5` idle ships, rival copy/counter playbooks automatically
-     demote to optional `P3 MENU` so Admirals never break profitable loops just
+     demote to optional `P3 MENU` so no profitable loop is broken just
      to chase an extra playbook.
 4. **Self-Disappearing Conditional Alerts (`watchdog.py`):**
    - `NPC_RENT_MIGRATION` fires only while `owned_bases > 0` and non-storage
@@ -248,18 +245,19 @@ and the Command Station HUD enforce four structural mechanisms:
 
 All five operating divisions now run continuous autonomous network engines backed
 by declarative policy JSONs (`game/*-policy.json`) so ships self-optimize between
-6-hour Admiral turns without stalling or depleting shared resources. Admirals act
-as **policy & strategy governors** (tuning caps, floors, power ratios, route
-catalogs, and plan priority) rather than micromanaging static loops.
+the Fleet Admiral's sessions without stalling or depleting shared resources. She acts
+as **policy & strategy governor** (tuning caps, floors, power ratios, route
+catalogs, and plan priority) rather than micromanaging static loops. Division names
+below are code keys; every figure is the policy file's, never copied here.
 
 | Division | AutoNet Engine | Policy & Claims | Live KPI & Anti-Flood Notice Contract (`SMART_ENGINE_GAP`) |
 | :-- | :-- | :-- | :-- |
-| **Mining (Zero)** | `mine-network` (`mine_net.py`) | `game/mine-policy.json`, `mine_claims.json` | Active `mine_net` vs static miners, cooling `<15%` belts. Fires 1 notice ONLY if disabled (`ALARM`), missing from plan, or shadowed (`0` active while `>=10` static `mine-*`). |
-| **Military (Apophis)** | `hunt-network` (`hunt_net.py`) | `game/hunt-policy.json`, `hunt_claims.json`, `hunt_packs.json` | Active `hunt_net`, `3/5/8/10` pack share (target `20-30%`), on-demand escort count, percentage power-ratio scaling (`T0->T5+`). Fires 1 notice ONLY if any core lane (`enabled`/`packs`/`escort`) is off (`ALARM`), missing/shadowed, or pack share `<15%` with `>=15` active. Coordinated `mode=pack` ships are exempt from solo `FIELD_CONGESTION`. |
-| **Trade (Mercury)** | `bursar-network` (`bursar.py`) | `game/bursar-policy.json`, `bursar_claims.json` | Safe hubs staffed vs `60+` target (`max_ships: 65` across safe empire + non-pirate neutral hubs), `buy.enabled`, and mobile T1+/`>150c` ships kept off desks (`max_hull_tier: 0`, `max_cargo: 150`). Fires 1 notice ONLY if disabled/buy-off (`ALARM`), missing from plan, or `<85%` of safe-hub target. |
-| **Logistics (Apollo)** | `haul-network` (`haul.py`) | `game/haul-policy.json`, `haul_claims.json` | Active `haul` ships + exclusive `sell_base:item` claims + **`O4` 5-Empire Regional Hubs** progress (`X/5`: Voidborn core + 1 sovereign storage station in each of the 4 other empires, non-alarming milestone gauge). Fires 1 notice ONLY if disabled (`ALARM`), missing, or `0` active. |
-| **Intel (Oracle)** | `census-intel` (`census.py`) | `read.db:books`, `read.db:ship_listings` | `<6h` fresh market books across safe hubs + live `ship_listings` count/age (feeds `bursar-network`, `haul-network`, and `upgrades.py` auto-buy). Fires 1 notice ONLY if `ship_listings` stale `>3h`/empty or `<45` hubs have `<6h` books. |
-| **Command (Unity)** | `fleet-networks` rollup | `scorecard.py` (`AUTONET` line + HUD) | Shows 1-line `AUTONET` summary + `O4 X/5` across all 5 divisions; fires an Enterprise `ALARM` **only** if a division's autonomous policy is explicitly turned off (`enabled: false`), keeping Unity's queue flood-free. |
+| **Mining** | `mine-network` (`mine_net.py`) | `game/mine-policy.json`, `mine_claims.json` | Active `mine_net` vs static miners, cooling belts under `min_left_pct`. Fires 1 notice ONLY if disabled (`ALARM`), missing from plan, or shadowed (`0` active while `>=10` static `mine-*`). |
+| **Military** | `hunt-network` (`hunt_net.py`) | `game/hunt-policy.json`, `hunt_claims.json`, `hunt_packs.json` | Active `hunt_net`, pack share (target `packs.target_share`), escort count (escorts off while the NPC-pirate stand-down holds: `escort.min_power`), percentage power-ratio scaling (`T0->T5+`). Fires 1 notice ONLY if any core lane (`enabled`/`packs`/`escort`) is off (`ALARM`), missing/shadowed, or pack share `<15%` with `>=15` active. Coordinated `mode=pack` ships are exempt from solo `FIELD_CONGESTION`. |
+| **Trade** | `bursar-network` (`bursar.py`) | `game/bursar-policy.json`, `bursar_claims.json` | Desks staffed vs target (the route's `max_ships`, 1 per station: `max_per_station`), `buy.enabled`, and mobile T1+/`>150c` ships kept off desks (`max_hull_tier: 0`, `max_cargo: 150`). Fires 1 notice ONLY if disabled/buy-off (`ALARM`), missing from plan, or `<85%` of safe-hub target. |
+| **Logistics** | `haul-network` (`haul.py`) | `game/haul-policy.json`, `haul_claims.json` | Active `haul` ships + exclusive `sell_base:item` claims + the `O4` regional-hub gauge (`X/5`, `scorecard.py`'s definition, non-alarming; the station-footprint doctrine is open with Suggi, 2026-12-02; sites: `game/map/sites.tsv`). Fires 1 notice ONLY if disabled (`ALARM`), missing, or `0` active. |
+| **Intel** | `census-network` (`census_net.py`) | `game/census-policy.json`, `read.db:books`, `read.db:ship_listings` | Fresh market books across safe hubs (target: SG-INTEL) + live `ship_listings` count/age (feeds `bursar-network`, `haul-network`, and `upgrades.py` auto-buy). Fires 1 notice ONLY if `ship_listings` stale `>3h`/empty or `<45` hubs have `<6h` books. |
+| **Command** | `fleet-networks` rollup | `scorecard.py` (`AUTONET` line + HUD) | Shows 1-line `AUTONET` summary + `O4 X/5` across all 5 divisions; fires an Enterprise `ALARM` **only** if a division's autonomous policy is explicitly turned off (`enabled: false`), keeping the enterprise queue flood-free. |
 
 **Strict Anti-Flood Rule:** Every division receives **at most one** consolidated
 `SMART_ENGINE_GAP` triage notice, rendered identically in `hive.py briefing` and
@@ -268,14 +266,14 @@ automatically (`status = OK`) the instant the gap closes.
 
 ### 8.1 Policy-Driven Auto-Upgrades, `fit-network`, Demand-Linked `craft-network` & Dormant War Wing (`2026-11-24`)
 
-- **Multi-Empire, Multi-Specialty Auto-Upgrades (`game/upgrade-policy.json` + `upgrades.auto_enqueue_upgrades` in `wallet` 60s service):** Balances target hull specialties per `(division, empire)` (e.g., Crimson brawlers/assault/tanks, Voidborn shield/EWAR + strikers, Solarian gunships, Nebula/Outer Rim freighters + express passengers, Mining ore/ice/gas), strictly gated by `treasury_floor_cr` (`8.5M cr`), 24h CapEx budget, listed-first bargains (`read.db:ship_listings`), and `exclude_bursar_desks: true`.
+- **Multi-Empire, Multi-Specialty Auto-Upgrades (`game/upgrade-policy.json` + `upgrades.auto_enqueue_upgrades` in `wallet` 60s service):** Balances target hull specialties per `(division, empire)` (e.g., Crimson brawlers/assault/tanks, Voidborn shield/EWAR + strikers, Solarian gunships, Nebula/Outer Rim freighters + express passengers, Mining ore/ice/gas), strictly gated by `treasury_floor_cr` and `t1_treasury_floor_cr` (`game/upgrade-policy.json`), the 24h CapEx budget (`max_spend_24h_cr`), listed-first bargains (`read.db:ship_listings`), and `exclude_bursar_desks: true`.
 - **Dynamic Module Auto-Fitter (`fit-network` / `game/fit-policy.json`):** Zero-waste open gate (`0ms` skip for fitted ships) strips off-role starters and fills open/lower-tier slots matching each ship's deterministic specialty (`ore`/`ice`/`gas`, `brawler`/`ewar`/`escort`, `freight`/`passenger`, `bursar`/`mobile`, `recon`) at safe policed asks `<= max_price`.
 - **4-Tier Demand-Linked Flywheel (`game/craft-demand.json` + `craft-network` + `mine-network` + `hunt-network`):** `mine_net.py` scores **Tier 1 (`12x` `needs.tsv` deficits) -> Tier 2 (`6x` commercial/industrial `craft-demand.json` inputs) -> Tier 3 (`2x` direct market) -> Tier 4 (`0.25x` XP)**; `hunt_net.py` boosts herds dropping needed manufacturing/kit inputs (`4x`/`2x`); `craft-network` (`game/craft-policy.json`) runs zero-fuel docked commercial crafting (Trade) and industrial crafting (Logistics) under strict `P5` separation.
 - **Dormant `Lane 0: War Wing` (`hunt_net.py` + `game/hunt-policy.json`):** 100% dormant in peacetime (rule `F2` defensive RoE preserved); activates base-defense fleets (`<=10` ships/owned base) and war escorts strictly when `empire.json` declares active war or `data/fleet/war-posture-on` is set.
 
-## 2026-11-28 Eternal Standing KPIs Expansion (15 Goals)
+## 2026-11-28 Standing-Goal KPIs Expansion
 
-`game/fleet/kpi_engine.py` tracks **15 Eternal Standing Goals**, updated with three platform-flywheel targets:
+`game/fleet/kpi_engine.py` tracks the **SG KPIs** (`SG-*` ids; each maps to one of Suggi's six Standing Goals in `governance/fleet-division-handbook.md`), updated with three platform-flywheel targets:
 - **`SG-INTEL` (2-Tier Intel Galaxy Freshness Reward Ladder, mirroring Core Op Margin `50% / 70%+`):**
   - **Medium Reward (`OUTPERFORM`, score >= 100):** `50%` of the galaxy surveyed `<= 20 min` (`median_min <= 20.0`, `fresh_20m_pct >= 50%`).
   - **High Reward (`APEX` Breakout, score >= 120):** `50%` of the galaxy surveyed `<= 10 min` (`median_min <= 10.0`, `fresh_10m_pct >= 50%`).

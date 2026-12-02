@@ -1,7 +1,7 @@
 # Command guidebook -- Topic: systems (topic-systems.md)
 
 ### What Limits Scale
-Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 4.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md section 4. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 | Limit | Value |
 |---|---|
@@ -14,7 +14,7 @@ Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 4
 | Visibility | Rosters and pilot pages are public |
 
 ### The Engine and the Door
-Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 5.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md section 5. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 - Four ways to fly were compared on 2026-11-14: the game's own MCP
   (one ship per session, a tool list of 24,000 to 82,000 tokens), a
@@ -38,7 +38,7 @@ Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 5
   was and was not tested: the archived text, sections 9.3 and 9.7.
 
 ### The Work Cycle
-Status: proven. Updated: 2026-11-17. Evidence: migrated from DESIGN.md section 6.
+Status: retired. Updated: 2026-12-02. Evidence: migrated from DESIGN.md section 6. Retired 2026-12-02: the multi-Admiral design (six agents in turns, role-numbered names), not in force; current: governance/fleet-division-handbook.md.
 
 - Each Admiral takes a turn every four hours, 15 minutes after the
   one before: Zero, Oracle, Mercury, Apollo, Apophis; Unity an hour

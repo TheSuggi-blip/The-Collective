@@ -55,7 +55,7 @@ first, then built.
 ## contribution -- what each division gives the whole
 
 - Says: per division (a) its own steady net (the collector's windows), (b) income enabled: the steady credits that
-  ships of every division earned on the routes whose file its Admiral wrote, and the part of it others earned,
+  ships of every division earned on the routes whose file its division wrote (`stats_route_author`), and the part of it others earned,
   (c) its service measure: Intel: age of the newest reading of each place the routes flown in the window use
   (median, max, share read within 3 h). Logistics: share of chain-hours at or above keep (stats_supply_hour), the
   reserve units it holds, net change. Military: kills and hunts flown (runs), ships lost (ship files' counter),

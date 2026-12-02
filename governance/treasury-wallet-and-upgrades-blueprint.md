@@ -3,7 +3,7 @@ name: treasury-wallet-and-upgrades-blueprint
 id: 20261124T043425Z
 tier: governance
 author: Trinity
-updated: 2026-11-24
+updated: 2026-12-02
 links:
   - governance/the-collective-constitution.md
   - governance/rulebook.md
@@ -30,14 +30,21 @@ All standing ships across all five empires operate as **one consolidated purse**
 (individual ship wallets plus the shared `[CLTV]` faction treasury; Rule `F7`,
 `F12`, `F19`):
 
-| Parameter | Value | Role / Purpose |
-| :--- | :---: | :--- |
-| `FLOOR` (Rule `F7`) | `3,000 cr` | Hard safety floor; `wallet.py check` HALTs below this |
-| `LOW` -> `TARGET` | `10,000` -> `20,000 cr` | Automatic division/command/treasury top-up trigger |
-| `KEEP_WORK` / `SWEEP_WORK` | `30,000` / `40,000 cr` | Working ships (`miner`, `hauler`, `scout`, `drone`, `sentinel`) keep buffer and sweep threshold |
-| `KEEP_SHIP` / `SWEEP_AT` | `50,000` / `60,000 cr` | Commercial/Command ships (`trader`, `command`) keep working-capital buffer |
-| `FUND_FLOOR` (Rule `F12`) | `500,000 cr` | Mandatory treasury reserve floor preserved by all autonomous Admiral funding |
-| `ADMIRAL_MAX_SINGLE` / `ADMIRAL_DAY_CAP` | `None` (uncapped) | Per-pilot (`400k`) and daily (`750k`) caps lifted by Suggi (`2026-11-24`); Admirals fund own-division upgrades as fast as treasury cash allows |
+Every value lives in `game/fleet/wallet.py` (and `game/upgrade-policy.json` for hull
+upgrades) and is read there, never copied here (R11):
+
+| Constant | Role / Purpose |
+| :--- | :--- |
+| `FLOOR` (Rule `F7`) | Hard safety floor; `wallet.py check` HALTs below this |
+| `LOW` -> `TARGET` (`LOW_TRADER`, `TREASURY_LINE`, `TREASURY_FULL_FLOOR`) | Automatic top-up trigger and target |
+| `keep_for()`: `KEEP_SHIP`, `KEEP_BURSAR`, `KEEP_WORK`, `KEEP_HAUL` (with `SWEEP_AT`, `SWEEP_BURSAR`, `SWEEP_WORK`, `SWEEP_HAUL`) | Each role's working buffer and the line above which credits sweep to the treasury |
+| `FUND_FLOOR` (Rule `F12`) | What the treasury keeps after a CapEx fund (hulls, fits, facilities) |
+| `TOPUP_FLOOR` | What the treasury keeps after OpEx working-capital top-ups |
+| `STATION_BUILD_FLOOR` / `upgrade-policy.json` `treasury_floor_cr` | Station builds: the floor for the facilities of `STATION_BUILD_PRIORITY`, else the upgrade policy's floor (`serve_station_builds`) |
+| `upgrade-policy.json` `treasury_floor_cr`, `t1_treasury_floor_cr`, `max_spend_24h_cr` | Automatic hull upgrades (T2+ and T1 floors, 24h CapEx budget) |
+
+Per-pilot and daily funding caps were lifted by Suggi (2026-11-24); the Fleet
+Admiral funds upgrades as fast as treasury cash above the floors allows.
 
 **Zero Efficiency Loss on Transfers:** SpaceMolt's `spacemolt_storage deposit`
 (`item_id="credits"`) works **remotely from anywhere in space while ships keep
@@ -54,25 +61,29 @@ Prior to `2026-11-24`, `wallet.py sweep` ran slow admin queues (`serve_seats`,
 causing `DEPOSIT_FIRST` + `DEPOSIT_BY` (`90s`) to deadlock consecutive passes
 whenever seat joins burned `> 90s`.
 
-The 5-minute scheduler (`/opt/data/profiles/unity/scripts/routes-index-pass.sh`)
-now runs **two isolated stages**:
+Two services of the runner now carry it:
 
 ```text
-5-minute cron (`routes-index-pass.sh`, no AI):
-  Stage 1: timeout 160  wallet.py sweep --cash-only
+routes-index service pass (every 5 minutes, no AI):
+  wallet.py topup
+  Stage 1: wallet.py sweep --cash-only
            -> settle pending leader deposit, cut gifts, cut direct_deposits
-           -> Lane 1: 20 seated members direct-deposit to target="faction" (parallel, 8 workers)
-           -> Lane 2: 20 unseated pilots gift to leader (parallel, 8 workers)
-           -> Leader batched deposit into faction treasury (DEPOSIT_BY = 110s on cash_start)
+           -> Lane 1: DIRECT_DEPOSIT_PER_PASS seated members direct-deposit to target="faction" (parallel, SWEEP_WORKERS)
+           -> Lane 2: PER_PASS unseated pilots gift to the leader ship (parallel, SWEEP_WORKERS)
+           -> Leader batched deposit into faction treasury (DEPOSIT_BY on cash_start)
+  Stage 2: wallet.py serve (only while the wallet service is not running)
 
-  Stage 2: timeout 180  wallet.py serve
-           -> serve_funds (batched lockbox withdrawal up to 25 OR mid-flight P2P <= 400k)
+wallet service (wallet.py serve --daemon --every 60):
+           -> serve_funds (batched lockbox withdrawal up to FUND_BATCH OR mid-flight P2P <= P2P_FUND_MAX)
            -> serve_topups (any docked Officer at any storage tier)
            -> auto_queue_seats + auto_queue_officers
            -> serve_seats (any non-fighting Officer can invite)
-           -> serve_errands (ERRAND_BATCH = 15 docked-leader errands)
-           -> upgrades.serve_upgrades (max_actions = 15, budget_s = 90s)
+           -> serve_errands (ERRAND_BATCH docked-leader errands)
+           -> upgrades.serve_upgrades (its max_actions and budget_s)
+           -> serve_station_builds
 ```
+
+The timeouts, batch sizes and cadences are the scripts' own constants.
 
 Even when invoked directly without `--cash-only`, `sweep()` resets `cash_start`
 after admin steps so slow queues never starve sweeping or treasury deposits.
@@ -81,11 +92,11 @@ after admin steps so slow queues never starve sweeping or treasury deposits.
 
 ## 3. 2-Lane Parallel Cash Sweeping & Thread-Safe Accounting
 
-1. **Lane 1 -- Direct Seated-Member Deposits (`DIRECT_DEPOSIT_PER_PASS = 20`, 1 Hop):**
-   - Verified live (`2026-11-24`, `Zero Point` undocked `member` 1-cr probe):
+1. **Lane 1 -- Direct Seated-Member Deposits (`DIRECT_DEPOSIT_PER_PASS`, 1 Hop):**
+   - Verified live (`2026-11-24`, an undocked seated member's 1-cr probe):
      any seated `[CLTV]` member can call `spacemolt_storage deposit` with
-     `target="faction"` directly from space, bypassing `Prime Directive`.
-   - Up to `20` seated ships run concurrently via `ThreadPoolExecutor(SWEEP_WORKERS = 8)`
+     `target="faction"` directly from space, bypassing the leader ship.
+   - Up to `DIRECT_DEPOSIT_PER_PASS` seated ships run concurrently via `ThreadPoolExecutor(SWEEP_WORKERS)`
      (each pilot has its own independent 10s game tick).
    - Each transfer writes a crash-recovery `"sent"` row (`kind="direct_deposit"`)
      in `sweep.jsonl`, verifies via `answer_shows()` or `shows()`, books once in
@@ -93,9 +104,9 @@ after admin steps so slow queues never starve sweeping or treasury deposits.
      deposits by `station/fleet.py` and `routes.deposits()`), and applies a
      30-minute cooldown (`recent_direct_deposits`). Any pass cut mid-call is
      settled cleanly on the next pass by `settle_direct_deposits()`.
-2. **Lane 2 -- Parallel Unseated Sweeping (`PER_PASS = 20`, 2 Hops):**
-   - Unseated pilots cannot deposit directly to `"faction"`. Up to `20` distinct
-     unseated donors gift concurrently to `Prime Directive`, which deposits the
+2. **Lane 2 -- Parallel Unseated Sweeping (`PER_PASS`, 2 Hops):**
+   - Unseated pilots cannot deposit directly to `"faction"`. Up to `PER_PASS` distinct
+     unseated donors gift concurrently to the leader ship, which deposits the
      collected batch into the treasury in one call.
 3. **Thread-Safe Persistence (`_WRITE_LOCK`):**
    - All ledger writers (`note`, `book`, `book_deposit`, `unsure`, `write_funds`,
@@ -106,19 +117,19 @@ after admin steps so slow queues never starve sweeping or treasury deposits.
 
 ## 4. Autonomous Funding, Multi-Tier Lockboxes & Mid-Flight P2P Funding
 
-1. **Autonomous Division Funding (`wallet.py fund` / MCP `fund`, Rule `F12`):**
-   - Admirals fund any pilot(s) of their own division with zero per-pilot or
-     daily cap, strictly preserving `FUND_FLOOR = 500,000 cr` and rejecting
-     foreign-division pilots. Unity may fund any pilot.
-   - `FUND_BATCH = 25` open rows withdraw in one batched call whenever any
+1. **Autonomous Funding (`wallet.py fund` / tool `fund`, Rule `F12`):**
+   - The Fleet Admiral funds any pilot with zero per-pilot or daily cap,
+     strictly preserving `FUND_FLOOR` (the code checks the caller's division
+     key; the key Unity may fund any pilot).
+   - Up to `FUND_BATCH` open rows withdraw in one batched call whenever any
      authorized Officer or Leader is docked at an active faction storage base
      (`STORAGE_FACILITY_TYPES`: `faction_lockbox`, `faction_warehouse`,
      `faction_depot`, `faction_stronghold`).
 2. **Mid-Flight Parallel P2P Fallback (`serve_funds_p2p`):**
    - When no Officer is currently docked at a storage base, `serve_funds()`
-     checks `serve_funds_p2p()` before asking `Prime Directive` to park.
-   - For open funds `<= P2P_FUND_MAX` (`400,000 cr`), up to `P2P_MAX_DONORS`
-     (`8`) rich connected ships (holding `>= P2P_MIN_SLICE = 10,000 cr` above
+     checks `serve_funds_p2p()` before asking the leader ship to park.
+   - For open funds `<= P2P_FUND_MAX`, up to `P2P_MAX_DONORS`
+     rich connected ships (holding `>= P2P_MIN_SLICE` above
      their keep floor, excluding builders/funded/upgrade-protected/combat/cooldown
      ships) wire credits **directly to the upgrading pilot in parallel from
      anywhere in space** (~15s total, zero lockbox wait).
@@ -130,37 +141,37 @@ after admin steps so slow queues never starve sweeping or treasury deposits.
 
 ## 5. Self-Healing Multi-Officer Staffing & Docked-Leader Errands
 
-1. **Auto-Officer Staffing (`auto_queue_officers`, `MAX_AUTO_OFFICERS = 25`):**
+1. **Auto-Officer Staffing (`auto_queue_officers`, up to `MAX_AUTO_OFFICERS`):**
    - Runs automatically inside `wallet.py serve` (deduplicating against open
      and recent `< 1h` completed `promote` errands):
      - **Priority 1:** Queues `promote -> officer` for every seated Command and
-       Division flagship (`dispatch.flagships(data)`), ensuring all 10 flagships
+       Division flagship (`dispatch.flagships(data)`), ensuring every flagship
        hold `manage_treasury`, `manage_facilities`, and `invite`.
      - **Priority 2:** Ensures every active faction storage base hosts up to
-       `LOCKBOX_OFFICERS_PER_BASE = 2` docked Officers, prioritizing **Trade
+       `LOCKBOX_OFFICERS_PER_BASE` docked Officers, prioritizing **Trade
        Bursars** first, then **haulers**, then other seated roles.
    - **Multi-Officer Execution:** `ready_withdrawer()` uses any docked Officer
      at any storage tier for `serve_funds` and `serve_topups`, and `serve_seats()`
      uses any non-fighting Officer for `invite` calls.
 2. **Docked-Leader Errand Queue (`wallet.py errand` / MCP `errand`, Q75 (12)):**
-   - Unity-only allowlisted queue (`promote`, `post_mission`, `cancel_mission`,
+   - Allowlisted queue for the Fleet Admiral (code key Unity) (`promote`, `post_mission`, `cancel_mission`,
      `write_room`, `create_role`, `edit_role`, `delete_role`, `set_station_policy`)
-     with `ERRAND_BATCH = 15`.
+     with `ERRAND_BATCH` per pass.
    - Permanently refuses `declare_war`, `accept_ally`, `kick`, `disband`, and
      `promote role_id=leader`.
    - `dispatch.leader_errand_action()` automatically routes and holds
-     `Prime Directive` at the required station (or any dock when `station=""`)
-     so queued errands execute hands-free on the next 5-minute pass.
+     the leader ship at the required station (or any dock when `station=""`)
+     so queued errands execute hands-free on the next wallet pass.
 
 ---
 
 ## 6. Parallel Batch Upgrade Engine (`game/fleet/upgrades.py`)
 
-- Admirals queue division wings via `upgrades.py queue add` or MCP `upgrades`
-  (`action=add`), enforcing own-division ownership, piloting prerequisites,
+- The Fleet Admiral queues wings via `upgrades.py queue add` or tool `upgrades`
+  (`action=add`), enforcing division ownership by code key, piloting prerequisites,
   and sweep protection (`protected_pilots(data)`).
-- `serve_upgrades()` runs inside `wallet.py serve` at **`max_actions = 15`**
-  (`budget_s = 90.0s`), driving the full state machine per pilot:
+- `serve_upgrades()` runs inside `wallet.py serve` (its `max_actions` and
+  `budget_s`), driving the full state machine per pilot:
   `queued -> funding (via wallet.add_fund) -> funded -> building (commission_ship + CapEx booking in onetime.json) -> done (switch_ship)`.
 
 ---
@@ -176,7 +187,7 @@ after admin steps so slow queues never starve sweeping or treasury deposits.
   cumulative build + upgrade materials** into labeled packages in faction
   storage (cost: `1 cargo_container` per package) so haulers can relocate and
   rebuild them on rent-free owned bases.
-- **5 Hard Safety Guards:** Restricts real execution to Unity or Apollo; checks
+- **5 Hard Safety Guards:** Restricts real execution to the Fleet Admiral (code keys Unity/Apollo); checks
   pilot dock & `manage_facilities` role; refuses dismantling any recruitment
   office if `members_cap(remaining) < member_count`; refuses dismantling
   Faction Storage while other active facilities stand at that base; and verifies

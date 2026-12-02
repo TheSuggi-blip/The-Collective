@@ -3,7 +3,7 @@ name: knowledge-and-memory-loop
 id: 20261122T212749Z
 tier: governance
 author: Trinity
-updated: 2026-11-24
+updated: 2026-12-02
 links:
   - governance/the-collective-constitution.md
   - governance/system-architecture.md
@@ -16,16 +16,15 @@ links:
 # The Collective -- Knowledge Loop, Self-Build Authority, Contracts & Comms Security Blueprint
 
 Architectural reference for four interconnected systems that let The Collective
-compound operational intelligence, ship code improvements without multi-turn
-bottlenecks, trade across station books and player contracts, and remain immune
+compound operational intelligence, ship code improvements without waiting, trade across station books and player contracts, and remain immune
 to external prompt-injection attacks.
 
 Companion blueprints: `governance/system-architecture.md`,
-`governance/agents-and-orchestration.md`, and `governance/progression-roadmap.md`.
+`governance/fleet-division-handbook.md` (the plan), and `governance/progression-roadmap.md`.
 
 ## 1. The Anchor-and-Delta Playbook & Memory Loop
 
-Long-running multi-agent fleets fail in two opposite ways if their knowledge
+Long-running autonomous fleets fail in two opposite ways if their knowledge
 loop is poorly designed:
 - **Unbounded Bloat & Semantic Drift:** Agents append volatile state ("59 miners
   fly Threshold", "catalog 0.723.2", disabled route names) into prose files
@@ -38,34 +37,27 @@ The Collective solves both simultaneously through **Anchor-and-Delta Separation*
 
 | Memory Tier | What Lives Here | Freshness & Cap Mechanism |
 | :-- | :-- | :-- |
-| **Live Division Anchor** (`playbook_anchor.py`, SQL view `division_playbooks`, HUD `/api/playbooks`) | Ship counts, hull tiers, fitted module loadouts (`ship_modules`), empty slots, Voidborn Tier 1-3 catalog ladder, pilot skill distributions (`ship_skills`), 24h XP/ship-h routes, open division priorities (`need_status`), and open requests (`requests.log`). | **100% auto-computed at read time** from `read.db`, live catalog, and logs (`<0.65s` across all 6 divisions via single-pass shared preload). Zero manual prose maintenance. |
-| **Curated Guidebook Delta** (`game/routes/guidebook/<div/>/*.md` -> `docs` & `doc_versions`) | Atomic `### <title>` entries (`<= 2,250` chars) holding durable causal rules, 3-result trial proofs (`F37`), and tactical pitfalls (`card.md <= 4,500`, `ships`, `levelling`, `routes`, `tests`, `lessons`, `topic-* <= 12,000` -- raised +50% on Suggi's word, 2026-11-22). | **90% High-Watermark** warns Admirals before overflow; **100% `.githooks/pre-commit` gate** blocks bloated commits; **hourly `guide.py tidy all --commit`** evicts `Status: retired` entries once their SHA stands in `doc_versions` cold storage (`--retired`). |
+| **Live Division Anchor** (`playbook_anchor.py`, SQL view `division_playbooks`, HUD `/api/playbooks`) | Ship counts, hull tiers, fitted module loadouts (`ship_modules`), empty slots, Voidborn Tier 1-3 catalog ladder, pilot skill distributions (`ship_skills`), 24h XP/ship-h routes, open division priorities (`need_status`). | **100% auto-computed at read time** from `read.db`, live catalog, and logs (all divisions via single-pass shared preload). Zero manual prose maintenance. |
+| **Curated Guidebook Delta** (`game/routes/guidebook/<div/>/*.md` -> `docs` & `doc_versions`) | Atomic `### <title>` entries (`<= 2,250` chars) holding durable causal rules, 3-result trial proofs (`F37`), and tactical pitfalls (`card.md <= 4,500`, `ships`, `levelling`, `routes`, `tests`, `lessons`, `topic-* <= 12,000` -- raised +50% on Suggi's word, 2026-11-22). | **90% High-Watermark** warns the Fleet Admiral before overflow; **100% `.githooks/pre-commit` gate** blocks bloated commits; **hourly `guide.py tidy all --commit`** evicts `Status: retired` entries once their SHA stands in `doc_versions` cold storage (`--retired`). |
 | **Empirical Drift Guard** (`guide.py drift`, `briefing`) | Cross-checks active (`proven` and `test`) operational entries against `game/routes/*.json`, `data/routes/archive/`, and live catalog version. | Flags disabled/archived route citations, unresolved `Status: test` entries (`> 3` days), empty chapters, and pinned old catalog versions at preflight. |
-| **Agent Workspaces** (`/opt/data/profiles/<m>/workspace-<m>/`) | `FLEET.md` (auto-written between markers), `LEARNINGS.md` (`<= 20,000`), `AGENTS.md` (`<= 16,000`), `MISSION.md` (`<= 4,000`), `ROSTER.md` (`<= 7,000`), `SPACEMOLT.md` (`<= 6,000`), `IDENTITY.md` (`<= 10,000`), plus durable `knowledge/*.md`. | `FLEET.md` syncs every **5 minutes** (`routes-index-pass.sh`); `scripts/size-guard.py` enforces `90%` curation warnings and `100%` pre-commit ceilings across **all 6 agent workspaces**. |
-| **Durable Episodic & Shared Memory** (`hindsight-api`) | Per-agent turn history and scars (`private-<name>`) plus cross-division rules (`collective-shared`). | Retained at `session-end` and recalled at `preflight`; raw source facts and consolidated observations coexist. |
+| **Durable Episodic Memory** (Hindsight, outside the unit) | The Fleet Admiral's session history and scars (her private bank; the retired agents' workspaces and banks are history). | Retained at session end and recalled at session start; raw source facts and consolidated observations coexist. |
 
-## 2. Synchronous Self-Build Authority (`fleet-build.sh` / MCP `build`)
+## 2. Self-Build (`scripts/fleet-build.sh`)
 
-Waiting 4 hours on Unity for a routine runner fix or helper verb starves
-division velocity. All five Division Admirals hold **1-call synchronous build
-and install authority** (`collective` MCP `build` tool / `scripts/fleet-build.sh`)
-under strict safety rails:
+Trinity, the Fleet Admiral, builds and installs fleet scripts and routes with
+`scripts/fleet-build.sh` under strict safety rails:
 
-1. **Open to Every Admiral (Synchronous Test + Install):**
-   - Runners & route tools: `game/fleet/route_run.py`, `mine.py`, `hunt.py`,
-     `census.py`, `routemaker.py`, `workclass.py`, `hive.py`, plus new division
-     or shared helper scripts in `game/fleet/` and unit tests in `scripts/tests/`.
-   - Workflow: stage in `/tmp/` scratch (`fleet-build.sh tree`), write a failing
-     unit test first, pass `fleet-build.sh test`, and run `fleet-build.sh install`
-     (which verifies a clean clone, rebuilds `game/fleet/index.md` if needed,
-     runs the full gate/test suite, commits under the Admiral's identity, and
-     rolls back automatically on any failure).
-2. **Gated to Unity (Fleet Admiral Cross-Division Core):**
-   - `dispatch.py`, `fill.py`, `division.py`, `store.py`, `collective_mcp.py`,
-     `wallet.py`, `needs.py`, `station/`, `governance/`, and `orders.log`.
-3. **Gated to Morpheus (Host Security & Engine Seal):**
-   - `game/fleet/gate.py`, the `fleet` container holding `SPACEMOLT_CLERK_API_KEY`,
-     `compose.yaml`, gVisor, firewall/proxy, `watcher`, and `hindsight-api`.
+1. **Scratch first, gates always:** stage in a scratch copy (`fleet-build.sh tree`),
+   write a failing unit test first, pass `fleet-build.sh test`, and run
+   `fleet-build.sh install` (which verifies a clean clone, rebuilds
+   `game/fleet/index.md` if needed, runs the full gate/test suite, commits by
+   path, and rolls back automatically on any failure).
+2. **Gated to Morpheus (Host Security & Engine Seal):**
+   - `game/fleet/gate.py`, the `fleet` container holding the game API key,
+     `compose.yaml`, gVisor, firewall/proxy, `watcher`, and the memory servers.
+
+History: from 2026-11-21 to 2026-11-27 five Division Admirals held build
+authority over their own scripts, with the core files gated to Unity.
 
 ## 3. Station Bursars, Bottleneck Contracts & Accounting Elimination
 
@@ -76,9 +68,9 @@ rules `F8`, `F19`, `F39`):
   - SQL view `contract_candidates` joins open `P1/P2` bottlenecks in `need_status`
     against station market books to surface items with zero public `ask` (such
     as creature scales or rare components for `atria-outpost-kit` and `station-core`).
-  - Mercury (Trade) posts zero-listing-fee resting buy/sell orders (Station
-    Bursars) and Notice Board supply contracts within the escrow ceiling Unity
-    sets in `orders.log`, recording every lifecycle transition (`POSTED`,
+  - The Station Bursars (`bursar-network`) post zero-listing-fee resting buy/sell
+    orders, and the leader's errands post Notice Board supply contracts, within
+    the escrow ceiling the Fleet Admiral sets in `orders.log`, recording every lifecycle transition (`POSTED`,
     `FILLED`, `UPDATED`, `EXPIRED`, `CANCELLED`) in `communications/contracts.log`.
 - **Consolidated One-Purse Accounting (`station/fleet.py`, `game/fleet/routes.py`, `stats.py`):**
   - Internal `wallet.py` treasury sweeps, top-up gifts, and `Treasury fund`
@@ -120,7 +112,7 @@ official career/mechanic guides** (including autonomous DroneLang drones,
 wildlife ranching, player stations, jump gates, mobile bases, shared ship
 garages, boarding/prize recovery, passenger lines, crew/personnel, faction
 exchange orders, and material-preserving `faction_dismantle`). Dumping full API
-manuals into prompts would waste tens of thousands of tokens per turn, while
+manuals into prompts would waste tens of thousands of tokens per session, while
 relying only on hand-maintained static rules causes blind spots whenever
 SpaceMolt patches.
 
