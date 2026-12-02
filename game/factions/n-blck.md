@@ -38,9 +38,9 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Gargrim Slagheap | Node Gamma (`node_gamma`) | 0 | prospect |
-| Throgga Bonecrusha | Node Alpha (`node_alpha`) | 0 | shard |
-| Wartok Scrapjaw | Nexus Prime (`nexus_prime`) | 0 | threshold |
+| Gargrim Slagheap | Nexus Prime (`nexus_prime`) | 0 | prospect |
+| Throgga Bonecrusha | Nexus Prime (`nexus_prime`) | 0 | shard |
+| Zagstruk Rotfist | Synchrony (`synchrony`) | 0 | theoria |
 
 ## Standing History
 

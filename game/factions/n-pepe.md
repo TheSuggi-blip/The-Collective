@@ -15,7 +15,7 @@ updated: 2026-12-02
 # Pepemos Trading Company [PEPE]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 11.
+Pilots of it in our space in the last 24 hours: 5.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 11.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 45 | Public event stream |
+| Pilots carrying the tag on the public event stream | 42 | Public event stream |
 
 ## Bases
 
@@ -40,15 +40,9 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 |---|---|---|---|
 | MimicDray | Nexus Prime (`nexus_prime`) | 0 | worship |
 | MimicFang | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| MimicForge | The Experiment (`the_experiment`) | 0 | cobble |
 | MimicFrost | Nexus Prime (`nexus_prime`) | 0 | threshold |
 | MimicNeb | Nexus Prime (`nexus_prime`) | 0 | worship |
-| MimicRota | The Experiment (`the_experiment`) | 0 | prospect |
-| MimicSextant | The Experiment (`the_experiment`) | 0 | cobble |
-| MimicTally | The Experiment (`the_experiment`) | 0 | cobble |
-| MimicTern | Nexus Prime (`nexus_prime`) | 0 | theoria |
-| MimicVent | Nexus Prime (`nexus_prime`) | 0 | cobble |
-| Pepemos | The Experiment (`the_experiment`) | 0 | shard |
+| MimicVent | Node Alpha (`node_alpha`) | 0 | cobble |
 
 ## Standing History
 

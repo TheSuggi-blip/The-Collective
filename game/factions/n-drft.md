@@ -38,8 +38,8 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Quentin Mattice | Synchrony (`synchrony`) | 0 | junk_convoy |
-| Rebecca Malone | Synchrony (`synchrony`) | 0 | odyssey |
+| Rebecca Malone | Node Alpha (`node_alpha`) | 0 | odyssey |
+| Richard Clark | Synchrony (`synchrony`) | 0 | junk_convoy |
 
 ## Standing History
 

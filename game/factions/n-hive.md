@@ -15,7 +15,7 @@ updated: 2026-12-02
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 5.
+Pilots of it in our space in the last 24 hours: 12.
 
 ## Identity
 
@@ -42,11 +42,18 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
+| 0a5266cdbbc00fe268e0948a | Node Beta (`node_beta`) | 0 | runner |
+| 156157fba86d41c88caea8ab | Hamal (`hamal`) | 0 | workhorse |
+| 188cd6f1e31ebd97644f56e2 | The Experiment (`the_experiment`) | 0 | workhorse |
+| 26f81fc41d338a40fdce8d5e | Node Alpha (`node_alpha`) | 0 | runner |
+| 2e98b18ea82db578f6bc9f6f | The Experiment (`the_experiment`) | 0 | workhorse |
+| 636c1957c2349e4e27ec7db0 | Node Alpha (`node_alpha`) | 0 | runner |
+| 87a68f745d07d08857891c39 | Hamal (`hamal`) | 0 | workhorse |
+| 9b40227ca3e56fc02503c014 | Pherkad (`pherkad`) | 0 | workhorse |
+| a61127ef25917281a2f5af9d | Pherkad (`pherkad`) | 0 | theoria |
 | ad924182dd561ce09c234b2d | Node Beta (`node_beta`) | 0 | congregation |
+| b9eca5b6501443e6d0541e69 | Synchrony (`synchrony`) | 0 | runner |
 | bdffe3631418806927380870 | Node Beta (`node_beta`) | 0 | congregation |
-| cf4b7e30a1bd46d6579db7e7 | Hamal (`hamal`) | 0 | prospect |
-| ee2065c41afe1e70586eafb9 | Hamal (`hamal`) | 0 | threshold |
-| hiver | Hamal (`hamal`) | 0 | workhorse |
 
 ## Standing History
 

@@ -15,7 +15,7 @@ updated: 2026-12-02
 # Busy Being Dead [BUSY]
 
 A player faction with 10 base(s) in 10 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 1.
+Pilots of it in our space in the last 24 hours: 64.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 1.
 | Allies | BEIN, DEAD, MOON | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 491 | Public event stream |
+| Pilots carrying the tag on the public event stream | 495 | Public event stream |
 
 ## Bases
 
@@ -49,7 +49,38 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 120 | Node Alpha (`node_alpha`) | 0 | dialectic |
+| Combat Drone 202 | Pherkad (`pherkad`) | 0 | dialectic |
+| Mining Drone 035 | Node Gamma (`node_gamma`) | 0 | theoria |
+| Mining Drone 036 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 040 | Node Gamma (`node_gamma`) | 0 | theoria |
+| Mining Drone 041 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 045 | Acubens (`acubens`) | 0 | theoria |
+| Mining Drone 046 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 048 | Node Gamma (`node_gamma`) | 0 | shard |
+| Mining Drone 051 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 056 | Acubens (`acubens`) | 0 | prospect |
+| Mining Drone 057 | Hamal (`hamal`) | 0 | cobble |
+| Mining Drone 061 | Acubens (`acubens`) | 0 | prospect |
+| Mining Drone 066 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 071 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 076 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 079 | Node Gamma (`node_gamma`) | 0 | threshold |
+| Mining Drone 081 | Hamal (`hamal`) | 0 | prospect |
+| Mining Drone 086 | Acubens (`acubens`) | 0 | prospect |
+| Mining Drone 087 | Synchrony (`synchrony`) | 0 | cobble |
+| Mining Drone 091 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 096 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 100 | Node Gamma (`node_gamma`) | 0 | theoria |
+| Mining Drone 101 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 106 | Acubens (`acubens`) | 0 | prospect |
+| Mining Drone 107 | Hamal (`hamal`) | 0 | cobble |
+| Mining Drone 111 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 112 | Node Gamma (`node_gamma`) | 0 | cobble |
+| Mining Drone 116 | Node Gamma (`node_gamma`) | 0 | prospect |
+| Mining Drone 117 | Synchrony (`synchrony`) | 0 | cobble |
+| Mining Drone 121 | Node Gamma (`node_gamma`) | 0 | prospect |
+
+And 34 more.
 
 ## Standing History
 
