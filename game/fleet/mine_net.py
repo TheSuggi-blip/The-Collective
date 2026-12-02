@@ -276,7 +276,9 @@ def load_graph_and_world(data_dir, repo_root, policy, now_t=None):
         import worldcache as _wc
         ck = ("mine_world", str(data_dir), str(repo_root), _wc.db_sig(data_dir),
               str(policy.get("pirate_avoid_hours")), bool(policy.get("craft_demand_tier", True)))
-        return _wc.cached(ck, 25.0, lambda: _load_graph_and_world_uncached(data_dir, repo_root, policy, time.time()))
+        # stale-while-revalidate: no miner queues behind the reload
+        return _wc.cached(ck, 25.0, lambda: _load_graph_and_world_uncached(data_dir, repo_root, policy, time.time()),
+                          stale_s=_wc.STALE_S, family=ck[:3] + ck[4:])
     return _load_graph_and_world_uncached(data_dir, repo_root, policy, float(now_t))
 
 

@@ -179,7 +179,8 @@ def load_exchange_stations(data, policed_only=True, exclude_strongholds=True, ex
     p_sig = tuple(sorted(str(x) for x in (priority_bases or ())))
     ck = ("bursar_stations", str(data), _wc.db_sig(data), bool(policed_only), bool(exclude_strongholds),
           bool(exclude_pirates), float(pirate_avoid_hours or 6.0), bool(include_empty_neutral), p_sig)
-    return _wc.cached(ck, 25.0, lambda: _load_exchange_stations_uncached(data, policed_only, exclude_strongholds, exclude_pirates, pirate_avoid_hours, include_empty_neutral, priority_bases=p_sig))
+    return _wc.cached(ck, 240.0, lambda: _load_exchange_stations_uncached(data, policed_only, exclude_strongholds, exclude_pirates, pirate_avoid_hours, include_empty_neutral, priority_bases=p_sig),
+                      stale_s=_wc.STALE_S, family=ck[:2] + ck[3:])
 
 
 def _load_exchange_stations_uncached(data, policed_only=True, exclude_strongholds=True, exclude_pirates=True, pirate_avoid_hours=6.0, include_empty_neutral=False, priority_bases=None):

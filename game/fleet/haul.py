@@ -182,7 +182,8 @@ def _route_cost(lanes, src, dst, gates=None, cr_per_jump=120.0, max_toll=500, pi
 def load_base_map(data):
     """{base_id: (system, poi, base_id, empire)} from read.db places+systems."""
     import worldcache as _wc
-    return _wc.cached(("haul_base_map", str(data), _wc.db_sig(data)), 25.0, lambda: _load_base_map_uncached(data))
+    return _wc.cached(("haul_base_map", str(data), _wc.db_sig(data)), 300.0, lambda: _load_base_map_uncached(data),
+                      stale_s=_wc.STALE_S, family=("haul_base_map", str(data)))
 
 
 def _load_base_map_uncached(data):
@@ -869,7 +870,8 @@ def _pick_hub_upkeep(data, pilot, books_rows, base_map, lanes, cur_sys, hold_cap
 
 def load_stronghold_bases(data):
     import worldcache as _wc
-    return _wc.cached(("haul_strongholds", str(data), _wc.db_sig(data)), 25.0, lambda: _load_stronghold_bases_uncached(data))
+    return _wc.cached(("haul_strongholds", str(data), _wc.db_sig(data)), 300.0, lambda: _load_stronghold_bases_uncached(data),
+                      stale_s=_wc.STALE_S, family=("haul_strongholds", str(data)))
 
 
 def _load_stronghold_bases_uncached(data):
@@ -1504,7 +1506,10 @@ def _heartbeat(order_path, every=60):
 
 def _load_books(data):
     import worldcache as _wc
-    return _wc.cached(("haul_books", str(data), _wc.db_sig(data)), 25.0, lambda: _load_books_uncached(data))
+    # read.db is its only input and its signature is in the key: reloading the same copy every 25 s kept one
+    # hauler loading and the others waiting behind it all the time (2026-12-02)
+    return _wc.cached(("haul_books", str(data), _wc.db_sig(data)), 300.0, lambda: _load_books_uncached(data),
+                      stale_s=_wc.STALE_S, family=("haul_books", str(data)))
 
 
 def _load_books_uncached(data):

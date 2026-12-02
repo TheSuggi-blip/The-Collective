@@ -1480,4 +1480,6 @@ Run by hand.
 import worldcache
 con = worldcache.ro_db(db_path)
 world = worldcache.cached(("mine_world", str(data), worldcache.db_sig(data)), 25.0, _load)
+# a heavy world many threads share: nobody queues behind its reload (stale-while-revalidate)
+world = worldcache.cached(key, 25.0, _load, stale_s=worldcache.STALE_S, family=("mine_world", str(data)))
 ```

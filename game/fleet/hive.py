@@ -1739,7 +1739,10 @@ def main():
     here = Path(__file__).resolve().parent
     root, data = value("--root", str(here.parent)), value("--data", division.DATA)
     words = [a for n, a in enumerate(args) if not a.startswith("--") and (n == 0 or args[n - 1] not in ("--root", "--data", "--group", "--kind", "--zone", "--hours", "--item", "--top", "--limit"))]
-    if not words or any(a in ("-h", "--help") for a in args):
+    if words[:1] == ["help"] or any(a in ("-h", "--help") for a in args):
+        print(__doc__)                             # help that was asked for is an answer, not a failure (exit 0)
+        return 0
+    if not words:
         sys.exit(__doc__)
     now, verb, rest = time.time(), words[0], words[1:]
     if verb == "fleet":

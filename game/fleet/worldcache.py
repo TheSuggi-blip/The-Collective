@@ -17,6 +17,8 @@ USAGE:
   import worldcache
   con = worldcache.ro_db(db_path)
   world = worldcache.cached(("mine_world", str(data), worldcache.db_sig(data)), 25.0, _load)
+  # a heavy world many threads share: nobody queues behind its reload (stale-while-revalidate)
+  world = worldcache.cached(key, 25.0, _load, stale_s=worldcache.STALE_S, family=("mine_world", str(data)))
 
 Stdlib only. ASCII only.
 """
@@ -32,7 +34,9 @@ from pathlib import Path
 _META_LOCK = threading.Lock()
 _KEY_LOCKS = {}
 _CACHE = {}          # key -> (expires_at, value)
+_FAMILY = {}         # family -> (loaded_at, ttl_s, value): the newest value loaded under any key of the family
 _MAX_ENTRIES = 256
+STALE_S = 120.0      # how long past its TTL a shared world may still be served while one thread reloads it
 
 
 def file_sig(path):
@@ -71,8 +75,39 @@ def _lock_for(key):
         return lk
 
 
-def cached(key, ttl_s, loader):
-    """Single-flight process-wide TTL cache: at most one thread computes `loader()` per key."""
+def _load_locked(key, ttl_s, loader, family):
+    """Load `key` under its lock (the caller holds it): another thread may have filled it meanwhile."""
+    hit = _CACHE.get(key)
+    if hit is not None and time.monotonic() < hit[0]:
+        return hit[1]
+    val = loader()
+    if len(_CACHE) >= _MAX_ENTRIES:
+        cutoff = time.monotonic()
+        stale = [k for k, v in list(_CACHE.items()) if cutoff >= v[0]]
+        for k in stale:
+            _CACHE.pop(k, None)
+        if len(_CACHE) >= _MAX_ENTRIES:
+            _CACHE.clear()
+    done = time.monotonic()
+    _CACHE[key] = (done + float(ttl_s), val)
+    if family is not None:
+        if len(_FAMILY) >= _MAX_ENTRIES:
+            _FAMILY.clear()
+        _FAMILY[family] = (done, float(ttl_s), val)
+    return val
+
+
+def cached(key, ttl_s, loader, stale_s=0.0, family=None):
+    """Single-flight process-wide TTL cache: at most one thread computes `loader()` per key.
+
+    stale_s > 0 turns on stale-while-revalidate for this call: while one thread reloads an expired key,
+    every other thread gets the last value at once instead of queueing behind the reload, as long as that
+    value was loaded no more than ttl_s + stale_s seconds ago. (Measured 2026-12-02 in the runner: a world
+    that loads in 0.1 s alone took over 25 s among 450 threads, each row a turn at the interpreter lock,
+    and one thread in four of the whole fleet stood waiting behind such a reload.)
+    `family` names the keys that hold the same thing under different input signatures (a new read.db copy
+    makes a new key): the family's newest value is then the stale one, so a new store copy stalls nobody.
+    Without stale_s the call is what it always was: every caller of an expired key waits for the reload."""
     if os.environ.get("WORLDCACHE_DISABLE") == "1" or ttl_s <= 0:
         return loader()
     now = time.monotonic()
@@ -80,21 +115,23 @@ def cached(key, ttl_s, loader):
     if hit is not None and now < hit[0]:
         return hit[1]
     lk = _lock_for(key)
+    if stale_s and float(stale_s) > 0.0:
+        old = None
+        if hit is not None and now < hit[0] + float(stale_s):
+            old = hit[1:]
+        elif family is not None:
+            fam = _FAMILY.get(family)
+            if fam is not None and now < fam[0] + fam[1] + float(stale_s):
+                old = fam[2:]
+        if old is not None:
+            if not lk.acquire(blocking=False):
+                return old[0]             # another thread is reloading this key: the last value serves
+            try:
+                return _load_locked(key, ttl_s, loader, family)
+            finally:
+                lk.release()
     with lk:
-        now2 = time.monotonic()
-        hit2 = _CACHE.get(key)
-        if hit2 is not None and now2 < hit2[0]:
-            return hit2[1]
-        val = loader()
-        if len(_CACHE) >= _MAX_ENTRIES:
-            cutoff = time.monotonic()
-            stale = [k for k, v in list(_CACHE.items()) if cutoff >= v[0]]
-            for k in stale:
-                _CACHE.pop(k, None)
-            if len(_CACHE) >= _MAX_ENTRIES:
-                _CACHE.clear()
-        _CACHE[key] = (time.monotonic() + float(ttl_s), val)
-        return val
+        return _load_locked(key, ttl_s, loader, family)
 
 
 def read_json_cached(path, default=None, ttl_s=30.0):
@@ -115,3 +152,4 @@ def clear():
     """Clear all cached entries (mainly for tests)."""
     with _META_LOCK:
         _CACHE.clear()
+        _FAMILY.clear()

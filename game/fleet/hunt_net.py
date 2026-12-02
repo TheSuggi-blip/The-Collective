@@ -633,7 +633,9 @@ def load_combat_world(data_dir, repo_root, policy, now_t=None):
         import worldcache as _wc
         ck = ("hunt_world", str(data_dir), str(repo_root), _wc.db_sig(data_dir),
               str((policy or {}).get("pirate_avoid_hours")), str((policy or {}).get("herd_stale_hours")))
-        return _wc.cached(ck, 25.0, lambda: _load_combat_world_uncached(data_dir, repo_root, policy, time.time()))
+        # stale-while-revalidate: no hunter queues behind the reload (2026-12-02: 160 of 800 sampled threads did)
+        return _wc.cached(ck, 25.0, lambda: _load_combat_world_uncached(data_dir, repo_root, policy, time.time()),
+                          stale_s=_wc.STALE_S, family=ck[:3] + ck[4:])
     return _load_combat_world_uncached(data_dir, repo_root, policy, float(now_t))
 
 
