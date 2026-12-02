@@ -5,27 +5,27 @@ tier: intel
 author: Unity
 kind: faction
 tag: MSCO
-faction: MSCO
+faction: Meridian Survey Company
 standing: neutral
 standing_since: 2026-12-01
 threat: unknown
 updated: 2026-12-02
 ---
 
-# MSCO [MSCO]
+# Meridian Survey Company [MSCO]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 6.
+Pilots of it in our space in the last 24 hours: 4.
 
 ## Identity
 
 | Field | Value | Source |
 |---|---|---|
-| Leader | not on record | Daily feed, factions |
-| Members | not on record | Daily feed, factions |
-| Allies | not on record | Daily feed, factions |
-| Enemies | not on record | Daily feed, factions |
-| At war with | not on record | Daily feed, factions |
+| Leader | Vera Lindqvist | Daily feed, factions |
+| Members | 15 | Daily feed, factions |
+| Allies | none | Daily feed, factions |
+| Enemies | none | Daily feed, factions |
+| At war with | none | Daily feed, factions |
 | Pilots carrying the tag on the public event stream | 15 | Public event stream |
 
 ## Bases
@@ -38,12 +38,10 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Bram Holloway | Node Beta (`node_beta`) | 0 | dirk |
-| Cassius Brand | Node Alpha (`node_alpha`) | 0 | gauntlet |
-| Ilsa Moreau | Node Alpha (`node_alpha`) | 0 | dualism |
+| Bram Holloway | Node Gamma (`node_gamma`) | 0 | dirk |
 | Juno Calder | Synchrony (`synchrony`) | 0 | prospect |
-| Maren Kade | Node Alpha (`node_alpha`) | 0 | broadaxe |
-| Rhea Valdane | Node Alpha (`node_alpha`) | 0 | broadaxe |
+| Theo Marsh | Node Beta (`node_beta`) | 0 | dirk |
+| Vera Lindqvist | Nexus Prime (`nexus_prime`) | 0 | theoria |
 
 ## Standing History
 

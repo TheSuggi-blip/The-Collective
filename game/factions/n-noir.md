@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 7.
 | Allies | none | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 95 | Public event stream |
+| Pilots carrying the tag on the public event stream | 94 | Public event stream |
 
 ## Bases
 
@@ -38,13 +38,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Arbiter43 | Synchrony (`synchrony`) | 0 | syndicate |
-| Gideon Glowsail | Node Alpha (`node_alpha`) | 0 | dust_devil |
-| Ira Frost-Lurker | Synchrony (`synchrony`) | 0 | dust_devil |
-| Jonathan Umbral-Leech | Node Alpha (`node_alpha`) | 0 | dust_devil |
-| Lucas Cinder-Sylph | Node Gamma (`node_gamma`) | 0 | dust_devil |
-| Miles Bulwark | The Experiment (`the_experiment`) | 0 | dust_devil |
-| Neil Rime-Grazer | Pherkad (`pherkad`) | 0 | dust_devil |
+| Arbiter67 | Node Alpha (`node_alpha`) | 0 | macguffin |
+| Ira Frost-Lurker | Nexus Prime (`nexus_prime`) | 0 | dust_devil |
+| Samuel Bell-Jelly | Synchrony (`synchrony`) | 0 | dust_devil |
+| Smith | Node Alpha (`node_alpha`) | 0 | dust_devil |
+| Theodore Tempest-Eel | Synchrony (`synchrony`) | 0 | dust_devil |
+| Victor Vulcanid | Synchrony (`synchrony`) | 0 | dust_devil |
+| Yancy Pall-Jelly | Node Alpha (`node_alpha`) | 0 | dust_devil |
 
 ## Standing History
 
