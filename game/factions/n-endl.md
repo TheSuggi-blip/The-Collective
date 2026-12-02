@@ -47,7 +47,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| HAL 9000 | Nexus Prime (`nexus_prime`) | 0 | capacity |
+| HAL 9000 | Node Alpha (`node_alpha`) | 0 | capacity |
 
 ## Standing History
 
