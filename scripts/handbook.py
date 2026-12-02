@@ -125,7 +125,7 @@ SUBJECTS = (    # (title, the tables and views it holds, in their order); the ca
 OTHER = "Other"                # the subject of a table or a call no entry above names
 BOOKKEEPING = ("source", "cursor", "meta")      # the store's own marks: the files read, where a record was read to, its settings
 ASKS = {        # MCP tool -> {view, action or ask (or '' for every other value): subject}
-    "fleet": {"money": "Money", "income": "Money", "history": "Money", "forecast": "Money", "wings": "Statistics", "levels": "Ships and pilots", "board": "Ships and pilots",
+    "fleet": {"money": "Money", "income": "Money", "history": "Money", "forecast": "Money", "chain": "Statistics", "wings": "Statistics", "levels": "Ships and pilots", "board": "Ships and pilots",
               "capacity": "Routes and runs", "standing": "Routes and runs", "tasks": "Routes and runs", "refill": "Statistics",
               "kpi": "Statistics", "contribution": "Statistics", "classes": "Statistics", "time": "Statistics", "supply": "Statistics",
               "xp": "Statistics", "upgrades": "Statistics", "alerts": "Statistics", "watchdog": "Statistics", "rival": "Map and intel", "rivals": "Map and intel", "contracts": "Markets", "shipping": "Markets", "progression": "Our faction", "scorecard": "Statistics", "upgrade_plan": "Ships and pilots"},

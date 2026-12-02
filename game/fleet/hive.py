@@ -86,6 +86,7 @@ WHAT: reads the unit's data folder (fleet/, routes/runs.jsonl, market/, scouting
                               it): how the data flows, where to ask what, every table and view with its columns,
                               how long its rows are kept, how often refreshed, its examples; a topic: a table's name,
                               a subject or a word; without one the contents and how the data flows
+        chain                 the value chain: the eight stages in order (fed, working, output taken away), the rate-limiting stage last (chain.py)
         stats <view>          the fleet's statistics the store computes by itself (stats.py; definitions: game/metrics.md):
                               kpi, contribution, classes, time, supply, gather, xp, upgrades, alerts, refill, status
 RULES:
@@ -1848,6 +1849,8 @@ def main():
         return watchdog.main(wd_args)
     if verb == "spend":                              # what the fleet bought once, by division and kind (spend.py, its own usage)
         return __import__("spend").main(args[args.index(verb) + 1:] + ["--data", data])
+    if verb == "chain":                              # the value chain stage by stage, the rate-limiting stage last (chain.py)
+        return __import__("chain").main(["--data", data, "--root", root] + (["--json"] if "--json" in args else []))
     if verb == "stats":                              # the fleet's statistics, computed by the store (stats.py, its own usage)
         import stats
         return stats.main(args[args.index(verb) + 1:] + ["--data", data])

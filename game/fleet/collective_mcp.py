@@ -119,9 +119,11 @@ def fleet_plan(a):
         return [("game/fleet/kpi_engine.py", ["--summary"] + flag(a, "hours"))]
     if view == "income":
         return [("game/fleet/accounting.py", ["--income"] + flag(a, "hours"))]
+    if view == "chain":                             # the value chain stage by stage, the rate-limiting stage last (chain.py)
+        return [("game/fleet/hive.py", ["chain"])]
     if view in STATS_VIEWS:                         # the fleet's statistics, computed by the store (stats.py)
         return [("game/fleet/hive.py", ["stats", view] + flag(a, "member") + flag(a, "hours"))]
-    raise ValueError("view is one of: money, history, levels, capacity, board, standing, tasks, refill, forecast, watchdog, wings, income, " + ", ".join(STATS_VIEWS))
+    raise ValueError("view is one of: money, history, levels, capacity, board, standing, tasks, refill, forecast, watchdog, wings, income, chain, " + ", ".join(STATS_VIEWS))
 
 
 def plan_file(a):
@@ -326,10 +328,10 @@ TOOLS = {
                 "another class's, once, shared, docked or in space without work, offline. view=supply: per reserve good held, needed, min "
                 "and max, change an hour, days of supply, the routes and ships that feed it, and gather against buy. view=xp: XP per "
                 "ship-hour per role, skill and route, hours to the next tier. view=upgrades: per ship its tier, Piloting, the next tier's "
-                "hulls, empty slots. view=alerts: the hours outside their control band. view=rival: live benchmark vs #1 [HEXC], unclaimed resource-monopoly outpost sites, zero-fuel docked crafting spreads & hull targets. view=contracts: bottleneck procurement candidates for Station Bursars, rival board supply contracts & contracts.log. view=progression: live 3-horizon strategic progression rungs, milestones & ledgers. view=scorecard: MAUTxWSJF weighted triage queue (P0>P1>P2>P3) & live WAR/CASHFLOW/GROWTH posture. view=rivals: rival faction sedcards & live Outsupply/Outsource/Undercut board. view=shipping: live spacemolt_shipping freight contracts. view=upgrade_plan: empire-specialized T1/T2 parallel batch upgrade sheet. view=wings: 17-wing KPI scorecards, hull/module readiness, galaxy freshness, bunker SLA, and ROF. view=income: reconciled IFRS 15/10/8 Income Statement, Realized Core EBIT (Ex-Seeds), and division transfer-priced value-add.",
-        "args": {"view": arg(S, "money (default), history, levels, capacity, board, standing, tasks, refill, forecast, wings, income, kpi, contribution, "
+                "hulls, empty slots. view=alerts: the hours outside their control band. view=rival: live benchmark vs #1 [HEXC], unclaimed resource-monopoly outpost sites, zero-fuel docked crafting spreads & hull targets. view=contracts: bottleneck procurement candidates for Station Bursars, rival board supply contracts & contracts.log. view=progression: live 3-horizon strategic progression rungs, milestones & ledgers. view=scorecard: MAUTxWSJF weighted triage queue (P0>P1>P2>P3) & live WAR/CASHFLOW/GROWTH posture. view=rivals: rival faction sedcards & live Outsupply/Outsource/Undercut board. view=shipping: live spacemolt_shipping freight contracts. view=upgrade_plan: empire-specialized T1/T2 parallel batch upgrade sheet. view=wings: 17-wing KPI scorecards, hull/module readiness, galaxy freshness, bunker SLA, and ROF. view=income: reconciled IFRS 15/10/8 Income Statement, Realized Core EBIT (Ex-Seeds), and division transfer-priced value-add. view=chain: the value chain, the eight stages in order (Sense, Extract, Move, Upgrade, Sell, Serve, Protect, Reinvest), each with ships at work and idle share, whether it is fed, its output over 1, 6 and 24 hours, a state (OK, IDLE, STARVED, BLOCKED, DOWN or not measured), the cash conversion, and the rate-limiting stage last.",
+        "args": {"view": arg(S, "money (default), history, levels, capacity, board, standing, tasks, refill, forecast, wings, income, chain, kpi, contribution, "
                                 "classes, time, supply, xp, upgrades or alerts",
-                             ("money", "history", "levels", "capacity", "board", "standing", "tasks", "refill", "rival", "rivals", "contracts", "progression", "scorecard", "shipping", "upgrade_plan", "forecast", "wings", "income") + STATS_VIEWS),
+                             ("money", "history", "levels", "capacity", "board", "standing", "tasks", "refill", "rival", "rivals", "contracts", "progression", "scorecard", "shipping", "upgrade_plan", "forecast", "wings", "income", "chain") + STATS_VIEWS),
                  "member": arg(S, "for levels, board, standing, forecast, contribution, classes, time, xp and upgrades: a member's name, or all", MEMBERS),
                  "hours": arg(I, "for history, board, standing, tasks and forecast: the window in hours")},
         "plan": fleet_plan},

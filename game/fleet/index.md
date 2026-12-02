@@ -8,7 +8,7 @@ author: Unity
 # index.md -- The Fleet's Scripts
 
 Built by `python3 -B scripts/fleet-index.py` from the docstring of every script in this
-folder; never edited by hand. Scripts listed: 96.
+folder; never edited by hand. Scripts listed: 97.
 
 - Run a script from the repository root: `python3 -I -B game/fleet/<script> <arguments>`,
   the arguments as listed under "How to Call Each".
@@ -33,6 +33,7 @@ folder; never edited by hand. Scripts listed: 96.
 | `bursar.py` | Dynamic multi-station Station Bursar runner for Trade division. | By hand |
 | `census.py` | Read one system whole with one pilot: every place's deposits and creatures, and the station's order book and mission board. | Runner (`census` routes) |
 | `census_net.py` | Dynamic whole-map Intelligence AutoNet for 7A Covert Recon & 7B Deep-Core Surveyors. | By hand |
+| `chain.py` | The value chain in one table: the eight stages of the business plan in order, each with whether it is fed, working and having its output taken away, and the stage that limits the plant. | By hand |
 | `claimwatch.py` | Find a pilot the engine holds claimed and free it by an engine restart, without a hand. | By hand |
 | `collective_mcp.py` | The collective MCP server: the fleet's knowledge and the door to its ships, as tools for every member. | By hand |
 | `comms_guard.py` | CaMeL + Microsoft Spotlighting security firewall for untrusted external player messages and outbound OpSec. | By hand |
@@ -194,6 +195,21 @@ Run by hand.
 
 ```
 game/fleet/census_net.py <pilot> [--minutes 35] [--policy game/census-policy.json] [--route census-network] [--dry-run]
+```
+
+### `chain.py`
+
+The value chain in one table: the eight stages of the business plan in order, each with
+whether it is fed, working and having its output taken away, and the stage that limits
+the plant.
+
+Run by hand.
+
+```
+chain.py                 the value chain, one line a stage, the rate-limiting stage last
+chain.py --json          the same as JSON (every figure with its window and source)
+--root <dir>   the repository's game/ folder (default: the parent of this file's folder)
+--data <dir>   the unit's data folder (default /srv/collective/data)
 ```
 
 ### `claimwatch.py`

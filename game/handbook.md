@@ -210,6 +210,7 @@ per question, from the tools' own texts (collective_mcp.TOOLS) and hive.py's usa
 | what comes back per hour between our readings: bids, fields, herds. | fleet view=refill | hive.py refill |
 | MAUTxWSJF weighted triage queue (P0>P1>P2>P3) & live WAR/CASHFLOW/GROWTH posture. | fleet view=scorecard | scorecard.py --who all |
 | 17-wing KPI scorecards, hull/module readiness, galaxy freshness, bunker SLA, and ROF. | fleet view=wings | kpi_engine.py --summary |
+| the value chain, the eight stages in order (Sense, Extract, Move, Upgrade, Sell, Serve, Protect... | fleet view=chain | hive.py chain |
 | the fleet as one purse over 1, 6, 24 and 72 hours: throughput, operating expense, steady net, paid... | fleet view=kpi | hive.py stats kpi |
 | per division its Net Purse/h (6h/24h), matched Recurring Cash/h, IAS2 Accrual Value-Add/h, raw steady... | fleet view=contribution | hive.py stats contribution |
 | per role the places of its own class work open now against its ships, and the spill. | fleet view=classes | hive.py stats classes |
