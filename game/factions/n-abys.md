@@ -9,13 +9,13 @@ faction: The Abyssal
 standing: neutral
 standing_since: 2026-11-17
 threat: unknown
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # The Abyssal [ABYS]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 2.
+Pilots of it in our space in the last 24 hours: 1.
 
 ## Identity
 
@@ -38,8 +38,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Coldfield | Nexus Prime (`nexus_prime`) | 0 | dividend |
-| Coldrake | Nexus Prime (`nexus_prime`) | 0 | shard |
+| Coldvein | Node Alpha (`node_alpha`) | 0 | shard |
 
 ## Standing History
 

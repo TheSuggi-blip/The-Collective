@@ -9,13 +9,13 @@ faction: Rise and Fall of Goldcrest Moon
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Rise and Fall of Goldcrest Moon [MOON]
 
 A player faction with 5 base(s) in 5 system(s); the nearest to Nexus Prime is 11 jump(s) away, in Mebsuta (`mebsuta`).
-Pilots of it in our space in the last 24 hours: 0.
+Pilots of it in our space in the last 24 hours: 1.
 
 ## Identity
 
@@ -32,7 +32,7 @@ Pilots of it in our space in the last 24 hours: 0.
 
 | Base | Kind | System | Space | Jumps from Nexus Prime | Condition |
 |---|---|---|---|---|---|
-| The Crescent Moon | station | Mebsuta (`mebsuta`) | lawless | 11 | thriving |
+| The Crescent Moon | station | Mebsuta (`mebsuta`) | lawless | 11 | struggling |
 | The Half Moon | station | Ross 248 (`ross_248`) | lawless | 16 | thriving |
 | Goldcrest Moon | station | Tiaki (`tiaki`) | lawless | 17 | thriving, mobile |
 | The Full Moon | station | Wealth Lane (`wealth_lane`) | lawless | 19 | thriving |
@@ -42,7 +42,9 @@ Pilots of it in our space in the last 24 hours: 0.
 
 Pilots carrying this tag whose last known system is one of ours (public event stream, last 24 hours).
 
-None in the last 24 hours.
+| Pilot | System | Player ships destroyed | Ship when one of ours met it |
+|---|---|---|---|
+| Kessa Vorr | Pherkad (`pherkad`) | 0 | blind_spot |
 
 ## Standing History
 

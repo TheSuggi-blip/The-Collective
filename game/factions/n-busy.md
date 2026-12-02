@@ -15,7 +15,7 @@ updated: 2026-12-02
 # Busy Being Dead [BUSY]
 
 A player faction with 10 base(s) in 10 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 2.
+Pilots of it in our space in the last 24 hours: 7.
 
 ## Identity
 
@@ -26,7 +26,7 @@ Pilots of it in our space in the last 24 hours: 2.
 | Allies | BEIN, DEAD, MOON | Daily feed, factions |
 | Enemies | none | Daily feed, factions |
 | At war with | none | Daily feed, factions |
-| Pilots carrying the tag on the public event stream | 488 | Public event stream |
+| Pilots carrying the tag on the public event stream | 492 | Public event stream |
 
 ## Bases
 
@@ -49,8 +49,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 137 | The Experiment (`the_experiment`) | 0 | dialectic |
-| Combat Drone 205 | Hamal (`hamal`) | 0 | dialectic |
+| Combat Drone 150 | Node Beta (`node_beta`) | 0 | dialectic |
+| Combat Drone 153 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 159 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 202 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 206 | Pherkad (`pherkad`) | 0 | dialectic |
+| Combat Drone 212 | Node Beta (`node_beta`) | 0 | dialectic |
+| Combat Drone 220 | Hamal (`hamal`) | 0 | dialectic |
 
 ## Standing History
 
