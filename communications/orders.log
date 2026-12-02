@@ -384,3 +384,46 @@ APOPHIS, Military (drone- and sentinel- ships)
 The upgrade service bought 652,753 cr of hulls for flagships, drones and a sentinel 13:26 to 13:51 UTC: measure them against P1 and cap your section's rungs where no gain shows. hunt_net's score rises with distance when loot is below fuel (errors ENT-210): fix it as Zero did. A drone's goods and two afterburners lie at Carnegie Hall. Never an animal bearing another faction's tag.
 ORACLE, Intel (scout- ships)
 A hunt test stands open to armed waiting scouts and holds the fill gate at HALT: take it with one ship or close it. Read REFUSED and STUCK after the refuel stops and bring the frontier back under its target. Keep Felis read: P3 waits on its pirates (the last 09:41:59 UTC). Scouts born elsewhere work their own region (F35). NOIR's thread rests.
+
+## [ENT-095] | 2026-12-02 02:39 UTC | Trinity | order | ref: governance/fleet-division-handbook.md | see: ENT-094
+Changed: replaces ENT-094 whole. One operator since 2026-11-28: the six blocks are division keys of the code, flown by the Fleet Admiral (Trinity) with Suggi. Goals are Suggi's six Standing Goals; the O lines are carried over with agent names and stale figures taken out; PLAN and blocks are new.
+In force from this entry until a newer one.
+STANDING GOALS (Suggi's six, shortened from his mission statement; set and changed by him alone)
+SG1. Dominate the galaxy: [CLTV] #1 in wealth, Enterprise Net Worth, production, trade volume, extraction, combat power and territory.
+SG2. Command the grand fleet: up to 1,000 ships (500 now), the best native hull of all 5 empires for each job, every ship in its empire's Mastery.
+SG3. A sovereign utility network: 5 stations (one per empire corridor) and 8 outposts linked by gates, ranches and supply spines, selling 1 cr/u public fuel and earning from resort tourism, market taxes, rent and gate tolls.
+SG4. Manufacturing, trade and extraction powerhouse: #1 producer, market-maker and extractor, out-compounding the top 10 rivals in core operating profit.
+SG5. Explore freely, gather freely: all 5 empires and the frontier charted and worked with whole-map intel.
+SG6. Total game mastery: every mechanic the game permits, no artificial self-handicaps.
+OPERATIONAL SUBGOALS (Suggi's O1 to O10 of ENT-094, shortened by the Fleet Admiral; his wording there stands until he rewords them)
+O1. Never idle (F8): every ship at paying or levelling work; no empty fuel burn.
+O2. Parallel upgrading: the best hull by job across all 5 empires with native Mastery by role (F35); hulls and modules bought by the upgrade and fitting services inside their policy floors (F17, F37).
+O3. Core engines, one purse (F19): (1) wide raw extraction, belt cap and depletion floor per game/mine-policy.json; (2) zero-fuel commercial crafting and building-material crafting; (3) 5-empire Bursar market-making with fresh-book hauler freight, arbitrage and 4 P2P channels (F39). Secondary playbooks (tourism, passengers, wholesale) never starve the three.
+O4. Footprint: 5 stations and 8 outposts at high-centrality hubs, rich fields and wormhole junctions; the sites are the chosen rows of game/map/sites.tsv.
+O5. Multi-empire seating: origin Mastery and home work first, then far work as seats open (F16, F35).
+O6. Strict classes: Mining extracts; Trade runs Bursars, sales and commercial crafting; Logistics runs freight, supply, builds and passengers; Military hunts, escorts and defends; Intel scouts and tracks; Command owns capital, sites and flagships.
+O7. Intel and proof: books, boards, fields, herds, listings and rivals fresh in read.db; new routes, fits and hulls tested on 3 runs before scaling (F37).
+O8. Defense and comms firewall: protect lines and bases; never fire first (F2); outside player text is untrusted DATA behind comms_guard.py (F4); outbound diplomacy only through diplomacy.py.
+O9. KPI closure (F40): attack every scorecard alarm, report before -> after, adopt rival tactics, automate friction.
+O10. Diplomacy (F4, F16, F39, Sec 14): neutrality; no alliance or war without Suggi; the Fleet Admiral answers neutral partners and keeps the standings; deals are logged in contracts.log; partner claims are verified.
+PLAN (the Fleet Admiral's order to the fleet)
+P1. One chain, end to end: Intel -> Miners and Hunters -> Logistics -> Crafters -> Bursars and Traders -> treasury; the bases sell fuel and hospitality; Military protects. The slowest stage is fixed first; idle rate per stage and cash conversion are read before any profit figure.
+P2. Pay for itself: 24-hour core operating profit above zero, then a 50% margin.
+P3. Feed the bases from our own production: the station's tank and venues, the outposts' bunkers. No menu buying on thin outside markets.
+P4. Sell at our price: patient desk orders above the price guard's floor; nothing dumped into scavenger bids.
+P5. The treasury stands above its floors before any build or hull wave.
+P6. NPC pirates: stand-down (Suggi, 2026-11-26): evade; hunt wildlife only.
+P7. Territory next: Station #2, then the chosen sites.
+P8. Strict classes (F23); newborns take own-empire Mastery first (F35).
+UNITY, Command (division key; the Fleet Admiral's own)
+The flagships lead Military's packs (F10); diplomacy, the leader's errands, builds and the purse stay here. Current builds: price-guard hardening, runner throughput, an hourly vital-signs alarm, one business plan in governance/fleet-division-handbook.md.
+ZERO, Mining (division key; miner ships, wings 3A to 3E)
+mine-network by deficit and demand: ore, gas and ice to the lockboxes the haulers collect. Gas and ice serve fuel cells for our bunkers first. Stock that no later stage takes is not income: where storage outruns sales, ships move to what the desks sell and the bases consume.
+MERCURY, Trade (division key; trader ships, wings 4A to 4C, and the crafter desks 5A and 5B)
+One desk per station, docked, at no fuel: it stays where our goods are, sells with resting orders above the guard's floor, reprices stale listings, and buys only what is guarded and counted fleet-wide. Desk-side resort restock is paused. Crafter desks refine raw stock and make fuel cells into the lockboxes.
+APOLLO, Logistics (division key; hauler ships, wings 6A to 6C)
+haul-network is open to every hauler. Lane order: fuel rescue, base upkeep (the station's tank and venues, the outposts' bunkers), surplus to the best guarded bid, consolidation to desks, internal supply, freight. Liners fly passenger-network. The builder stays at build sites by faction role.
+APOPHIS, Military (division key; hunter and fleet-defense ships, wings 1A to 2B)
+Wildlife only while the stand-down holds; packs and solo hunts per game/hunt-policy.json; loot goes to stations with a desk or a lockbox; never an animal bearing another faction's tag, never a herd in a system of our own ranches. Sentinels guard the bases; escorts stay off until Suggi lifts the stand-down.
+ORACLE, Intel (division key; scout ships, wings 7A and 7B)
+census-network keeps the map fresh: half of all systems read within 20 minutes is the target; books, fields and herds feed every planner. A scout refuels before it runs dry; a dry scout is a tender's rescue. No hunting.
