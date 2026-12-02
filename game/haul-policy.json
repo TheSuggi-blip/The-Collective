@@ -423,7 +423,8 @@
     "steel_plate",
     "copper_wiring"
   ],
-  "hub_upkeep_service_floor": 20,
+  "hub_upkeep_service_floor": 10,
+  "hub_upkeep_service_floor_note": "2026-12-02 09:25 UTC (Trinity): 20 -> 10. A service runs on one unit of each good a cycle and burns about 3 a day per listed unit, so 10 is about three days of cover; under the treasury floor the dead-service exception buys up to this floor, 5 at a time, and 20 made it spend 28,982 cr in 70 minutes (part of it twice: Trade haulers carried the goods out again, see game/haul-policy-trade.json).",
   "hub_upkeep_dead_service_urgency": 20.0,
   "hub_upkeep_dead_service_lot": 5,
   "hub_upkeep_dead_service_buy_past_floor": true,
