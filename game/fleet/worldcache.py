@@ -27,7 +27,9 @@ HOW:
     family's, so a new store copy every three minutes never starts a second reload of a world still loading. A
     value older than ttl + stale_s is reloaded by the caller that finds the lock free; the others, while that
     reload is in flight, still get it up to STALE_MAX_S old (2026-12-02: 121 of 164 sampled hauler stacks stood
-    behind one reload of the order books, which took minutes in the worker). Only a world never loaded is waited for.
+    behind one reload of the order books, which took minutes in the worker). Only a world with no copy to serve
+    (never loaded, or older than STALE_MAX_S) is waited for, and who waited takes what was loaded meanwhile
+    under any key of the family: one load frees every waiter.
   - A family keeps one copy in memory: loading a new key of a family drops the key it replaces.
   - Above _MAX_ENTRIES keys the long-expired go first, then the plain keys that expire first; a family's copy last.
   - The lock table is pruned of locks nobody holds and no cached key names; it is never cleared whole.
@@ -146,11 +148,19 @@ def _store(key, ttl_s, val, family):
             _evict(done)
 
 
-def _load_locked(key, ttl_s, loader, family):
-    """Load `key` under its lock (the caller holds it): another thread may have filled it meanwhile."""
+def _load_locked(key, ttl_s, loader, family, waited_since=None):
+    """Load `key` under its lock (the caller holds it): another thread may have filled it meanwhile. A caller that
+    stood waiting for the family's lock (waited_since: when it began) takes what the family loaded since then under
+    any key: it is the world it asked for, loaded after it asked. Without this each waiter loaded the world again,
+    because it holds the key of the store copy it saw and a load under one key drops the family's other key
+    (2026-12-02: 17 haulers stood 15 minutes and more behind reloads of the order books that took 260 s each)."""
     hit = _CACHE.get(key)
     if hit is not None and time.monotonic() < hit[0]:
         return hit[1]
+    if family is not None and waited_since is not None:
+        fam = _FAMILY.get(family)
+        if fam is not None and fam[0] >= waited_since:
+            return fam[2]
     t0 = time.monotonic()
     val = loader()
     _count(_name(key), loads=1, seconds=time.monotonic() - t0)
@@ -198,8 +208,8 @@ def cached(key, ttl_s, loader, stale_s=0.0, family=None):
                 return _load_locked(key, ttl_s, loader, family)
             finally:
                 lk.release()
-        with lk:
-            return _load_locked(key, ttl_s, loader, family)
+        with lk:                          # no copy to serve: wait for the reload in flight, and take what it loaded
+            return _load_locked(key, ttl_s, loader, family, waited_since=now)
     with _lock_for(key):
         return _load_locked(key, ttl_s, loader, family)
 

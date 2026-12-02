@@ -277,6 +277,58 @@ class TestWorldCache(unittest.TestCase):
         t.join()
         self.assertEqual(box["v"], "new")
 
+    def test_who_waited_for_a_world_takes_what_was_loaded_meanwhile(self):
+        """2026-12-02: with no copy to serve (a worker's first load, a store copy older than STALE_MAX_S) every caller
+        waits for the family's lock, each with the key of the store copy it saw; a load under one key drops the
+        family's other key, so each waiter loaded the world again, one after the other."""
+        fam = ("haul_books", "data")
+        gate, calls, got = threading.Event(), [], []
+
+        def first():
+            calls.append("sig1")
+            gate.wait(5)
+            return "books"
+
+        def ask(sig, loader):
+            got.append(worldcache.cached(("haul_books", "data", sig), 60.0, loader, stale_s=5.0, family=fam))
+        loading = threading.Thread(target=ask, args=("sig1", first))
+        loading.start()
+        time.sleep(0.05)
+        waiters = [threading.Thread(target=ask, args=(sig, lambda sig=sig: calls.append(sig) or "books again"))
+                   for sig in ("sig2", "sig3", "sig2", "sig4")]
+        for w in waiters:
+            w.start()
+        time.sleep(0.1)
+        gate.set()
+        for th in [loading] + waiters:
+            th.join(5)
+        self.assertEqual(calls, ["sig1"])                  # one load freed every waiter
+        self.assertEqual(got, ["books"] * 5)
+
+    def test_who_waited_loads_itself_when_the_reload_before_it_failed(self):
+        fam = ("haul_books", "data")
+        gate, got = threading.Event(), []
+
+        def failing():
+            gate.wait(5)
+            raise OSError("the store copy went away")
+
+        def first():
+            try:
+                worldcache.cached(("haul_books", "data", "sig1"), 60.0, failing, stale_s=5.0, family=fam)
+            except OSError:
+                got.append("failed")
+        loading = threading.Thread(target=first)
+        loading.start()
+        time.sleep(0.05)
+        waiter = threading.Thread(target=lambda: got.append(worldcache.cached(("haul_books", "data", "sig2"), 60.0, lambda: "books", stale_s=5.0, family=fam)))
+        waiter.start()
+        time.sleep(0.05)
+        gate.set()
+        loading.join(5)
+        waiter.join(5)
+        self.assertEqual(got, ["failed", "books"])
+
     def test_a_family_keeps_one_copy_in_memory(self):
         fam = ("haul_books", "data")
         for sig in ("sig1", "sig2", "sig3"):
