@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
 import unittest
 
@@ -293,6 +294,33 @@ class HostTests(Shelf):
         self.assertFalse(self.host.step())
         self.assertTrue(any("memory" in line for line in self.said))
 
+    def test_the_state_file_keeps_its_fields_and_adds_threads(self):
+        self.assertTrue(self.host.step(time.time()))
+        state = self.state()
+        for key in ("updated_at", "at", "accepting", "runs", "flown", "draining", "memory_mb", "pid"):   # what dispatch.py reads
+            self.assertIn(key, state)
+        self.assertGreaterEqual(state["threads"], 1)
+
+    def test_a_worker_is_tuned_for_many_threads_and_0_keeps_the_systems_own(self):
+        before = sys.getswitchinterval()
+        self.addCleanup(sys.setswitchinterval, before)
+        self.addCleanup(threading.stack_size, 0)
+        done = self.runhost.tune_worker({"FLEET_HOST_STACK_KB": "512", "FLEET_HOST_SWITCH_MS": "0.5", "FLEET_HOST_ARENA_MAX": "0"})
+        self.assertEqual(self.runhost.SWITCH_MS, 0)                     # unset, the interval stays Python's own
+        self.assertEqual((done.get("stack_kb"), done.get("switch_ms")), (512, 0.5))
+        self.assertNotIn("arena_max", done)
+        self.assertEqual(threading.stack_size(), 512 * 1024)
+        self.assertAlmostEqual(sys.getswitchinterval(), 0.0005, places=6)
+        box = []
+        t = threading.Thread(target=lambda: box.append(json.loads(json.dumps([[[[1]]]]))))       # a thread on the small stack runs
+        t.start()
+        t.join()
+        self.assertEqual(box, [[[[[1]]]]])
+        threading.stack_size(0)
+        sys.setswitchinterval(before)
+        self.assertEqual(self.runhost.tune_worker({"FLEET_HOST_STACK_KB": "0", "FLEET_HOST_SWITCH_MS": "0", "FLEET_HOST_ARENA_MAX": "0"}), {})
+        self.assertEqual(threading.stack_size(), 0)
+
     def test_only_a_service_may_be_the_host(self):
         # a second host would free the pilots of the first one's runs: an agent's shell starts none
         done = subprocess.run([sys.executable, "-I", "-B", str(FLEET / "runhost.py"), "--data", str(self.data)], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -431,10 +459,49 @@ class DrainFreeHandoverTests(Shelf):
         while time.time() < limit and not (self.log("miner-1").exists() and "ok" in self.log("miner-1").read_text()):
             time.sleep(0.02)
         self.assertIn("ok", self.log("miner-1").read_text())
+        limit = time.time() + 5                    # "ok" is printed before the run's thread has ended: wait for the end
+        while time.time() < limit and any(run[0].is_alive() for run in host.runs.values()):
+            time.sleep(0.02)
         # Once supervisor confirms replacement via SIGUSR2 -> worker retires and exits when idle
         host.request_retire("parent handover")
         self.assertFalse(host.step(now=102.0))
         self.assertTrue(host.retired)
+
+    def test_a_retiring_worker_tells_its_runs_to_stop_before_the_hard_limit(self):
+        # 2026-12-02 03:40 UTC: a generation that had not emptied in 900 s was SIGKILLed with 476 runs on it
+        os.environ["FLEET_HOST_MAX_RETIRING_AGE"] = "2"
+        self.addCleanup(os.environ.pop, "FLEET_HOST_MAX_RETIRING_AGE", None)
+        host = self.runhost.Host(self.fleet, self.data, say=self.said.append, managed=True, debounce=0.0)
+        self.assertEqual(host.leave_after, 1.0)                         # half of a short limit; 180 s before 900 s
+        self.runner("waits.py", WAITS)
+        self.submit("ship-m1", "waits.py", self.go)
+        self.assertTrue(host.step(now=100.0))
+        limit = time.time() + 10
+        while time.time() < limit and not (self.log("ship-m1").exists() and "started" in self.log("ship-m1").read_text()):
+            time.sleep(0.02)
+        host.request_retire("parent handover")
+        self.assertTrue(host.step(now=101.0))
+        self.assertTrue(host.retired)
+        self.assertTrue(host.step(now=101.5))                           # not yet: the run flies on
+        self.assertIn("ship-m1.json", host.runs)
+        self.assertTrue(host.step(now=102.1))                           # past leave_after: told to stop
+        limit = time.time() + 10
+        while time.time() < limit and host.runs:
+            time.sleep(0.02)
+            host.step(now=103.0)
+        self.assertEqual(host.runs, {})
+        self.assertEqual(self.log("ship-m1").read_text(), "started\n%s\nleft as a run leaves\n" % self.runhost.LEAVING)
+        self.assertFalse(host.step(now=104.0))                          # empty: the retired generation ends cleanly
+        self.assertEqual(self.runhost.Host(self.fleet, self.data, managed=False).leave_after, 0.0)
+
+    def test_a_worker_retired_for_its_memory_tells_its_runs_to_leave_soon(self):
+        host = self.runhost.Host(self.fleet, self.data, say=self.said.append, managed=True, debounce=0.0, max_rss_mb=1)
+        self.assertEqual(host.leave_after, self.runhost.MAX_RETIRING_AGE - self.runhost.RETIRING_STOP_BEFORE)
+        self.assertTrue(host.step(now=100.0))                           # above 1 MB: asks the parent for a handover
+        self.assertTrue(host.handover_requested.startswith("memory above"))
+        host.request_retire("parent handover")
+        self.assertFalse(host.step(now=101.0))                          # retired, and no run: it ends at once
+        self.assertEqual(host.leave_after, self.runhost.MEMORY_LEAVE_AFTER)
 
     def test_multi_file_install_debounces_into_one_handover(self):
         # ENT-174 regression: rapid multi-file changes settle into one handover after debounce quiet window.

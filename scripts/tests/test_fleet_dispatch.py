@@ -871,6 +871,28 @@ class RouteGateTests(Tree):
         self.routes.measure(str(self.root), str(self.data), True)
         self.assertEqual((self.root / "routes" / "mine.json").stat().st_mtime_ns, stamp)          # 3 runs, the same rate: untouched
 
+    def test_measure_reads_the_runs_once_however_often_they_change_meanwhile(self):
+        # 2026-12-02: the hourly pass took over an hour: every run's earned() parsed all of runs.jsonl again (run_spans)
+        # whenever a run had ended meanwhile; inside one batch the rows measure already read seed it
+        rows = [{"route": rid, "pilot": "p%d" % n, "minutes": 30, "delta": 600, "credits_before": 5000, "credits_after": 5600,
+                 "started": self.started(2)} for n, rid in enumerate(("mine", "rays", "mine"))]
+        runs = self.data / "routes" / "runs.jsonl"
+        runs.write_text("".join(json.dumps(r) + "\n" for r in rows))
+        seen, real = [], self.routes.earned
+
+        def earned(row):
+            seen.append(self.routes._BATCH_DEPTH)
+            with open(runs, "a") as handle:                     # a run ends while the pass measures
+                handle.write(json.dumps(dict(row, pilot="late")) + "\n")
+            return real(row)
+        self.routes.earned = earned
+        self.addCleanup(setattr, self.routes, "earned", real)
+        self.routes.measure(str(self.root), str(self.data), True)
+        self.assertTrue(seen and all(depth > 0 for depth in seen), seen)     # every run is valued inside the batch
+        self.assertEqual(self.routes._BATCH_DEPTH, 0)
+        self.assertEqual(self.measured("mine")["runs"], 2)                   # its own runs only, read once at the start
+        self.assertEqual(self.measured("rays")["runs"], 1)
+
     def test_a_top_up_between_our_own_ships_is_nobodys_earning(self):
         # 2026-11-16: the wallet guard gave the ships born that day about 19,000 cr each out of ships on standing work; their routes read -2,000 cr a ship-hour
         fleet = self.data / "fleet"

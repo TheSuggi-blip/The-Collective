@@ -633,8 +633,12 @@ def load_combat_world(data_dir, repo_root, policy, now_t=None):
         import worldcache as _wc
         ck = ("hunt_world", str(data_dir), str(repo_root), _wc.db_sig(data_dir),
               str((policy or {}).get("pirate_avoid_hours")), str((policy or {}).get("herd_stale_hours")))
-        # stale-while-revalidate: no hunter queues behind the reload (2026-12-02: 160 of 800 sampled threads did)
-        return _wc.cached(ck, 25.0, lambda: _load_combat_world_uncached(data_dir, repo_root, policy, time.time()),
+        # stale-while-revalidate: no hunter queues behind the reload (2026-12-02: 160 of 800 sampled threads did).
+        # 120 s: read.db is in the key (a new store copy, every ~3 min, is a new key: pirates seen arrive with it);
+        # besides it the world reads wildlife/*.json, bursar_claims.json, needs.tsv, craft-demand.json, the price
+        # oracle and our buy orders, and the clock's 6 h / 2 h pirate windows: none of these needs a fresher look
+        # than two minutes, and at 25 s one thread reloaded it without pause (a reload took 16-30 s in the worker).
+        return _wc.cached(ck, 120.0, lambda: _load_combat_world_uncached(data_dir, repo_root, policy, time.time()),
                           stale_s=_wc.STALE_S, family=ck[:3] + ck[4:])
     return _load_combat_world_uncached(data_dir, repo_root, policy, float(now_t))
 

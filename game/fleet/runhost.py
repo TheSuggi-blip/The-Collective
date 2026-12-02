@@ -28,10 +28,23 @@ RULES:
     watched: when one changes on disk the host drains and ends, and the shelf starts it with the new text.
     A runner's script needs none of that: the next run reads it.
   - Above its cap of runs it takes no more; above its cap of memory it drains and starts fresh.
+  - A worker generation that retires (a handover) tells its runs to stop RETIRING_STOP_BEFORE seconds before its
+    hard limit, so they end as a run ends (row written, order freed) instead of dying with it; one that retires for
+    its memory tells them after MEMORY_LEAVE_AFTER seconds: its memory is what the container lacks.
+  - A worker is tuned for hundreds of threads before its first run (tune_worker): thread stacks of STACK_KB and at
+    most ARENA_MAX malloc arenas; FLEET_HOST_STACK_KB and FLEET_HOST_ARENA_MAX change them, FLEET_HOST_SWITCH_MS sets
+    the interpreter's switch interval (0 or unset: the system's own, as SWITCH_MS).
   - Only a service is the host, and only one: a second one ends at once.
   - It sends no command to the game itself: the runs do, through the engine's gate, as before.
 WHY:  247 waiting runner processes filled the services' container (4 GB, killed whole on 2026-11-16
       20:50 UTC, every run in flight lost) while together they used a tenth of one core.
+      2026-12-02, measured in the unit's sandbox: an idle thread held 1.58 MB of memory with the default 8 MB stack
+      (0.81 MB at 1 MB, 0.48 MB at 512 KB; Python raises RecursionError, it does not crash, on a small stack), and a
+      thread that builds and drops a world kept 0.7 MB more in its own malloc arena (0.05 MB with two arenas): of the
+      5.7 MB each hosted run cost (2,172 MB for 382 runs), 2.6 MB were thread stacks and 2.9 MB malloc arenas, so 476
+      runs passed the 3,200 MB cap and the fleet ran an hourly cycle of handover and SIGKILL. The switch interval
+      cut both ways in the sandbox (a planner's reads of read.db beside four busy threads: over 200 s at 5 ms, 22 s
+      at 0.2 ms; reads of a small cached table beside eight: 13 s at 5 ms, 22 s at 0.2 ms): no default is changed.
 
 USAGE:
   runhost.py              run forever (the service `runhost`)
@@ -66,10 +79,16 @@ MAX_RETIRING = 3             # retiring worker generations allowed in flight dur
 MAX_RETIRING_AGE = 900       # hard ceiling (15m) before a retiring worker is SIGTERM/SIGKILL'd
 TOTAL_RSS_MB = 5800          # cap total RSS across active + retiring workers before pausing new handovers (8 GiB runner container)
 DEBOUNCE = 5.0               # seconds watched files stay quiet before requesting a single handover
+RETIRING_STOP_BEFORE = 180   # a retiring worker tells its runs to stop this long before MAX_RETIRING_AGE (at most half of it)
+STACK_KB = 1024              # a run thread's stack (the system's 8 MB held 1.58 MB of memory per idle thread in gVisor)
+SWITCH_MS = 0                # the interpreter's switch interval in ms; 0 keeps Python's own 5 ms (an experiment's knob only)
+MEMORY_LEAVE_AFTER = 120     # a worker retired for its memory tells its runs to stop after this many seconds
+ARENA_MAX = 2                # glibc malloc arenas (8 per core by default): a thread's dropped world stays in its own arena
 SCRIPT = re.compile(r"^[a-z][a-z0-9_]*\.py$")
 NUMBERS = itertools.count(1000001)   # what a run reads as its process id: its own, and above every real one (files named by os.getpid())
 STOPPED = "stopped by the host's stop file"
 ENDING = "stopped: the host is ending"
+LEAVING = "stopped: the host is retiring"
 
 
 def folder(data):
@@ -340,6 +359,38 @@ class Stop(threading.Event):
     why = STOPPED
 
 
+def tune_worker(env=None):
+    """Settings of a worker process for hundreds of run threads, made before its first run; returns what was set.
+    Thread stacks of FLEET_HOST_STACK_KB (default STACK_KB, at least 256), the switch interval FLEET_HOST_SWITCH_MS
+    (default SWITCH_MS: none set) and glibc's M_ARENA_MAX FLEET_HOST_ARENA_MAX (default ARENA_MAX, by mallopt: no
+    restart of the parent needed); 0 keeps the system's own. A platform without one of them keeps its own."""
+    env = os.environ if env is None else env
+    done = {}
+    try:
+        kb = int(float(env.get("FLEET_HOST_STACK_KB") or STACK_KB))
+        if kb > 0:
+            threading.stack_size(max(256, kb) * 1024)
+            done["stack_kb"] = max(256, kb)
+    except (ValueError, RuntimeError):
+        pass
+    try:
+        ms = float(env.get("FLEET_HOST_SWITCH_MS") or SWITCH_MS)
+        if ms > 0:
+            sys.setswitchinterval(ms / 1000.0)
+            done["switch_ms"] = ms
+    except ValueError:
+        pass
+    try:
+        arenas = int(float(env.get("FLEET_HOST_ARENA_MAX") or ARENA_MAX))
+        if arenas > 0:
+            import ctypes
+            if ctypes.CDLL(None).mallopt(-8, arenas) == 1:          # M_ARENA_MAX
+                done["arena_max"] = arenas
+    except (ImportError, OSError, AttributeError, ValueError):
+        pass
+    return done
+
+
 def rss_mb():
     """Megabytes this program holds in memory now; 0 when it cannot be read."""
     try:
@@ -379,6 +430,11 @@ class Host:
         self.wrote = (None, None, 0.0)   # the state last written: accepting, runs, when
         self.retire_wrote = (None, 0.0)  # retiring marker last written: runs, when
         self.flown = 0
+        self.tuned = {}                  # what tune_worker set in this process (written into the state file)
+        self.retired_at = 0.0            # when this generation began to retire
+        self.told_to_leave = False       # its runs were told to stop before the hard limit
+        max_age = float(os.environ.get("FLEET_HOST_MAX_RETIRING_AGE") or MAX_RETIRING_AGE)
+        self.leave_after = (max_age - min(RETIRING_STOP_BEFORE, max_age / 2.0)) if self.managed and max_age > 0 else 0.0
 
     def request_retire(self, reason="parent handover"):
         if not self.retire_requested:
@@ -573,6 +629,9 @@ class Host:
                 self.handover_requested = ""
                 if self.managed:
                     self.retired = True
+                    self.retired_at = now
+                    if self.draining.startswith("memory above") and self.leave_after:
+                        self.leave_after = min(self.leave_after, float(MEMORY_LEAVE_AFTER))
                     self.say("retiring for drain-free handover (%s): %d run(s) finish cleanly while replacement accepts" % (self.draining, len(self.runs)))
                 else:
                     self.say("draining (%s): %d run(s) in flight end first, no new run is taken" % (self.draining, len(self.runs)))
@@ -613,6 +672,14 @@ class Host:
             self.say("ending for a fresh start: %s" % self.draining)
             return False
         if self.retired:
+            if self.leave_after and not self.told_to_leave and now - self.retired_at >= self.leave_after:
+                # the parent ends this generation at MAX_RETIRING_AGE (SIGTERM, then SIGKILL: 2026-12-02 03:40 UTC it
+                # killed 476 runs that way); told now, each run ends at its next sleep as a run ends: row, order, log
+                self.told_to_leave = True
+                for _thread, stop, _job in self.runs.values():
+                    stop.why = LEAVING
+                    stop.set()
+                self.say("retiring for %.0f s: %d run(s) told to stop before the hard limit" % (now - self.retired_at, len(self.runs)))
             self._write_retiring(now)
             return True
         if not self.draining:
@@ -628,9 +695,19 @@ class Host:
     def write_state(self, now, accepting_now):
         if (accepting_now, len(self.runs)) == self.wrote[:2] and 0 <= now - self.wrote[2] < 5:
             return
+        state = {"updated_at": stamp(now), "at": now, "accepting": accepting_now, "runs": len(self.runs),
+                 "flown": self.flown, "draining": self.draining, "memory_mb": rss_mb(), "pid": os.getpid(),
+                 "threads": threading.active_count()}
+        if self.tuned:
+            state["tuned"] = dict(self.tuned)
+        cache = sys.modules.get("worldcache")
+        if cache is not None and hasattr(cache, "stats"):
+            try:
+                state["cache"] = cache.stats(8)          # {world: [loads, seconds loading, stale served]} since start
+            except Exception:
+                pass
         try:
-            write_json(self.folder / "state.json", {"updated_at": stamp(now), "at": now, "accepting": accepting_now, "runs": len(self.runs),
-                                                    "flown": self.flown, "draining": self.draining, "memory_mb": rss_mb(), "pid": os.getpid()})
+            write_json(self.folder / "state.json", state)
             self.wrote = (accepting_now, len(self.runs), now)
         except OSError:
             pass
@@ -700,8 +777,10 @@ class Host:
 
 
 def _run_worker(args, say):
+    tuned = tune_worker()                         # before the first run thread exists
     host = Host(args.fleet, args.data, say=say, max_runs=int(os.environ.get("FLEET_HOST_MAX_RUNS") or MAX_RUNS),
                 max_rss_mb=int(os.environ.get("FLEET_HOST_MAX_MB") or MAX_RSS_MB), managed=True)
+    host.tuned = tuned
     for line in host.recover(skip_live=True):
         say(line)
     leaving = []

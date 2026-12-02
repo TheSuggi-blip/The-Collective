@@ -276,8 +276,13 @@ def load_graph_and_world(data_dir, repo_root, policy, now_t=None):
         import worldcache as _wc
         ck = ("mine_world", str(data_dir), str(repo_root), _wc.db_sig(data_dir),
               str(policy.get("pirate_avoid_hours")), bool(policy.get("craft_demand_tier", True)))
-        # stale-while-revalidate: no miner queues behind the reload
-        return _wc.cached(ck, 25.0, lambda: _load_graph_and_world_uncached(data_dir, repo_root, policy, time.time()),
+        # stale-while-revalidate: no miner queues behind the reload.
+        # 60 s: read.db is in the key (a new store copy is a new key); besides it the world reads the dispatcher's
+        # pirate record (intel/sightings.jsonl, observations/*.jsonl: not in read.db, so a new sighting reaches
+        # it within the TTL), empire.json, routes/pull.json, bursar_claims.json, the craft world and the clock's
+        # 6 h windows. The pirate record keeps it shorter than the hunt world's; mine.py's own leave rule and the
+        # dispatcher's pirate stop guard the minute between.
+        return _wc.cached(ck, 60.0, lambda: _load_graph_and_world_uncached(data_dir, repo_root, policy, time.time()),
                           stale_s=_wc.STALE_S, family=ck[:3] + ck[4:])
     return _load_graph_and_world_uncached(data_dir, repo_root, policy, float(now_t))
 
@@ -702,8 +707,13 @@ def count_static_mine_orders(repo_root, data_dir, now_t=None, order_fresh_s=1200
     """Count active static `mine <route_id>` ships per belt from data/fleet/orders/*.json."""
     if now_t is None:
         import worldcache as _wc
-        return dict(_wc.cached(("mine_static", str(repo_root), str(data_dir)), 15.0,
-                               lambda: _count_static_mine_orders_uncached(repo_root, data_dir, time.time(), order_fresh_s)))
+        # No read.db: it reads ~480 order files and the route files they name, so the key cannot carry a signature
+        # (every order heartbeat rewrites a file). 30 s, and served stale while one thread recounts (it took
+        # minutes in the worker and every miner waited behind it at 15 s): a belt's cap may be one ship off for
+        # half a minute, as it could already be between two dispatcher passes.
+        key = ("mine_static", str(repo_root), str(data_dir))
+        return dict(_wc.cached(key, 30.0, lambda: _count_static_mine_orders_uncached(repo_root, data_dir, time.time(), order_fresh_s),
+                               stale_s=60.0, family=key))
     return _count_static_mine_orders_uncached(repo_root, data_dir, float(now_t), order_fresh_s)
 
 

@@ -200,7 +200,11 @@ def load_fit_world(data_dir, policy):
     mp_sig = tuple(sorted((str(k), int(v)) for k, v in mp.items() if isinstance(v, (int, float))))
     bc_sig = _wc.file_sig(Path(data_dir) / "fleet" / "bursar_claims.json")
     ck = ("fit_world", str(data_dir), _wc.db_sig(data_dir), bc_sig, mp_sig)
-    return _wc.cached(ck, 25.0, lambda: _load_fit_world_uncached(data_dir, policy))
+    # read.db and bursar_claims.json are in the key (a change is a new key); besides them it reads the price oracle
+    # and the catalog's costs, which change by the hour: 120 s, and served stale while one thread reloads (at 25 s
+    # without it every fitter waited behind a reload that took over 30 s in the worker, 0.15 s alone).
+    return _wc.cached(ck, 120.0, lambda: _load_fit_world_uncached(data_dir, policy),
+                      stale_s=_wc.STALE_S, family=(ck[0], ck[1], ck[4]))
 
 
 def _load_fit_world_uncached(data_dir, policy):

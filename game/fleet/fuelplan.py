@@ -292,7 +292,26 @@ def preferred_fuel_bases(data, max_price=3, min_fuel=1500):
     return pref
 
 
+FUEL_STATIONS_TTL_S = 60.0     # the stations that sell fuel are shared process-wide for this long (worldcache)
+
+
 def fuel_stations(data):
+    """{system: (poi, base)} of the stations that sell fuel, shared by every runner thread of a process.
+
+    Built from all ~500 scouting files plus three store reads; hunt.py's fuel_first, hunt_net, bursar, tug and
+    upgrades ask it once per run or per leg. Uncached, one call took 0.6-0.8 s alone and over 30 s inside the run
+    host (2026-12-02: four hunters stood in it through ten stack samples): each file read gives the interpreter lock
+    away. The key holds read.db's signature (our depots and the public prices come from the store) and the
+    denied-stations file's (a station that refused us is dropped at once); the scouting reads may be a minute old,
+    and an expired value is served while one thread rebuilds it. The caller gets its own dict."""
+    wc = _worldcache() if data else None
+    if wc is None:
+        return _fuel_stations_uncached(data)
+    key = ("fuelplan_fuel_stations", str(data), wc.db_sig(data), wc.file_sig(Path(data) / 'fleet' / 'denied_stations.json'))
+    return dict(wc.cached(key, FUEL_STATIONS_TTL_S, lambda: _fuel_stations_uncached(data), stale_s=wc.STALE_S, family=key[:2]))
+
+
+def _fuel_stations_uncached(data):
     out = {}
     try:
         files = sorted((Path(data) / 'scouting').glob('*.json'))

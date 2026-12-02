@@ -49,6 +49,24 @@ class FuelPlanTests(unittest.TestCase):
                 "poi": {"id": "p2"}, "base": {"id": "dry_base", "services": ["market"]}}}}))
             self.assertEqual(fuelplan.fuel_stations(folder), {"levy": ("p1", "levy_base")})
 
+    def test_fuel_stations_is_read_once_shared_and_each_caller_gets_its_own_dict(self):
+        # 2026-12-02: every call read all ~500 scouting files; inside the run host one call took over 30 s
+        with tempfile.TemporaryDirectory() as folder:
+            scouting = Path(folder) / "scouting"
+            scouting.mkdir()
+            (scouting / "levy.json").write_text(json.dumps({"pois": {"p1": {
+                "poi": {"id": "p1"}, "base": {"id": "levy_base", "services": ["refuel"]}}}}))
+            first = fuelplan.fuel_stations(folder)
+            first["mine"] = ("px", "mutated")                   # a caller's change stays the caller's
+            (scouting / "levy.json").unlink()                   # within the TTL no file is read again
+            self.assertEqual(fuelplan.fuel_stations(folder), {"levy": ("p1", "levy_base")})
+            self.assertEqual(fuelplan._fuel_stations_uncached(folder), {})
+            (Path(folder) / "fleet").mkdir()                    # a station that refuses us: a new key, read at once
+            (Path(folder) / "fleet" / "denied_stations.json").write_text(json.dumps({"bases": {"levy_base": time.time()}}))
+            (scouting / "levy.json").write_text(json.dumps({"pois": {"p1": {
+                "poi": {"id": "p1"}, "base": {"id": "levy_base", "services": ["refuel"]}}}}))
+            self.assertEqual(fuelplan.fuel_stations(folder), {})
+
 
 def row(notes, minutes=12.0, ago=60, route="hunt-far", pilot="d-1"):
     started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - ago - minutes * 60))

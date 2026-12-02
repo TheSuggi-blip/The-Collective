@@ -65,7 +65,11 @@ def load_craft_world(data_dir, repo_root, policy):
     dem_f = str((policy or {}).get("demand_file") or "game/craft-demand.json")
     ck = ("craft_world", str(data_dir), str(repo_root), _wc.db_sig(data_dir), dem_f,
           _wc.file_sig(Path(repo_root) / dem_f))
-    return _wc.cached(ck, 25.0, lambda: _load_craft_world_uncached(data_dir, repo_root, policy))
+    # read.db and craft-demand.json are in the key (a change is a new key); besides them it reads haul-policy.json,
+    # our buy orders, the price oracle and the clock's 6 h book window: 120 s, served stale while one thread
+    # reloads (the mine world loads it inside its own reload; at 25 s without stale every crafter waited).
+    return _wc.cached(ck, 120.0, lambda: _load_craft_world_uncached(data_dir, repo_root, policy),
+                      stale_s=_wc.STALE_S, family=ck[:3] + ck[4:5])
 
 
 def _load_craft_world_uncached(data_dir, repo_root, policy):

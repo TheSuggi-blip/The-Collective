@@ -1333,10 +1333,26 @@ def measure(root, data, write, only=None, now=None):
         changed.append(rid)
 
     held = {rid for rid, route in routes.items() if isinstance(route, dict) and route.get("measured") and not route.get("once")}    # a figure with no run left is forgotten too
-    for rid in sorted({r.get("route") for r in rows if r.get("route")} | held):
+    by_route = {}
+    for r in rows:
+        if r.get("route"):
+            by_route.setdefault(r.get("route"), []).append(r)
+    # One batch as the dispatcher's pass reads it (2026-12-02): outside it every earned() asked run_spans, which reads
+    # and parses all of runs.jsonl (104 MB, 390,000 runs) again whenever a run ended meanwhile, and the hourly pass
+    # took over an hour (80% of its time in that read); the rows above seed it, gifts and deposits are read once.
+    with taxes.batch_cache(), batch_cache(rows=rows):
+        _measure_routes(routes, by_route, held, since, now, write, only, put)
+    if write:
+        print("measured block written: %s" % (", ".join(changed) or "none"))
+    return 0
+
+
+def _measure_routes(routes, by_route, held, since, now, write, only, put):
+    """measure's loop over the routes, each with its own runs (by_route) instead of a scan of every run per route."""
+    for rid in sorted(set(by_route) | held):
         route = routes.get(rid) if isinstance(routes.get(rid), dict) else {}
         once = bool(route.get("once"))
-        every = [r for r in rows if r.get("route") == rid and r.get("minutes")]
+        every = [r for r in by_route.get(rid, ()) if r.get("minutes")]
         if not once:                                              # the window: what a route earns changes by the hour
             every = [r for r in every if (ended(r) or 0) >= since]
         mine = [r for r in every if readable(r)]
@@ -1368,9 +1384,6 @@ def measure(root, data, write, only=None, now=None):
             or figure["runs"] >= 2 * max(old.get("runs", 0), 1) or (not once and "hours" not in old)      # a block from before the window: once more
         if may and moved:
             put(rid, figure)
-    if write:
-        print("measured block written: %s" % (", ".join(changed) or "none"))
-    return 0
 
 
 def why_off(note):
