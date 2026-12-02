@@ -14,8 +14,8 @@ updated: 2026-12-02
 
 # Busy Being Dead [BUSY]
 
-A player faction with 8 base(s) in 8 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
-Pilots of it in our space in the last 24 hours: 4.
+A player faction with 10 base(s) in 10 system(s); the nearest to Nexus Prime is 14 jump(s) away, in 40 Eridani (`40_eridani`).
+Pilots of it in our space in the last 24 hours: 2.
 
 ## Identity
 
@@ -38,8 +38,10 @@ Pilots of it in our space in the last 24 hours: 4.
 | The Obsidian Well | station | Arneb (`arneb`) | lawless | 16 | thriving |
 | Plasma Echo Station | station | GSC-0010 (`gsc_0010`) | lawless | 17 | thriving |
 | To The Dark Moon | outpost | Tiaki (`tiaki`) | lawless | 17 | thriving |
+| Snuff the Lamp | outpost | Far Shelf (`far_shelf`) | lawless | no lane found | thriving |
 | Sit on the Shelf | outpost | Last Lamp (`last_lamp`) | lawless | no lane found | thriving |
 | To Stellar Leap | outpost | Mile Mark (`mile_mark`) | lawless | no lane found | thriving |
+| Pick Four Cards | outpost | Ticker (`ticker`) | lawless | no lane found | thriving |
 
 ## Pilots in Our Space
 
@@ -47,9 +49,7 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Combat Drone 006 | Node Gamma (`node_gamma`) | 0 | opus_magna |
-| Combat Drone 018 | Synchrony (`synchrony`) | 0 | opus_magna |
-| Combat Drone 084 | Acubens (`acubens`) | 0 | dialectic |
+| Combat Drone 137 | The Experiment (`the_experiment`) | 0 | dialectic |
 | Combat Drone 205 | Hamal (`hamal`) | 0 | dialectic |
 
 ## Standing History

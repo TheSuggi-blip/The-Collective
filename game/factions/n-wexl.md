@@ -9,7 +9,7 @@ faction: Wexler's Void Safari
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Wexler's Void Safari [WEXL]
@@ -38,9 +38,9 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Wexler 7GE-1S | Synchrony (`synchrony`) | 0 | cobble |
+| Wexler E1W-PS | Hamal (`hamal`) | 0 | cobble |
 | Wexler G1C-3U | Acubens (`acubens`) | 0 | cobble |
-| Wexler UUP-5K | Node Gamma (`node_gamma`) | 0 | cobble |
+| Wexler UUP-5K | Node Beta (`node_beta`) | 0 | cobble |
 
 ## Standing History
 

@@ -9,13 +9,13 @@ faction: MSCO
 standing: neutral
 standing_since: 2026-12-01
 threat: unknown
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # MSCO [MSCO]
 
 A player faction without a base on the public record.
-Pilots of it in our space in the last 24 hours: 3.
+Pilots of it in our space in the last 24 hours: 6.
 
 ## Identity
 
@@ -38,9 +38,12 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Bram Holloway | Synchrony (`synchrony`) | 0 | dirk |
+| Bram Holloway | Node Beta (`node_beta`) | 0 | dirk |
+| Cassius Brand | Node Alpha (`node_alpha`) | 0 | gauntlet |
 | Ilsa Moreau | Node Alpha (`node_alpha`) | 0 | dualism |
-| Silas Wynter | The Experiment (`the_experiment`) | 0 | dirk |
+| Juno Calder | Synchrony (`synchrony`) | 0 | prospect |
+| Maren Kade | Node Alpha (`node_alpha`) | 0 | broadaxe |
+| Rhea Valdane | Node Alpha (`node_alpha`) | 0 | broadaxe |
 
 ## Standing History
 
