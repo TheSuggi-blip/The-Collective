@@ -20,7 +20,7 @@ they store, the members by name and the treasury's balance. They are live
 data of the unit (the tools `hive` with `verb=empire`, `stock`, `ship`;
 `game/fleet/empire.py show`).
 
-Facts as of 2026-12-02T05:55:29Z.
+Facts as of 2026-12-02T09:14:25Z.
 
 ## 1. The Faction
 
@@ -50,7 +50,7 @@ of its own limit.
 | CLTV Outpost Atria | outpost | `atria` | thriving | -- |
 | CLTV Outpost Felis | outpost | `felis` | thriving | -- |
 | CLTV Outpost GSC-0044 | outpost | `gsc_0044` | thriving | -- |
-| Collective Resort Ridgecrest | station | `ridgecrest` | struggling | market, refuel |
+| Collective Resort Ridgecrest | station | `ridgecrest` | struggling | crafting, market, refuel |
 
 Systems we hold something in:
 
