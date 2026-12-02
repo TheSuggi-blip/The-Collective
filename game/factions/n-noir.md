@@ -38,13 +38,13 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| Arbiter67 | Node Alpha (`node_alpha`) | 0 | macguffin |
-| Ira Frost-Lurker | Nexus Prime (`nexus_prime`) | 0 | dust_devil |
-| Samuel Bell-Jelly | Synchrony (`synchrony`) | 0 | dust_devil |
-| Smith | Node Alpha (`node_alpha`) | 0 | dust_devil |
-| Theodore Tempest-Eel | Synchrony (`synchrony`) | 0 | dust_devil |
-| Victor Vulcanid | Synchrony (`synchrony`) | 0 | dust_devil |
-| Yancy Pall-Jelly | Node Alpha (`node_alpha`) | 0 | dust_devil |
+| Arbiter47 | Synchrony (`synchrony`) | 0 | macguffin |
+| Augustus Halo-Drifter | Node Alpha (`node_alpha`) | 0 | dust_devil |
+| Douglas Cinder-Urchin | Nexus Prime (`nexus_prime`) | 0 | dust_devil |
+| Forrest Crusher-Mantis | Node Beta (`node_beta`) | 0 | dust_devil |
+| Jasper Quantum-Moth | Node Gamma (`node_gamma`) | 0 | dust_devil |
+| Lucas Cinder-Sylph | Synchrony (`synchrony`) | 0 | dust_devil |
+| Miles Bulwark | The Experiment (`the_experiment`) | 0 | dust_devil |
 
 ## Standing History
 
