@@ -318,11 +318,16 @@ def line_of(entry, label):
     return next((line[len(label) + 1:].strip() for line in entry["body"] if line.startswith(label + ":")), "")
 
 
+FLEET_ADMIRAL = "Trinity"     # the sole operator since 2026-11-28: her `Releases:` line ends any division's claim
+
+
 def claims_in_force(entries, now=None):
     """The claims of admirals.log still in force: every claim not ended by a `Releases: ENT-NNN` line of its own
-    writer. A claim stands until it is released (Suggi, 2026-11-21); `now` is kept for the callers and unused."""
+    writer or of the Fleet Admiral (the claimants of 2026-11 retired; their names are division keys now). A claim
+    stands until it is released (Suggi, 2026-11-21); `now` is kept for the callers and unused."""
     released = {(entry["by"], int(number)) for entry in entries for number in re.findall(r"ENT-(\d+)", line_of(entry, "Releases"))}
-    return [e for e in entries if e["category"] == "claim" and (e["by"], e["num"]) not in released]
+    by_admiral = {number for by, number in released if by == FLEET_ADMIRAL}
+    return [e for e in entries if e["category"] == "claim" and (e["by"], e["num"]) not in released and e["num"] not in by_admiral]
 
 
 def claimed_routes(root, text):

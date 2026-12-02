@@ -301,6 +301,16 @@ class AppendTests(Tree):
         self.write("admirals", old + "## [ENT-002] | 2026-01-03 08:00 UTC | Zero | note\nReleases: ENT-001.\n")
         self.assertIn("CLAIMS IN FORCE: 0", self.run_command(comms.show_admirals, 12, None)[1])     # ... and ends when released
 
+    def test_the_fleet_admiral_releases_any_divisions_claim(self):
+        old = COMMENT + ("## [ENT-001] | 2026-01-01 08:00 UTC | Zero | claim\nClaims: mine-a, for 12 ships.\n\n"
+                         "## [ENT-002] | 2026-01-01 09:00 UTC | Apophis | claim\nClaims: mine-b, for 2 ships.\n\n")
+        self.write("admirals", old)
+        self.assertIn("CLAIMS IN FORCE: 2", self.run_command(comms.show_admirals, 12, None)[1])
+        self.write("admirals", old + "## [ENT-003] | 2026-01-03 08:00 UTC | Mercury | note\nReleases: ENT-001, ENT-002.\n")
+        self.assertIn("CLAIMS IN FORCE: 2", self.run_command(comms.show_admirals, 12, None)[1])     # another division ends nothing
+        self.write("admirals", old + "## [ENT-003] | 2026-01-03 08:00 UTC | %s | note\nReleases: ENT-001, ENT-002.\n" % comms.FLEET_ADMIRAL)
+        self.assertIn("CLAIMS IN FORCE: 0", self.run_command(comms.show_admirals, 12, None)[1])     # the sole operator ends them all
+
     def test_the_counter_goes_on_after_an_archive_run_and_queue_takes_general(self):
         (self.root / "communications" / "archive" / "queue-2026-01-01.log").write_text(
             COMMENT + "## [ENT-041] | 2026-01-01 08:00 UTC | Unity | general\nOld.\n", encoding="ascii")
