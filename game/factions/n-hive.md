@@ -15,7 +15,7 @@ updated: 2026-12-02
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 12.
+Pilots of it in our space in the last 24 hours: 17.
 
 ## Identity
 
@@ -42,18 +42,23 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 0a5266cdbbc00fe268e0948a | Node Beta (`node_beta`) | 0 | runner |
-| 156157fba86d41c88caea8ab | Hamal (`hamal`) | 0 | workhorse |
-| 188cd6f1e31ebd97644f56e2 | The Experiment (`the_experiment`) | 0 | workhorse |
-| 26f81fc41d338a40fdce8d5e | Node Alpha (`node_alpha`) | 0 | runner |
-| 2e98b18ea82db578f6bc9f6f | The Experiment (`the_experiment`) | 0 | workhorse |
-| 636c1957c2349e4e27ec7db0 | Node Alpha (`node_alpha`) | 0 | runner |
-| 87a68f745d07d08857891c39 | Hamal (`hamal`) | 0 | workhorse |
-| 9b40227ca3e56fc02503c014 | Pherkad (`pherkad`) | 0 | workhorse |
-| a61127ef25917281a2f5af9d | Pherkad (`pherkad`) | 0 | theoria |
+| 16d6873a069d1726d6bccaf5 | Hamal (`hamal`) | 0 | threshold |
+| 2d6ffeda232aa324424edb53 | Nexus Prime (`nexus_prime`) | 0 | runner |
+| 6a73495396afc7768a08118f | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 9bc4e44926a5814a4dd091df | Acubens (`acubens`) | 0 | workhorse |
+| 9c9765b4fac99eca9d3593cb | Node Beta (`node_beta`) | 0 | runner |
+| a2018b529e00cded2f4e12a2 | Node Gamma (`node_gamma`) | 0 | workhorse |
+| a278e28e139d2e06c6c4d62a | Node Gamma (`node_gamma`) | 0 | workhorse |
+| a2b005c64a75e5188f89b67b | Pherkad (`pherkad`) | 0 | runner |
+| a8fcd0ebc05b0bd200499319 | Hamal (`hamal`) | 0 | workhorse |
 | ad924182dd561ce09c234b2d | Node Beta (`node_beta`) | 0 | congregation |
-| b9eca5b6501443e6d0541e69 | Synchrony (`synchrony`) | 0 | runner |
 | bdffe3631418806927380870 | Node Beta (`node_beta`) | 0 | congregation |
+| ddac9c7dba6b0465e059d88b | The Experiment (`the_experiment`) | 0 | deep_survey |
+| ec43cfe9e4293184f10e08ca | Nexus Prime (`nexus_prime`) | 0 | runner |
+| ee2065c41afe1e70586eafb9 | Nexus Prime (`nexus_prime`) | 0 | threshold |
+| fb21ffeebed33a1f8ac75cdf | Nexus Prime (`nexus_prime`) | 0 | runner |
+| ff3ec9628d6430a3fc66d12e | Node Gamma (`node_gamma`) | 0 | workhorse |
+| hiver | Hamal (`hamal`) | 0 | workhorse |
 
 ## Standing History
 
