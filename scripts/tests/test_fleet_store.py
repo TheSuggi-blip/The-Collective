@@ -207,6 +207,24 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.live("SELECT pilot, credits FROM runs ORDER BY pilot"), [("p1", routes.earned(hunt) - 50), ("p2", 550.0)])
         self.assertEqual(self.live("SELECT runs, read_minutes, credits, one_time FROM route_hour"), [(2, 60.0, 800.0, 100.0)])
 
+    def test_the_recount_reads_the_rules_records_in_one_batch(self):
+        """2026-12-02: outside a batch every earned() of the recount parsed all of routes/runs.jsonl again whenever a
+        run had ended meanwhile: 15 hours for the kept runs, with live.db held and no copy published."""
+        self.first_lines()
+        self.one()
+        depths, real = [], store.routefiles.earned
+
+        def spy(row):
+            depths.append(store.routefiles._BATCH_DEPTH)
+            return real(row)
+        store.routefiles.earned = spy
+        self.addCleanup(setattr, store.routefiles, "earned", real)
+        self.assertEqual(store.main(["recount", "--data", str(self.data)]), 0)
+        self.one()
+        self.assertTrue(depths, "the recount asked the rule for no run")
+        self.assertTrue(all(depth > 0 for depth in depths), depths)
+        self.assertEqual(store.routefiles._BATCH_DEPTH, 0)                                     # and the batch is closed again
+
     def test_a_mended_record_has_the_raw_runs_counted_again(self):
         self.first_lines()
         self.one()

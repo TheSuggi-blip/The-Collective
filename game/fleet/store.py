@@ -313,22 +313,27 @@ LOADED_CODE = earned_code()      # the code this process runs (requests ENT-246:
 def recount(conn):
     """Count every raw run kept again by the fleet's one rule (earned) and sum its hours again: after the rule changed
     (EARNED_RULE), or when asked (`store.py recount`) after a record the rule reads was mended (the tax record, the
-    wallet guard's gifts). The runs whose credits moved."""
+    wallet guard's gifts). The runs whose credits moved.
+    The rule's own records are read once for the whole count (one batch, as the dispatcher's pass and hive read them):
+    outside a batch every earned() read and parsed all of routes/runs.jsonl again whenever a run had ended meanwhile.
+    2026-12-02: 5 rows a second, 15 hours for the 287,000 runs kept, with live.db held and no copy published for the
+    readers; inside one batch the same count took 17 seconds."""
     keys, moved = set(), 0
     conn.execute("BEGIN IMMEDIATE")
     try:
-        for pilot, route, started, t, one_time, credits, line in conn.execute("SELECT pilot, route, started, t, one_time, credits, row FROM runs").fetchall():
-            try:
-                parsed = json.loads(line)
-            except (TypeError, ValueError):
-                continue
-            if not isinstance(parsed, dict):
-                continue
-            new = earned(parsed) - (one_time or 0)
-            if new != credits:
-                conn.execute("UPDATE runs SET credits = ? WHERE pilot = ? AND route = ? AND started = ?", (new, pilot, route, started))
-                keys.add((route, t - t % HOUR))
-                moved += 1
+        with routefiles.taxes.batch_cache(), routefiles.batch_cache():
+            for pilot, route, started, t, one_time, credits, line in conn.execute("SELECT pilot, route, started, t, one_time, credits, row FROM runs").fetchall():
+                try:
+                    parsed = json.loads(line)
+                except (TypeError, ValueError):
+                    continue
+                if not isinstance(parsed, dict):
+                    continue
+                new = earned(parsed) - (one_time or 0)
+                if new != credits:
+                    conn.execute("UPDATE runs SET credits = ? WHERE pilot = ? AND route = ? AND started = ?", (new, pilot, route, started))
+                    keys.add((route, t - t % HOUR))
+                    moved += 1
         sum_routes(conn, keys)
         conn.execute("INSERT OR REPLACE INTO meta VALUES ('earned.rule', ?)", (EARNED_RULE,))
         conn.execute("INSERT OR REPLACE INTO meta VALUES ('earned.code', ?)", (LOADED_CODE,))
