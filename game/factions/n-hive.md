@@ -9,13 +9,13 @@ faction: Hive Swarm
 standing: neutral
 standing_since: 2026-11-15
 threat: unknown
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 11.
+Pilots of it in our space in the last 24 hours: 10.
 
 ## Identity
 
@@ -42,17 +42,16 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 12e40e68ce0cb7189468fecb | Nexus Prime (`nexus_prime`) | 0 | runner |
-| 4d6f9471e894434c818786d4 | Pherkad (`pherkad`) | 0 | shard |
-| 87a68f745d07d08857891c39 | Node Gamma (`node_gamma`) | 0 | workhorse |
-| a61127ef25917281a2f5af9d | Hamal (`hamal`) | 0 | theoria |
-| ad924182dd561ce09c234b2d | Node Gamma (`node_gamma`) | 0 | congregation |
-| c09a6a25dc5785fc01d126c3 | Node Gamma (`node_gamma`) | 0 | shell_company |
-| cf4b7e30a1bd46d6579db7e7 | Hamal (`hamal`) | 0 | prospect |
-| da05e295bb15054b8cf81384 | Hamal (`hamal`) | 0 | prospect |
-| f4fb0d5cfa446f5ef0f33b3f | Nexus Prime (`nexus_prime`) | 0 | runner |
-| f8c3f4c38ee48a37ee21926b | Acubens (`acubens`) | 0 | prospect |
-| hiver | Hamal (`hamal`) | 0 | prospect |
+| 09abf314a5981e5bf682e284 | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 16d6873a069d1726d6bccaf5 | Acubens (`acubens`) | 0 | threshold |
+| 5aba366582ff3b31b483644b | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 9bc4e44926a5814a4dd091df | Pherkad (`pherkad`) | 0 | workhorse |
+| a2018b529e00cded2f4e12a2 | Hamal (`hamal`) | 0 | workhorse |
+| a2b005c64a75e5188f89b67b | Node Beta (`node_beta`) | 0 | runner |
+| bdffe3631418806927380870 | Node Beta (`node_beta`) | 0 | congregation |
+| cf4b7e30a1bd46d6579db7e7 | Synchrony (`synchrony`) | 0 | prospect |
+| d48365dfbe9d322efb4559f1 | Node Beta (`node_beta`) | 0 | shell_company |
+| hiver | Hamal (`hamal`) | 0 | workhorse |
 
 ## Standing History
 
