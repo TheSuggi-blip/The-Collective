@@ -182,6 +182,32 @@ class HuntWritesTheNotesTests(unittest.TestCase):
 
 
 
+    def test_a_cheap_public_station_is_a_depot_only_with_its_refuel_service_listed(self):
+        """2026-12-02: two rival stations showed 1 and 2 cr/u and full tanks with the refuel service down; eleven
+        scouts arrived low, took on nothing and asked again every minute."""
+        import sqlite3
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "store").mkdir()
+            (d / "fleet").mkdir()
+            con = sqlite3.connect(d / "store" / "read.db")
+            con.execute("CREATE TABLE station_telemetry (base TEXT, system TEXT, public_access INTEGER, is_own INTEGER, "
+                        "refuel_price_each INTEGER, fuel INTEGER, services TEXT)")
+            con.execute("CREATE TABLE places (system TEXT, poi TEXT, base TEXT, name TEXT, kind TEXT)")
+            con.execute("CREATE TABLE systems (id TEXT, stronghold INTEGER)")
+            for system, base, services in (("s_ok", "aa" * 16, "crafting,market,refuel,storage"),
+                                           ("s_down", "bb" * 16, "marine_training,medical,personnel,salvage_yard"),
+                                           ("s_unread", "cc" * 16, None),
+                                           ("s_denied", "dd" * 16, "market,refuel")):
+                con.execute("INSERT INTO station_telemetry VALUES (?, ?, 1, 0, 1, 54992, ?)", (base, system, services))
+                con.execute("INSERT INTO places VALUES (?, ?, ?, 'x', 'station')", (system, "p_" + system, base))
+            con.commit()
+            con.close()
+            (d / "fleet" / "denied_stations.json").write_text(json.dumps({"dd" * 16: {"at": time.time(), "reason": "access denied"}}))
+            self.assertEqual(fuelplan.cheap_public_fuel_depots(d), {"s_ok": ("p_s_ok", "aa" * 16)})
+            self.assertEqual(fuelplan.preferred_fuel_bases(d), {"s_ok", "aa" * 16})
+            self.assertEqual(fuelplan._fuel_stations_uncached(d), {"s_ok": ("p_s_ok", "aa" * 16)})
+
     def test_weighted_jumpgate_toll_and_circuit_breaker(self):
         import tempfile, json
         # Long normal loop (7 hops: a->b->c->d->e->f->g->h) vs 200cr jumpgate (a->h = 1 hop + 200cr)

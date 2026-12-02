@@ -202,6 +202,12 @@ def cheap_public_fuel_depots(data, max_price=3, min_fuel=1500):
 
     NPC stations charge 12 cr/u; verified 1-3 cr/u public stations with >=1,500 fuel cut fleet fuel opex
     by 75-92% and unlock deep outer-rim refueling without risking dry traps or dock denials.
+
+    Verified means the station's telemetry lists the service `refuel`: the price and the tank are its owner's
+    settings and stay on show while the service itself is down (a struggling station drops services). On
+    2026-12-02 two such stations, 1 and 2 cr/u with full tanks and no refuel service, drew eleven scouts that
+    arrived low, took on nothing and asked again every minute (186 of 650 census runs in an hour). A station
+    whose services were never read is not verified either.
     """
     out = {}
     if not data:
@@ -216,7 +222,7 @@ def cheap_public_fuel_depots(data, max_price=3, min_fuel=1500):
         import sqlite3
         con = sqlite3.connect('file:%s?mode=ro&immutable=1' % db, uri=True, timeout=2.0)
         rows = con.execute("""
-            SELECT st.system, p.poi, st.base, st.refuel_price_each, COALESCE(st.fuel, 0)
+            SELECT st.system, p.poi, st.base, st.refuel_price_each, COALESCE(st.fuel, 0), COALESCE(st.services, '')
             FROM station_telemetry st
             JOIN places p ON p.base = st.base
             LEFT JOIN systems s ON s.id = st.system
@@ -230,9 +236,11 @@ def cheap_public_fuel_depots(data, max_price=3, min_fuel=1500):
               AND p.poi IS NOT NULL AND p.poi != ''
             ORDER BY st.refuel_price_each ASC, st.fuel DESC
         """, (int(max_price), int(min_fuel))).fetchall()
-        for sid, poi, base, _pr, _fl in rows:
+        for sid, poi, base, _pr, _fl, svcs in rows:
             if str(base) in denied:
                 continue
+            if 'refuel' not in [x.strip() for x in str(svcs or '').lower().split(',')]:
+                continue                                # the refuel service is down or was never read
             out.setdefault(str(sid), (str(poi), str(base)))
     except Exception:
         pass

@@ -473,8 +473,37 @@ def fuel_short(tank, way):
     return tank < 1.5 * way + 15
 
 
+def own_base_ids(data):
+    """The base ids of our own bases (the store's `bases`), or an empty set when the store cannot be read."""
+    try:
+        import sqlite3
+        con = sqlite3.connect('file:%s?mode=ro&immutable=1' % (Path(data) / 'store' / 'read.db'), uri=True, timeout=2.0)
+        try:
+            return {str(r[0]) for r in con.execute('SELECT base FROM bases') if r[0]}
+        finally:
+            con.close()
+    except Exception:
+        return set()
+
+
+def no_refuel_service(answer, base, own_bases=()):
+    """True when `answer` (get_base, asked while docked) is this very base, not one of ours, and lists no service
+    `refuel`: the station gives no fuel whatever price and tank it shows. Anything else (not docked there, no list
+    in the answer, a base of ours, whose bunker serves without the service) is not judged."""
+    if not isinstance(answer, dict) or str(base) in {str(b) for b in own_bases}:
+        return False
+    b = answer.get('base') if isinstance(answer.get('base'), dict) else {}
+    services = answer.get('services')
+    return bool(base) and str(b.get('id') or '') == str(base) and isinstance(services, list) and 'refuel' not in services
+
+
 def refuel_at(stop):
-    """Fly to the station `stop` (nearest_fuel) and take on fuel; True when the tank rose or stands full."""
+    """Fly to the station `stop` (nearest_fuel) and take on fuel; True when the tank rose or stands full.
+
+    A stop that gave nothing at a station whose own answer lists no refuel service is written into the
+    denied-stations file for 12 hours, which every planner reads: on 2026-12-02 eleven scouts asked two such
+    stations again every minute (`fuel 28 -> 28`), 186 of 650 census runs in an hour. A station that lists the
+    service and still gave nothing (an empty wallet, a full tank) is not denied: the cause may be the ship's."""
     before = fuel()
     _, sid, poi, base = stop
     goal('prepare-at-station', {'systemId': sid, 'poiId': poi, 'baseId': base, 'refuel': True})
@@ -486,6 +515,12 @@ def refuel_at(stop):
         time.sleep(10.5)
         after = fuel()
     say(f'fuel stop at {sid} ({base}): fuel {before} -> {after}')
+    try:
+        if after is not None and before is not None and after <= before and no_refuel_service(raw('get_base'), base, own_base_ids(DATA)):
+            mark_station_denied(DATA, base, reason=f'no refuel service (fuel {before} -> {after})')
+            say(f'fuel stop at {sid} ({base}) lists no refuel service: no fuel stop for 12h')
+    except Exception as e:
+        say(f'fuel stop at {sid} ({base}): the check of its services failed: {type(e).__name__}: {str(e)[:80]}')
     try:
         mkt_p = DATA / 'market' / f'{base}.json'
         if (not mkt_p.is_file()) or ((time.time() - mkt_p.stat().st_mtime) > 600.0):

@@ -380,5 +380,82 @@ class OwnBasesAsFuelStopsTests(unittest.TestCase):
         self.assertNotIn("wreck", out)                      # ours, wrecked: its fuel is locked
 
 
+class NoRefuelServiceTests(unittest.TestCase):
+    """A stop that gave no fuel at a station that lists no refuel service is no fuel stop for 12 hours (2026-12-02:
+    two rival stations with cheap fuel on show and the service down held eleven scouts in a loop, 186 of 650
+    census runs in an hour); a station that lists the service is not denied for a ship's own cause."""
+
+    BASE = "ee" * 16
+
+    def run_stop(self, fuels, answer, own=()):
+        refuel_at, judge = load("refuel_at", "no_refuel_service")
+        said, denied, raws = [], [], []
+        seq = list(fuels)
+
+        class Clock:
+            @staticmethod
+            def sleep(_s):
+                return None
+
+            @staticmethod
+            def time():
+                return time.time()
+
+        def raw(action, params=None, group="spacemolt"):
+            raws.append(action)
+            return answer if action == "get_base" else {}
+        with tempfile.TemporaryDirectory() as td:
+            g = refuel_at.__globals__
+            g.update({"fuel": lambda: seq.pop(0), "goal": lambda kind, options: True, "raw": raw, "say": said.append,
+                      "time": Clock, "DATA": Path(td), "own_base_ids": lambda data: set(own),
+                      "mark_station_denied": lambda data, base, reason="": denied.append((base, reason)),
+                      "save_station": lambda base, sid: (0, 0), "save_remote_books": lambda base: 0})
+            after = refuel_at((0, "s_x", "p_x", self.BASE))
+        return after, denied, said, raws
+
+    def test_no_fuel_and_no_refuel_service_denies_the_station(self):
+        answer = {"base": {"id": self.BASE}, "services": ["marine_training", "medical", "personnel", "salvage_yard"]}
+        after, denied, said, raws = self.run_stop([28, 28, 28], answer)
+        self.assertEqual(after, 28)
+        self.assertEqual(denied, [(self.BASE, "no refuel service (fuel 28 -> 28)")])
+        self.assertIn("get_base", raws)
+        self.assertTrue(any("lists no refuel service" in line for line in said))
+
+    def test_a_station_that_lists_the_service_is_not_denied(self):
+        answer = {"base": {"id": self.BASE}, "services": ["market", "refuel"]}          # an empty wallet, a full tank
+        _after, denied, _said, _raws = self.run_stop([28, 28, 28], answer)
+        self.assertEqual(denied, [])
+
+    def test_a_tank_that_rose_asks_nothing_and_denies_nothing(self):
+        _after, denied, _said, raws = self.run_stop([28, 120], {"base": {"id": self.BASE}, "services": []})
+        self.assertEqual(denied, [])
+        self.assertNotIn("get_base", raws)
+
+    def test_not_docked_there_another_base_or_a_base_of_ours_is_not_judged(self):
+        (judge,) = load("no_refuel_service")
+        down = ["medical"]
+        self.assertTrue(judge({"base": {"id": self.BASE}, "services": down}, self.BASE))
+        self.assertFalse(judge({}, self.BASE))                                          # not docked: no answer
+        self.assertFalse(judge({"base": {"id": "ff" * 16}, "services": down}, self.BASE))  # docked elsewhere
+        self.assertFalse(judge({"base": {"id": self.BASE}}, self.BASE))                 # no list in the answer
+        self.assertFalse(judge({"base": {"id": self.BASE}, "services": down}, self.BASE, own_bases=[self.BASE]))
+        _after, denied, _said, _raws = self.run_stop([0, 0, 0], {"base": {"id": self.BASE}, "services": down}, own=[self.BASE])
+        self.assertEqual(denied, [])
+
+    def test_own_bases_come_from_the_store_and_a_missing_store_gives_none(self):
+        import sqlite3
+        (own,) = load("own_base_ids")
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            self.assertEqual(own(d), set())
+            (d / "store").mkdir()
+            con = sqlite3.connect(d / "store" / "read.db")
+            con.execute("CREATE TABLE bases (base TEXT, name TEXT)")
+            con.execute("INSERT INTO bases VALUES (?, 'Outpost')", (self.BASE,))
+            con.commit()
+            con.close()
+            self.assertEqual(own(d), {self.BASE})
+
+
 if __name__ == "__main__":
     unittest.main()
