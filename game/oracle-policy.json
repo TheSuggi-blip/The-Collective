@@ -1,0 +1,10 @@
+{
+  "_owner": "Trinity (Sole Operator)",
+  "_doc": "Policy for the analysis-only Gemini client (game/fleet/oracle.py) used by fleet_digest/whatif/strategist. Free AI Studio tier: pro models have no free quota; flash models answer. Nothing here changes the fleet.",
+  "decision_model": "gemini-decision-1",
+  "generative_models": ["gemini-3.5-flash", "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"],
+  "daily_input_token_cap": 3000000,
+  "timeout_s": 90,
+  "max_retries": 3,
+  "backoff_s": 4
+}

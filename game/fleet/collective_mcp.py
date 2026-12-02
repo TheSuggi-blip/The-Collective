@@ -636,6 +636,25 @@ TOOLS = {
                  "keep_cr": arg(I, "wallet float kept on Officer before Treasury deposit (default 18000)"),
                  "execute": arg(B, "false (default): dry-run plan only; true: execute live withdraw/sell/deposit")},
         "plan": liquidate_plan},
+    "oracle": {
+        "text": "Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code; view=levers deterministic "
+                "what-if EBIT/margin sensitivities; view=scenario compose levers (set: fuel_cut_pct=25, cogs_cut_pct=10, upkeep_cut_pct=25, "
+                "realization_pts=5, revenue_growth_pct=5, idle_to_work=1, shift=FROM:TO:N); view=strategy Gemini proposes hypotheses, code "
+                "verifies them, gemini-decision-1 judges impact/evidence/risk, ranked report saved under data/strategy/; view=usage token use.",
+        "args": {"view": arg(S, "digest, levers, scenario, strategy or usage", ("digest", "levers", "scenario", "strategy", "usage")),
+                 "window": arg(S, "1h, 6h (default) or 24h", ("1h", "6h", "24h")),
+                 "set": arg(A, "for scenario: lever settings name=value", items=S),
+                 "n": arg(I, "for strategy: hypotheses per sample (default 8)"),
+                 "samples": arg(I, "for strategy: proposal samples merged for self-consistency (default 1 here: 110 s tool limit; CLI default 2)"),
+                 "focus": arg(S, "for strategy: optional focus, e.g. fuel engine or mining realization")},
+        "required": ["view"],
+        "plan": lambda a: (
+            [("game/fleet/fleet_digest.py", ["--window", str(a.get("window") or "6h")])] if a["view"] == "digest" else
+            [("game/fleet/whatif.py", ["levers", "--window", str(a.get("window") or "6h")])] if a["view"] == "levers" else
+            [("game/fleet/whatif.py", ["scenario", "--window", str(a.get("window") or "6h")] + [x for s in (a.get("set") or []) for x in ("--set", str(s))])] if a["view"] == "scenario" else
+            [("game/fleet/oracle.py", ["usage"])] if a["view"] == "usage" else
+            [("game/fleet/strategist.py", ["--window", str(a.get("window") or "6h"), "--n", str(int(a.get("n") or 8)), "--samples", str(int(a.get("samples") or 1))]
+              + (["--focus", str(a["focus"])] if a.get("focus") else []))])},
     "hive": {
         "text": "Any verb of game/fleet/hive.py by name, with its arguments as a list: the way to a figure added after this tool list was loaded. verb=help prints "
                 "what exists now.",

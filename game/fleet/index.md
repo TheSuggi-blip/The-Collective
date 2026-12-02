@@ -8,7 +8,7 @@ author: Unity
 # index.md -- The Fleet's Scripts
 
 Built by `python3 -B scripts/fleet-index.py` from the docstring of every script in this
-folder; never edited by hand. Scripts listed: 92.
+folder; never edited by hand. Scripts listed: 96.
 
 - Run a script from the repository root: `python3 -I -B game/fleet/<script> <arguments>`,
   the arguments as listed under "How to Call Each".
@@ -51,6 +51,7 @@ folder; never edited by hand. Scripts listed: 92.
 | `factionbook.py` | The faction's storage in the storage book: the entry `Faction` of data/stock/storage.json, so that the tools stock, surplus.py and the table holdings count what lies in the Lockboxes and at our outposts. | By hand |
 | `fill.py` | Keep every ship of a division at work: say why ships wait, and fill the plan with the work that stands open. | By hand |
 | `fit_net.py` | Dynamic Multi-Specialty Module Auto-Fitter (`fit-network`, game/fit-policy.json). | By hand |
+| `fleet_digest.py` | One deterministic, worded snapshot of fleet economics for analysis and the decision models. | By hand |
 | `fleetfile.py` | Write the roster into a member's own FLEET.md: one table, every ship of the member on one line with its kind, its hull and the task it is on now. | By hand |
 | `fuelplan.py` | Fuel before a flight: the chart's lanes, the stations that sell fuel, and whether a tank holds the way. | By hand |
 | `game_docs.py` | Zero-bloat, pull-on-demand live SpaceMolt API & guide discovery for all Collective agents. | By hand |
@@ -81,6 +82,7 @@ folder; never edited by hand. Scripts listed: 92.
 | `network_ctrl.py` | Executive Control Tower CLI backing the Collective MCP `network`, `kpis`, and `accounting` tools. | By hand |
 | `observe.py` | A member writes down what it saw in the game (a scan far away, a price at a station we read no book of, a fight with a species) as one checked line of its division's own record; the store makes the lines one SQL table, `observations`. | By hand |
 | `ops_xray.py` | 1-call Cashflow X-Ray & Guarded 0-Hop Vault Cash-Infusion Liquidation CLI. | By hand |
+| `oracle.py` | Gemini client for Trinity's analysis tools: the Decision model (calibrated judgments) and a generative proposer. | By hand |
 | `passenger_net.py` | WHAT: Ridgecrest-anchored Hub-and-Spoke Passenger Liner AutoNet (`6B. | By hand |
 | `passive_sense.py` | Zero-fuel opportunistic market & herd freshness updates when any fleet ship docks or works. | By hand |
 | `pirate_net.py` | 3-Phase Autonomous Corsair Proxy AutoNet & Naming Generator (Duskmere/TOI-700). | By hand |
@@ -110,6 +112,7 @@ folder; never edited by hand. Scripts listed: 92.
 | `stats.py` | The fleet's statistics, computed by the store into tables of its own: the fleet as one purse, what each division gives the whole, class capacity, where the ship-hours go, the reserve's days of supply, refill and regrowth, XP per ship-hour, the next upgrade of each ship, gather against buy, and control-chart alerts. | By hand |
 | `stop_pilot.py` | Stop one or more in-flight ships of your division cleanly without touching global fleet/STOP. | By hand |
 | `store.py` | Keeps the fleet's history and its current state in one SQLite file: the runs, the price moves and the census readings with their sums by hour and by day, the members' own observations, and beside them what the fleet's own files say now. | Service |
+| `strategist.py` | Propose -> verify -> judge loop for fleet strategy (analysis only; nothing is applied). | By hand |
 | `supply.py` | The supply chains: the goods the fleet must never run out of, each at its place against what stands there now, with the ships on duty for it. | By hand |
 | `surplus.py` | Say per item what the fleet holds beyond what its build targets reserve: the surplus a trader may sell, where it lies and its best bid. | By hand |
 | `taxes.py` | Keeps each pilot's weekly tax apart, so that no run and no hour reads it as a loss. | By hand |
@@ -117,6 +120,7 @@ folder; never edited by hand. Scripts listed: 92.
 | `upgrades.py` | Live Empire-Specialized Hull & Module Upgrade Planner (rules F17, F37, O2). | By hand |
 | `wallet.py` | No ship of ours goes broke: a ship whose wallet runs low is given credits by a rich ship of its division. | By hand |
 | `watchdog.py` | Check whether the fleet is advancing across turns or stuck in loops, bottlenecks, or idle states. | By hand |
+| `whatif.py` | Deterministic first-order what-if simulator for fleet economics (analysis only). | By hand |
 | `workclass.py` | Whose work a route is: the work class of every route and the classes each role flies | By hand |
 | `worldcache.py` | Process-wide single-flight TTL cache & immutable read.db opener for threaded runhost runners. | By hand |
 
@@ -447,6 +451,17 @@ Run by hand.
 
 ```
 game/fleet/fit_net.py <pilot> [--policy game/fit-policy.json] [--route fit-network]
+```
+
+### `fleet_digest.py`
+
+One deterministic, worded snapshot of fleet economics for analysis and the decision
+models.
+
+Run by hand.
+
+```
+fleet_digest.py [--window 6h] [--json]
 ```
 
 ### `fleetfile.py`
@@ -889,6 +904,20 @@ ops_xray.py xray [--hours 1] [--top 10] [--data /srv/collective/data]
 ops_xray.py liquidate [--base ID] [--item ID] [--min-cash 5000] [--max-jobs 6] [--keep-cr 18000] [--execute]
 ```
 
+### `oracle.py`
+
+Gemini client for Trinity's analysis tools: the Decision model (calibrated judgments)
+and a generative proposer.
+
+Run by hand.
+
+```
+oracle.py ping                                   one tiny decide + generate call; prints status only
+oracle.py usage                                  today's token use against the cap
+oracle.py decide --input FILE --questions FILE   questions FILE: JSON map of typed questions
+oracle.py generate --prompt FILE [--text]        JSON output unless --text
+```
+
 ### `passenger_net.py`
 
 WHAT: Ridgecrest-anchored Hub-and-Spoke Passenger Liner AutoNet (`6B. Passenger & Resort
@@ -1296,6 +1325,16 @@ store.py status                 from the read copy: rows and newest row of each 
 --keep-days N                   days of raw rows kept (default 7; observations at least 30: KEEP_TABLES)
 ```
 
+### `strategist.py`
+
+Propose -> verify -> judge loop for fleet strategy (analysis only; nothing is applied).
+
+Run by hand.
+
+```
+strategist.py [--window 6h] [--n 8] [--samples 2] [--focus TEXT] [--hypotheses FILE] [--no-llm] [--json]
+```
+
 ### `supply.py`
 
 The supply chains: the goods the fleet must never run out of, each at its place against
@@ -1397,6 +1436,19 @@ watchdog.py check [--hours N] [--data <dir>] [--root <dir>]
 --save         update <data>/fleet/watchdog.state.json for cross-turn velocity tracking
 --data <dir>   the unit's data folder (default /srv/collective/data)
 --root <dir>   the repository's game/ folder (default: the parent of this file's folder)
+```
+
+### `whatif.py`
+
+Deterministic first-order what-if simulator for fleet economics (analysis only).
+
+Run by hand.
+
+```
+whatif.py levers [--window 6h] [--json]
+whatif.py scenario --set fuel_cut_pct=25 --set cogs_cut_pct=10 --set realization_pts=5 --set shift=7B:3E:3 [--json]
+  names: fuel_cut_pct, cogs_cut_pct, upkeep_cut_pct, realization_pts, revenue_growth_pct, idle_to_work=1,
+         shift=<from_wing>:<to_wing>:<ships> (repeatable)
 ```
 
 ### `workclass.py`

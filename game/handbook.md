@@ -22,7 +22,7 @@ Read it in parts: `hive.py handbook [<topic>]` (MCP: the tool docs, view=handboo
 contents and how the data flows; a table's name, a subject or a word gives its sections. The store holds every file
 as kind `handbook` of the table docs, one row a section, every version in doc_versions.
 
-The store: 77 tables and 15 views (56 snapshot, 9 history, 9 statistics, 3 bookkeeping); the MCP tool `collective`: 35 tools.
+The store: 77 tables and 15 views (56 snapshot, 9 history, 9 statistics, 3 bookkeeping); the MCP tool `collective`: 36 tools.
 Kinds: snapshot = what a file says now (replaced when the file changes; it also carries `src`, the file its row came
 from; dropped and loaded again when its definition changes); history = rows kept over time (raw rows for days, sums
 as each table's Kept line says); statistics = computed by stats.py when due; view = a query over tables, computed when
@@ -285,3 +285,8 @@ per question, from the tools' own texts (collective_mcp.TOOLS) and hive.py's usa
 | 1-call 5-Station 1 cr/u Super-Monopoly Control Tower: live owned station/outpost telemetry... | network | network_ctrl.py network |
 | 1-call Executive KPI Scoreboard: all 15 Eternal Standing Goals (incl. 1 cr/u Fuel Engine, Net Passive... | kpis | network_ctrl.py kpis --window 24h |
 | 1-call Reconciled GAAP/IFRS Financial Statements & Forensic Guard: full 10-line realized revenue... | accounting | network_ctrl.py accounting --window 24h |
+| Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code... | oracle view=digest | fleet_digest.py --window 6h |
+| Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code... | oracle view=levers | whatif.py levers --window 6h |
+| Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code... | oracle view=scenario | whatif.py scenario --window 6h |
+| Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code... | oracle view=strategy | strategist.py --window 6h --n 8 --samples 1 |
+| Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code... | oracle view=usage | oracle.py usage |
