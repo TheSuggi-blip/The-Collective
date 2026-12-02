@@ -8,7 +8,7 @@ author: Unity
 # index.md -- The Fleet's Scripts
 
 Built by `python3 -B scripts/fleet-index.py` from the docstring of every script in this
-folder; never edited by hand. Scripts listed: 98.
+folder; never edited by hand. Scripts listed: 101.
 
 - Run a script from the repository root: `python3 -I -B game/fleet/<script> <arguments>`,
   the arguments as listed under "How to Call Each".
@@ -60,6 +60,7 @@ folder; never edited by hand. Scripts listed: 98.
 | `gate.py` | Small client for the fleet engine's gate, with the division's lock. | By hand |
 | `gauges.py` | What a ship or a side of ours can hunt: its firepower and its toughness against a creature (rule F9). | By hand |
 | `gitcommit.py` | Commit files a script wrote into the clone by path, and never leave them uncommitted there. | By hand |
+| `governor.py` | Bounded profit governor for route max_ships and whitelisted operator policy knobs. | By hand |
 | `guard.py` | Keep one pilot at the place where another route's ship of ours works, for as long as that ship works there. | Runner (`guard` routes) |
 | `guidebook.py` | The divisions' guidebooks as capped chapters of small entries: their form and caps, one store section an entry, and the reader. | By hand |
 | `handover.py` | Goods given into the storage of another pilot of ours: a circuit stop's `gift`, a mine route's `gift`, a hunt route's `gift_to`. | By hand |
@@ -103,6 +104,7 @@ folder; never edited by hand. Scripts listed: 98.
 | `routes_hygiene.py` | Automated structural legacy-route cleanliness (strictly honoring Rule F22). | By hand |
 | `runhost.py` | One program that flies the runs the dispatcher starts, each run as a thread instead of a process. | Service |
 | `salvage_net.py` | Policy-driven autonomous Combat Salvage AutoNet for 6C Salvage Tenders. | By hand |
+| `scoreboard.py` | One-screen (<=50 lines) operator scoreboard for The Collective. | By hand |
 | `scorecard.py` | Division KPI Scorecards, <80% Completion Triggers & Stagnation Detection. | By hand |
 | `scoutcache.py` | Stale-while-revalidate cache shared by every Intel scout thread (census_net.py, census.py). | By hand |
 | `shipping.py` | Read-only CLI for SpaceMolt's Player-to-Player Freight / Courier board (spacemolt_shipping). | By hand |
@@ -120,6 +122,7 @@ folder; never edited by hand. Scripts listed: 98.
 | `taxes.py` | Keeps each pilot's weekly tax apart, so that no run and no hour reads it as a loss. | By hand |
 | `tug.py` | A ship of ours stranded in space with a tank that cannot reach fuel is towed to a station by the game's tug and refuelled. | By hand |
 | `upgrades.py` | Live Empire-Specialized Hull & Module Upgrade Planner (rules F17, F37, O2). | By hand |
+| `valuation.py` | Single guarded item valuation module (`valuation.py`) for The Collective. | By hand |
 | `wallet.py` | No ship of ours goes broke: a ship whose wallet runs low is given credits by a rich ship of its division. | By hand |
 | `watchdog.py` | Check whether the fleet is advancing across turns or stuck in loops, bottlenecks, or idle states. | By hand |
 | `whatif.py` | Deterministic first-order what-if simulator for fleet economics (analysis only). | By hand |
@@ -588,6 +591,19 @@ ok, text = gitcommit.commit_paths(repo, ["governance/rival-sedcards.md"], "gover
 game/fleet/gitcommit.py <repo> <message> <who> <path> [<path> ...]
 ```
 
+### `governor.py`
+
+Bounded profit governor for route max_ships and whitelisted operator policy knobs.
+
+Run by hand.
+
+```
+governor.py [show|run] [--data DIR] [--root DIR]
+governor.py knob list [--root DIR]
+governor.py knob get <name> [--root DIR]
+governor.py knob set <name> <value> [--root DIR]
+```
+
 ### `guard.py`
 
 Keep one pilot at the place where another route's ship of ours works, for as long as
@@ -707,6 +723,8 @@ hive.py schema [<table or view>]
 hive.py handbook [<table or view>|<subject>|<word>]
 hive.py watchdog [--hours N] [--json]
 hive.py stats <view> [--hours N] [--member <Member>]
+hive.py governor
+hive.py scoreboard [<role>]
 --root <dir>   the repository's game/ folder (default: the parent of this file's folder)
 --data <dir>   the unit's data folder (default /srv/collective/data)
 ```
@@ -1203,6 +1221,16 @@ Run by hand.
 game/fleet/salvage_net.py <pilot> [--minutes 35] [--policy game/salvage-policy.json] [--route salvage-network] [--dry-run]
 ```
 
+### `scoreboard.py`
+
+One-screen (<=50 lines) operator scoreboard for The Collective.
+
+Run by hand.
+
+```
+scoreboard.py [--role ROLE] [--data DIR] [--root DIR]
+```
+
 ### `scorecard.py`
 
 Division KPI Scorecards, <80% Completion Triggers & Stagnation Detection.
@@ -1428,6 +1456,18 @@ Run by hand.
 
 ```
 game/fleet/upgrades.py [--who all|Unity|Zero|Mercury|Apollo|Apophis|Oracle]
+```
+
+### `valuation.py`
+
+Single guarded item valuation module (`valuation.py`) for The Collective.
+
+Run by hand.
+
+```
+valuation.py [<item_id> ...] [--top N] [--json] [--data <dir>]
+import valuation; valuation.unit_values(data_dir)
+import valuation; valuation.goods_value(data_dir, {"uranium_ore": 50})
 ```
 
 ### `wallet.py`

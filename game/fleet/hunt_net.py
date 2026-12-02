@@ -685,12 +685,12 @@ def load_combat_world(data_dir, repo_root, policy, now_t=None):
         # besides it the world reads wildlife/*.json, bursar_claims.json, needs.tsv, craft-demand.json, the price
         # oracle and our buy orders, and the clock's 6 h / 2 h pirate windows: none of these needs a fresher look
         # than two minutes, and at 25 s one thread reloaded it without pause (a reload took 16-30 s in the worker).
-        return _wc.cached(ck, 120.0, lambda: _load_combat_world_uncached(data_dir, repo_root, policy, time.time()),
+        return _wc.cached(ck, 120.0, lambda: _load_combat_world_uncached(data_dir, repo_root, policy, time.time(), cache_val=True),
                           stale_s=_wc.STALE_S, family=ck[:3] + ck[4:])
-    return _load_combat_world_uncached(data_dir, repo_root, policy, float(now_t))
+    return _load_combat_world_uncached(data_dir, repo_root, policy, float(now_t), cache_val=False)
 
 
-def _load_combat_world_uncached(data_dir, repo_root, policy, now_t):
+def _load_combat_world_uncached(data_dir, repo_root, policy, now_t, cache_val=False):
     db_path = Path(data_dir) / "store" / "read.db"
     adj, systems, stations_by_sys = {}, {}, {}
     herds = []
@@ -869,14 +869,26 @@ def _load_combat_world_uncached(data_dir, repo_root, policy, now_t):
         except (OSError, ValueError):
             pass
 
-    # 100% EMPIRICAL, LIQUIDITY-WEIGHTED & ANTI-FLOOD wildlife loot valuation (Suggi directive):
-    # - Discounts thin 1-3 unit bids so hunters NEVER mass-farm for 1-2 buyers!
-    # - Applies saturation decay against live fleet holdings + faction_storage so hunters auto-rotate when flooded!
-    # - Incorporates live high-payout delivery contracts (e.g. HEXC 100k cr for 20x lumen_oil = 5,000 cr/u!).
+    # Guarded wildlife loot valuation via valuation.unit_values (market_guard.py):
+    # - Uses guarded realizable unit values (best external bid capped at fair x 0.9; unanchored x 0.5; no-bid = 0).
+    # - Applies held-stock saturation decay against external bid depth so hunters rotate when flooded.
+    # - Counts delivery missions only as a capped bonus (<= guarded fair x 1.5 per unit, only for unfilled mission units),
+    #   never as the market price. Drops the 25 cr fallback when nothing is valued.
     live_drop_val = {}
+    mission_bonus = {}
     _drop_held = {}
+    _val_map = {}
+    try:
+        _fleet_dir_h = str(Path(__file__).resolve().parent)
+        if _fleet_dir_h not in sys.path:
+            sys.path.insert(0, _fleet_dir_h)
+        import valuation as _val_h
+        _val_map = _val_h.unit_values(data_dir, now_t=(None if cache_val else now_t))
+    except Exception:
+        _val_map = {}
     _db_h = Path(data_dir) / "store" / "read.db"
     if _db_h.is_file():
+        _ch = None
         try:
             import worldcache as _wc_h
             _ch = _wc_h.ro_db(_db_h, timeout=3.0)
@@ -889,72 +901,62 @@ def _load_combat_world_uncached(data_dir, repo_root, policy, now_t):
                 for _iid, _u in _ch.execute("SELECT item, SUM(units) FROM faction_storage GROUP BY item"):
                     if _iid and _u:
                         _drop_held[str(_iid)] = _drop_held.get(str(_iid), 0) + int(_u)
-            if "books" in _htbls:
-                _bcols = {r[1] for r in _ch.execute("PRAGMA table_info(books)").fetchall()}
-                _bc = "base" if "base" in _bcols else ("station" if "station" in _bcols else "''")
-                _hcut = time.time() - 6.0 * 3600.0
-                _h_cltv_q, _h_fair, _mg_h = {}, {}, None
-                try:
-                    import market_guard as _mg_h
-                    _h_cltv_q = _mg_h.load_cltv_buy_qty(data_dir, now_t=now_t)
-                    _h_fair = _mg_h.read_price_oracle(data_dir, now_t=now_t)
-                except Exception:
-                    _mg_h = None
-                _q = "SELECT %s, item, bid, bid_qty FROM books WHERE bid >= 15 AND bid_qty > 0 AND t >= ?" % _bc
-                _h_agg = {}
-                for _hb, _hi, _hp, _hq in _ch.execute(_q, (_hcut,)):
-                    _bs, _is = str(_hb or ""), str(_hi or "")
-                    _qi, _pf = int(_hq or 0), float(_hp or 0.0)
-                    if _h_cltv_q and _bs:
-                        _qi = max(0, _qi - int(_h_cltv_q.get((_bs, _is), 0)))
-                    if not _is or _qi <= 0 or _pf <= 0.0:
-                        continue
-                    if _mg_h is not None and _h_fair:
-                        _pf = _mg_h.guarded_bid_price(_is, _pf, _h_fair, max_mult=1.50)
-                    _r = _h_agg.get(_is)
-                    if _r is None:
-                        _h_agg[_is] = [_pf * _qi, _qi, {_bs}]
-                    else:
-                        _r[0] += _pf * _qi
-                        _r[1] += _qi
-                        _r[2].add(_bs)
-                for _iid, (_wsum, _tq, _bset) in _h_agg.items():
-                    if _tq <= 0:
-                        continue
-                    _stc = max(1, len(_bset))
-                    _vwap = float(_wsum) / float(_tq)
-                    # Strictly REAL EXTERNAL top-of-book bid_qty liquidity & anti-flood saturation!
-                    _bw_m = 1.35 if (_vwap * float(_tq)) >= 500000.0 else (1.15 if _stc >= 3 else (1.0 if _stc >= 2 else 0.80))
-                    _liq = min(1.0, float(_tq) / 30.0) * _bw_m
-                    _abs = max(40.0, float(_tq) * 0.85)
-                    _h_u = float(_drop_held.get(_iid, 0))
-                    _sat = 0.05 if _h_u >= _abs else max(0.15, 1.0 - (_h_u / _abs) * 0.75)
-                    live_drop_val[_iid] = max(live_drop_val.get(_iid, 0.0), _vwap * _liq * _sat)
-            # Live delivery contracts (guaranteed repeatable buyer demand like HEXC 100k lumen_oil / 61k ember_gland!)
+            for _iid, _vrec in _val_map.items():
+                _u_val = float(_vrec.get("unit") or 0.0)
+                _depth = int(_vrec.get("depth") or 0)
+                if _u_val <= 0.0 or _depth <= 0:
+                    continue
+                _abs = max(40.0, float(_depth) * 0.85)
+                _h_u = float(_drop_held.get(_iid, 0))
+                _sat = 0.05 if _h_u >= _abs else max(0.15, 1.0 - (_h_u / _abs) * 0.75)
+                live_drop_val[_iid] = _u_val * _sat
+            # Delivery missions: capped bonus (<= guarded fair x 1.5 per unit, only for unfilled mission units)
             if "missions" in _htbls:
+                _kills_run = max(1.0, float(((policy or {}).get("solo") or {}).get("kills_per_run") or 6))
+                _m_demand = {}
                 for _rew, _obj in _ch.execute("SELECT reward, objectives FROM missions WHERE kind='delivery' AND reward >= 5000 AND objectives IS NOT NULL"):
                     _m = re.search(r"Deliver\s+(\d+)\s*(?:x|\u00d7|\*)?\s+([A-Za-z0-9 _-]+?)(?:\s+to\s+|$)", str(_obj or ""), re.I)
                     if _m and int(_m.group(1) or 0) > 0:
-                        _u_p = float(_rew) / float(int(_m.group(1)))
+                        _mq = int(_m.group(1))
+                        _u_p = float(_rew) / float(_mq)
                         _slug = re.sub(r"[^a-z0-9]+", "_", _m.group(2).strip().lower()).strip("_")
                         if _slug:
-                            _h_u = float(_drop_held.get(_slug, 0))
-                            _csat = max(0.15, 1.0 - min(0.85, _h_u / 200.0))
-                            live_drop_val[_slug] = max(live_drop_val.get(_slug, 0.0), _u_p * _csat)
-            _ch.close()
+                            _prev_m = _m_demand.get(_slug)
+                            if _prev_m is None:
+                                _m_demand[_slug] = [_mq, _u_p]
+                            else:
+                                _prev_m[0] += _mq
+                                _prev_m[1] = max(_prev_m[1], _u_p)
+                for _slug, (_tot_mq, _best_up) in _m_demand.items():
+                    _fair = float((_val_map.get(_slug) or {}).get("fair") or 0.0)
+                    if _fair <= 0.0:
+                        continue
+                    _rem_need = max(0, int(_tot_mq) - int(_drop_held.get(_slug, 0)))
+                    if _rem_need <= 0:
+                        continue
+                    _base_u = live_drop_val.get(_slug, 0.0)
+                    _capped_u = min(_best_up, _fair * 1.5)
+                    _extra_u = max(0.0, _capped_u - _base_u)
+                    if _extra_u > 0.0:
+                        _frac = min(1.0, float(_rem_need) / _kills_run)
+                        mission_bonus[_slug] = _extra_u * _frac
         except sqlite3.Error:
             pass
+        finally:
+            if _ch is not None:
+                _ch.close()
     cd = read_json(Path(repo_root) / "game" / "craft-demand.json", {})
     craft_loot_species = {str(x).lower() for x in (cd.get("priority_loot_species") or [])} if isinstance(cd, dict) and cd.get("enabled", True) else set()
     for sp, hull in species_hull.items():
         drops = SPECIES_NEED_DROPS.get(sp) or ()
-        emp_v = sum(live_drop_val.get(d, 0.0) for d in drops)
-        if emp_v <= 0.0:
-            emp_v = 25.0
-        if any(d in needs_items for d in drops):
-            emp_v *= 2.5
-        elif sp.lower() in craft_loot_species:
-            emp_v *= 1.35
+        base_v = sum(live_drop_val.get(d, 0.0) for d in drops)
+        bonus_v = sum(mission_bonus.get(d, 0.0) for d in drops)
+        if base_v > 0.0 and any(d in needs_items for d in drops):
+            emp_v = max(base_v * 2.5, base_v + bonus_v)
+        elif base_v > 0.0 and sp.lower() in craft_loot_species:
+            emp_v = max(base_v * 1.35, base_v + bonus_v)
+        else:
+            emp_v = base_v + bonus_v
         species_loot_val[sp] = round(emp_v, 1)
     owned_bases = []
     cltv_members = set()

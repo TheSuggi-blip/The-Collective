@@ -89,6 +89,8 @@ WHAT: reads the unit's data folder (fleet/, routes/runs.jsonl, market/, scouting
         chain                 the value chain: the eight stages in order (fed, working, output taken away), the rate-limiting stage last (chain.py)
         stats <view>          the fleet's statistics the store computes by itself (stats.py; definitions: game/metrics.md):
                               kpi, contribution, classes, time, supply, gather, xp, upgrades, alerts, refill, status
+        governor              bounded profit governor dry-run plan for route max_ships (governor.py show)
+        scoreboard [<role>]   one-screen operator scoreboard (<=50 lines; same text as the MCP scoreboard tool)
 RULES:
   - It reads only: it moves no ship and writes no file.
   - Every figure names what it rests on; what no reading holds is printed as `not measured`, never filled in.
@@ -131,6 +133,8 @@ USAGE:
   hive.py handbook [<table or view>|<subject>|<word>]
   hive.py watchdog [--hours N] [--json]
   hive.py stats <view> [--hours N] [--member <Member>]
+  hive.py governor
+  hive.py scoreboard [<role>]
   --root <dir>   the repository's game/ folder (default: the parent of this file's folder)
   --data <dir>   the unit's data folder (default /srv/collective/data)
 
@@ -1739,7 +1743,7 @@ def main():
     value = lambda name, default: args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
     here = Path(__file__).resolve().parent
     root, data = value("--root", str(here.parent)), value("--data", division.DATA)
-    words = [a for n, a in enumerate(args) if not a.startswith("--") and (n == 0 or args[n - 1] not in ("--root", "--data", "--group", "--kind", "--zone", "--hours", "--item", "--top", "--limit"))]
+    words = [a for n, a in enumerate(args) if not a.startswith("--") and (n == 0 or args[n - 1] not in ("--root", "--data", "--group", "--kind", "--zone", "--hours", "--item", "--top", "--limit", "--role"))]
     if words[:1] == ["help"] or any(a in ("-h", "--help") for a in args):
         print(__doc__)                             # help that was asked for is an answer, not a failure (exit 0)
         return 0
@@ -1860,6 +1864,13 @@ def main():
         return show_sql(data, now, " ".join(rest), value("--limit", str(SQL_ROWS)))
     if verb == "schema":
         return show_schema(data, now, rest[0] if rest else "")
+    if verb == "governor":                         # bounded profit governor dry-run plan (governor.py; hive.py only reads)
+        import governor
+        return governor.main(["show", "--root", root, "--data", data])
+    if verb == "scoreboard":                       # one-screen operator scoreboard (scoreboard.py, same text as MCP tool)
+        import scoreboard
+        role = value("--role", rest[0] if rest else "")
+        return scoreboard.main(["--root", root, "--data", data] + (["--role", role] if role else []))
     sys.exit(__doc__)
 
 

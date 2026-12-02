@@ -209,6 +209,10 @@ class HuntNetWorldFromStoreTests(unittest.TestCase):
             weps = {"pulse_laser_iii": {"dps": 24.0, "reach": 4, "damage": 24.0}}
             spow = hunt_net.compute_ship_power(ship, weps, {})
             cands = hunt_net.score_solo_herds(ship, spow, world, dict(hunt_net.DEFAULT_POLICY), {}, {})
+            self.assertEqual(cands, [])                     # no guarded bid for its drops: worth nothing, not hunted
+            for sp in list(world["species_loot_val"]):
+                world["species_loot_val"][sp] = 500.0       # priced through the guard: hunted again
+            cands = hunt_net.score_solo_herds(ship, spow, world, dict(hunt_net.DEFAULT_POLICY), {}, {})
             self.assertEqual([c["key"] for c in cands], ["sys_a:poi_soft"])
             self.assertEqual(cands[0]["sell_at"], "sys_a:st_a:base_a")
 

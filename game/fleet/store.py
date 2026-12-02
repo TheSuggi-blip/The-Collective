@@ -3,7 +3,7 @@
 
 WHAT: the service `store` runs it. Every minute it reads the new whole lines of the records of the
       unit's data folder and writes them into <data>/store/live.db:
-        routes/runs.jsonl       -> runs      one row a run           sums: route_hour  (runs, minutes, credits)
+        routes/runs.jsonl       -> runs      one row a run           sums: route_hour  (runs, minutes, credits, goods_value)
         market/history.jsonl    -> moves     one row a price move    sums: market_hour (lowest and highest bid, ask)
         wildlife/history.jsonl  -> readings  one row a field or herd sums: reading_day (first and last count)
         observations/<division>.jsonl -> observations  one row an observation a member wrote with observe.py (six
@@ -144,6 +144,7 @@ import playbook_anchor
 import comms_guard as commshield                          # noqa: E402  the needs register: the reader of game/needs.tsv, need_status
 import stats                                      # noqa: E402  the fleet's statistics: their tables and the figures computed in the pass
 import retention                                  # noqa: E402  r22: how long the tables once kept for good stay (RETAIN_ENABLED, off)
+import valuation                                  # noqa: E402  guarded item valuation for run goods_value
 
 EVERY = 60                     # seconds between two passes
 KEEP_DAYS = 7                  # days of raw rows kept; the sums stay as retention.py says (for good while it is off)
@@ -170,7 +171,7 @@ CREATE TABLE IF NOT EXISTS readings (system TEXT NOT NULL, poi TEXT NOT NULL, wh
 CREATE INDEX IF NOT EXISTS readings_place ON readings (system, poi, kind, t);
 CREATE INDEX IF NOT EXISTS readings_t ON readings (t);
 CREATE TABLE IF NOT EXISTS route_hour (route TEXT NOT NULL, hour INTEGER NOT NULL, runs INTEGER, minutes REAL,
-  read_minutes REAL, credits REAL, one_time REAL, PRIMARY KEY (route, hour));
+  read_minutes REAL, credits REAL, one_time REAL, goods_value REAL, PRIMARY KEY (route, hour));
 CREATE TABLE IF NOT EXISTS market_hour (base TEXT NOT NULL, item TEXT NOT NULL, hour INTEGER NOT NULL,
   bid_lo REAL, bid_hi REAL, ask_lo REAL, ask_hi REAL, moves INTEGER, PRIMARY KEY (base, item, hour));
 CREATE TABLE IF NOT EXISTS reading_day (system TEXT NOT NULL, poi TEXT NOT NULL, what TEXT NOT NULL, kind TEXT,
@@ -290,7 +291,7 @@ def take_census(conn, row, sealed, line):
     return added, keys
 
 
-EARNED_RULE = "3"                 # the rule of what a run earned (routes.earned); a new mark has the raw runs kept counted again
+EARNED_RULE = "4"                 # the rule of what a run earned (routes.earned + route_hour.goods_value); a new mark recounts kept runs
 EARNED_FILES = ("routes.py", "taxes.py")    # the code of that rule: a change on disk has the kept runs counted again
 
 
@@ -310,10 +311,42 @@ LOADED_CODE = earned_code()      # the code this process runs (requests ENT-246:
                                  # still ran the old rule moved nothing for two hours)
 
 
-def recount(conn):
-    """Count every raw run kept again by the fleet's one rule (earned) and sum its hours again: after the rule changed
-    (EARNED_RULE), or when asked (`store.py recount`) after a record the rule reads was mended (the tax record, the
-    wallet guard's gifts). The runs whose credits moved.
+def run_goods(row):
+    """Extract {item_id: units} produced/stored by a run row: hunts `goods`, mines `{resource: ore}`, any row with `goods`."""
+    if not isinstance(row, dict):
+        return {}
+    out = {}
+    goods = row.get("goods")
+    if isinstance(goods, dict):
+        for item, qty in goods.items():
+            q = number(qty)
+            if item and q is not None and q > 0:
+                key = str(item)
+                out[key] = out.get(key, 0) + q
+    res = row.get("resource")
+    ore = number(row.get("ore"))
+    if isinstance(res, str) and res and ore is not None and ore > 0:
+        if res not in out:
+            out[res] = ore
+    return out
+
+
+def _data_dir_of(conn, data=None):
+    if data is not None:
+        return Path(data)
+    try:
+        for row_db in conn.execute("PRAGMA database_list"):
+            if row_db[1] == "main" and row_db[2]:
+                return Path(row_db[2]).resolve().parent.parent
+    except sqlite3.Error:
+        pass
+    return None
+
+
+def recount(conn, data=None, now_t=None):
+    """Count every raw run kept again by the fleet's one rule (earned) and sum its hours again (including guarded
+    goods_value): after the rule changed (EARNED_RULE), or when asked (`store.py recount`) after a record the rule
+    reads was mended (the tax record, the wallet guard's gifts). The runs whose credits moved (or hours backfilled).
     The rule's own records are read once for the whole count (one batch, as the dispatcher's pass and hive read them):
     outside a batch every earned() read and parsed all of routes/runs.jsonl again whenever a run had ended meanwhile.
     2026-12-02: 5 rows a second, 15 hours for the 287,000 runs kept, with live.db held and no copy published for the
@@ -321,6 +354,10 @@ def recount(conn):
     keys, moved = set(), 0
     conn.execute("BEGIN IMMEDIATE")
     try:
+        old_gv = {
+            (r, h): gv
+            for r, h, gv in conn.execute("SELECT route, hour, goods_value FROM route_hour").fetchall()
+        }
         with routefiles.taxes.batch_cache(), routefiles.batch_cache():
             for pilot, route, started, t, one_time, credits, line in conn.execute("SELECT pilot, route, started, t, one_time, credits, row FROM runs").fetchall():
                 try:
@@ -329,12 +366,20 @@ def recount(conn):
                     continue
                 if not isinstance(parsed, dict):
                     continue
+                hour = t - t % HOUR
                 new = earned(parsed) - (one_time or 0)
                 if new != credits:
                     conn.execute("UPDATE runs SET credits = ? WHERE pilot = ? AND route = ? AND started = ?", (new, pilot, route, started))
-                    keys.add((route, t - t % HOUR))
+                    keys.add((route, hour))
                     moved += 1
-        sum_routes(conn, keys)
+                elif old_gv.get((route, hour)) is None or run_goods(parsed):
+                    keys.add((route, hour))
+        sum_routes(conn, keys, data=data, now_t=now_t)
+        if moved == 0 and keys:
+            for route, hour in keys:
+                row_now = conn.execute("SELECT goods_value FROM route_hour WHERE route = ? AND hour = ?", (route, hour)).fetchone()
+                if row_now is not None and row_now[0] != old_gv.get((route, hour)):
+                    moved += 1
         conn.execute("INSERT OR REPLACE INTO meta VALUES ('earned.rule', ?)", (EARNED_RULE,))
         conn.execute("INSERT OR REPLACE INTO meta VALUES ('earned.code', ?)", (LOADED_CODE,))
         conn.execute("COMMIT")
@@ -346,13 +391,34 @@ def recount(conn):
 
 # ---- sums, recomputed from the raw rows of one hour (day)
 
-def sum_routes(conn, keys):
+def sum_routes(conn, keys, data=None, now_t=None):
+    if not keys:
+        return
+    data_dir = _data_dir_of(conn, data)
     for route, hour in keys:
-        conn.execute(
-            "INSERT OR REPLACE INTO route_hour SELECT route, ?, COUNT(*), SUM(minutes), "
+        agg = conn.execute(
+            "SELECT COUNT(*), SUM(minutes), "
             "SUM(CASE WHEN readable = 1 THEN minutes ELSE 0 END), SUM(CASE WHEN readable = 1 THEN credits ELSE 0 END), "
-            "SUM(CASE WHEN readable = 1 THEN one_time ELSE 0 END) FROM runs WHERE route = ? AND t >= ? AND t < ? GROUP BY route",
-            (hour, route, hour, hour + HOUR))
+            "SUM(CASE WHEN readable = 1 THEN one_time ELSE 0 END) FROM runs WHERE route = ? AND t >= ? AND t < ?",
+            (route, hour, hour + HOUR)).fetchone()
+        if not agg or not agg[0]:
+            continue
+        gv = 0.0
+        if data_dir is not None:
+            for (raw_line,) in conn.execute(
+                    "SELECT row FROM runs WHERE route = ? AND t >= ? AND t < ? AND readable = 1",
+                    (route, hour, hour + HOUR)):
+                try:
+                    parsed = json.loads(raw_line)
+                except (TypeError, ValueError):
+                    continue
+                goods = run_goods(parsed)
+                if goods:
+                    gv += valuation.goods_value(data_dir, goods, now_t=now_t)
+        conn.execute(
+            "INSERT OR REPLACE INTO route_hour (route, hour, runs, minutes, read_minutes, credits, one_time, goods_value) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (route, hour, agg[0], agg[1], agg[2], agg[3], agg[4], round(gv, 2)))
 
 
 def sum_market(conn, keys):
@@ -525,13 +591,17 @@ def window(hours, column):
 
 
 # What a route earns NOW is a question of the window: a bid that left three hours ago still stands in a day's sum. One row
-# per route that ever flew: its steady credits per ship-hour over the last 4, 12 and 24 hours and over all hours kept, the
-# runs behind each, and the hours since it last flew (a figure nobody refreshed is old, not bad).
+# per route that ever flew: its steady credits per ship-hour (cph_*) over the last 4, 12 and 24 hours and over all hours kept,
+# its total value per ship-hour (vph_4h, vph_12h, vph_24h = cash plus guarded goods_value), the runs behind each, and the
+# hours since it last flew (a figure nobody refreshed is old, not bad).
 EARNINGS = ("CREATE VIEW IF NOT EXISTS route_earnings AS SELECT r.route AS route, x.kind AS kind, x.grp AS grp, "
             "datetime(MAX(r.hour), 'unixepoch') AS last_hour, CAST((strftime('%s', 'now') - MAX(r.hour)) / 3600 AS INTEGER) AS hours_since, "
             + ", ".join("COALESCE(%s, 0) AS runs_%s, ROUND(60.0 * %s / NULLIF(%s, 0)) AS cph_%s" % (window(h, "runs"), name, window(h, "credits"), window(h, "read_minutes"), name)
                         for h, name in ((4, "4h"), (12, "12h"), (24, "24h"), (0, "all")))
-            + ", ROUND(SUM(r.one_time)) AS paid_once FROM route_hour r LEFT JOIN routes x ON x.id = r.route GROUP BY r.route;\n")
+            + ", ROUND(SUM(r.one_time)) AS paid_once, "
+            + ", ".join("ROUND(60.0 * (%s + COALESCE(%s, 0)) / NULLIF(%s, 0)) AS vph_%s" % (window(h, "credits"), window(h, "goods_value"), window(h, "read_minutes"), name)
+                        for h, name in ((4, "4h"), (12, "12h"), (24, "24h")))
+            + " FROM route_hour r LEFT JOIN routes x ON x.id = r.route GROUP BY r.route;\n")
 EXTRA_VIEWS = (
     "CREATE VIEW IF NOT EXISTS outpost_candidates AS "
     "SELECT y.id AS system, y.name AS name, y.jumps AS jumps, "
@@ -1841,6 +1911,13 @@ def folder_of(data):
     return Path(data) / "store"
 
 
+def migrate_history(conn):
+    """Apply additive schema migrations for existing live databases."""
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(route_hour)")}
+    if cols and "goods_value" not in cols:
+        conn.execute("ALTER TABLE route_hour ADD COLUMN goods_value REAL")
+
+
 def open_live(data):
     """The writer's connection to live.db (WAL), with the tables made."""
     folder = folder_of(data)
@@ -1849,6 +1926,7 @@ def open_live(data):
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.executescript(SCHEMA)
+    migrate_history(conn)
     setup_snapshot(conn)
     return conn
 
@@ -1876,7 +1954,7 @@ def new_lines(path, offset, head):
     return whole, start + len(whole), now, cut
 
 
-def take_record(conn, data, name, table, take, add_up, step):
+def take_record(conn, data, name, table, take, add_up, step, now_t=None):
     """Read one record's new lines and write rows, sums and cursor in one transaction: {added, bad, old, cut}."""
     out = {"added": 0, "bad": 0, "old": 0, "cut": False, "moved": False}
     path = Path(data) / name
@@ -1909,7 +1987,10 @@ def take_record(conn, data, name, table, take, add_up, step):
                 continue
             out["added"] += got[0]
             touched |= got[1]
-        add_up(conn, touched)
+        if add_up is sum_routes:
+            add_up(conn, touched, data=data, now_t=now_t)
+        else:
+            add_up(conn, touched)
         conn.execute("INSERT OR REPLACE INTO cursor VALUES (?,?,?)", (name, end, now))
         conn.execute("COMMIT")
     except BaseException:
@@ -1977,6 +2058,7 @@ def one_pass(data, now=None, keep_days=KEEP_DAYS, root=None):
     """Read every record, load the snapshot tables whose files changed, prune, publish the copy when due, write the day's
     backup: what was done."""
     begun = time.time()
+    val_now = None if now is None else float(now)
     now = begun if now is None else now
     out = {"records": {}, "snapshot": {"loaded": Counter(), "rows": 0, "problems": [], "gone": 0, "flies": 0}, "pruned": 0, "published": False, "backup": None,
            "recounted": 0, "sampled": 0}
@@ -1984,14 +2066,14 @@ def one_pass(data, now=None, keep_days=KEEP_DAYS, root=None):
     try:
         for name, table, take, add_up, step in RECORDS:
             try:
-                out["records"][name] = take_record(conn, data, name, table, take, add_up, step)
+                out["records"][name] = take_record(conn, data, name, table, take, add_up, step, now_t=val_now)
             except (OSError, sqlite3.Error) as error:  # one record that fails never holds up the others
                 out["records"][name] = {"added": 0, "bad": 0, "old": 0, "cut": False, "moved": False,
                                         "error": "%s: %s" % (type(error).__name__, error)}
         asked = folder_of(data) / "recount"                # `store.py recount` asks; a new rule asks by itself
         if asked.exists() or meta(conn, "earned.rule", "") != EARNED_RULE or (LOADED_CODE and meta(conn, "earned.code", "") != LOADED_CODE):
             try:
-                out["recounted"] = recount(conn)
+                out["recounted"] = recount(conn, data=data, now_t=val_now)
                 if asked.exists():
                     asked.unlink()
             except (OSError, sqlite3.Error) as error:      # the old sums stand; the next pass tries again
@@ -2187,7 +2269,7 @@ DESCRIPTIONS = {
     "runs": "history: one row per run of a route (pilot, route, start, minutes, steady credits, paid once, read a wallet), the raw rows of --keep-days days",
     "moves": "history: one row per change of an item's best bid or ask at a station (market/history.jsonl), the raw rows of --keep-days days",
     "readings": "history: one row per census count of a field (units left) or a herd (animals) at a place, the raw rows of --keep-days days",
-    "route_hour": "history: per route and UTC hour the runs, minutes, read minutes, steady credits and paid once; kept %s" % retention.short("route_hour"),
+    "route_hour": "history: per route and UTC hour the runs, minutes, read minutes, steady credits, paid once and guarded goods_value; kept %s" % retention.short("route_hour"),
     "market_hour": "history: per station, item and UTC hour the lowest and highest best bid and best ask; kept %s" % retention.short("market_hour"),
     "reading_day": "history: per place, field or herd and UTC day the first and the last count; kept %s" % retention.short("reading_day"),
     "observations": "history: one row per observation a member wrote with observe.py (observations/<division>.jsonl): division, member, kind, "
@@ -2257,8 +2339,9 @@ DESCRIPTIONS = {
     "fuel_sinks": "view: trailing 24-hour runs, ship-hours and net credits grouped into productive work vs jump_loops, census and handovers",
     "division_pnl_24h": "view: trailing 24h and 6h division cashflow per hour (steady, once, total Net Purse/h, and fuel) from stats_money_hour",
     "contract_candidates": "view: open priority needs with missing items where Station Bursars or Notice Board contracts can source bottlenecks",
-    "route_earnings": "view: what each route earned per ship-hour (steady credits) over the last 4, 12 and 24 hours and over all hours kept, the runs behind each "
-                      "figure, and the hours since it last flew: ask here what a route earns now; an empty cph_4h means it did not fly, not that it does not pay",
+    "route_earnings": "view: what each route earned per ship-hour over the last 4, 12 and 24 hours and over all hours kept: cph_* is steady cash credits per ship-hour, "
+                      "vph_4h/vph_12h/vph_24h is total value per ship-hour = 60 * (credits + goods_value) / read_minutes (cash plus guarded value of stored/deposited goods), "
+                      "with the runs behind each figure and the hours since it last flew; an empty cph_4h/vph_4h means it did not fly, not that it does not pay",
     "fair_prices": "now: manipulation-proof market_guard oracle per item (Cash-Weighted Median, LULD TWAP, net-external hub count, external bid depth, total cash, and spoof_risk from fleet/price_oracle.json)",
     "clean_books": "view: live Exchange order books joined with fair_prices, flagging spoof bids (is_spoof_bid=1) and exposing guarded_bid capped at 1.5x fair_price",
     "wing_kpis": "now: 17-wing KPI scorecards across 1h, 6h and 24h windows (utilization, fuel/h, ROF, health_pct, status, and per-wing KPI breakdown from fleet/kpi_snapshot.json)",
@@ -2488,12 +2571,12 @@ EXAMPLES = {                   # three questions per table and view, as SQL (hiv
     "fleet_positions": (("Where are our ships, by system and division", "SELECT * FROM fleet_positions ORDER BY ships DESC"),
                         ("Our ships away from home", "SELECT system, name, empire, jumps, ships FROM fleet_positions WHERE jumps > 0 ORDER BY jumps DESC"),
                         ("Systems where ships lie docked", "SELECT system, docked, flying FROM fleet_positions WHERE docked > 0")),
-    "route_earnings": (("What every route earned per ship-hour in the last 4 hours, best first",
-                        "SELECT route, kind, runs_4h, cph_4h, cph_24h FROM route_earnings WHERE runs_4h > 0 ORDER BY cph_4h DESC"),
+    "route_earnings": (("What every route produced per ship-hour (cash and total value with goods) in the last 4 hours, best first",
+                        "SELECT route, kind, runs_4h, cph_4h, vph_4h, cph_24h, vph_24h FROM route_earnings WHERE runs_4h > 0 ORDER BY vph_4h DESC"),
                        ("Routes that have not flown for 12 hours or more: their figure is old, a test tells what they pay now",
                         "SELECT route, kind, hours_since, runs_all, cph_all FROM route_earnings WHERE hours_since >= 12 ORDER BY hours_since"),
                        ("Routes that pay less now than over the day (a bid or a field that is running out)",
-                        "SELECT route, cph_4h, cph_24h, runs_4h FROM route_earnings WHERE runs_4h >= 2 AND cph_4h < cph_24h ORDER BY cph_4h - cph_24h")),
+                        "SELECT route, cph_4h, vph_4h, cph_24h, vph_24h, runs_4h FROM route_earnings WHERE runs_4h >= 2 AND cph_4h < cph_24h ORDER BY cph_4h - cph_24h")),
     "public_battles": (("Recent battles with ships destroyed", "SELECT system, category, status, destroyed, lost, tags FROM public_battles ORDER BY tick DESC LIMIT 15"),
                        ("Battles by category", "SELECT category, COUNT(*), SUM(destroyed) FROM public_battles GROUP BY category ORDER BY 2 DESC"),
                        ("Recent PvP or NPC battles near us", "SELECT b.system, y.jumps, b.category, b.tags, b.lost FROM public_battles b LEFT JOIN systems y ON y.id = b.system WHERE b.category != 'pirate' ORDER BY y.jumps")),

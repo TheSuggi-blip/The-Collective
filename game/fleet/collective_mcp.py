@@ -311,6 +311,21 @@ def liquidate_plan(a):
     return [("game/fleet/ops_xray.py", argv)]
 
 
+def knob_plan(a):
+    action = str(a.get("action") or "list")
+    if action == "list":
+        return [("game/fleet/governor.py", ["knob", "list"])]
+    if action == "get":
+        need(a, "name")
+        return [("game/fleet/governor.py", ["knob", "get", "--name", str(a["name"])])]
+    if action == "set":
+        need(a, "name")
+        if a.get("value") is None or a.get("value") == "":
+            raise ValueError("this needs: value")
+        return [("game/fleet/governor.py", ["knob", "set", "--name", str(a["name"]), "--value=" + str(a["value"])])]
+    raise ValueError("action is one of: list, get, set")
+
+
 TOOLS = {
     "fleet": {
         "text": "The fleet in figures. view=money: credits, Net Purse/h (steady + paid once), matched Recurring Cash/h, and transfer-priced IAS2 Accrual Value-Add/h over 1, 6 and 24 hours, per division. "
@@ -662,6 +677,20 @@ TOOLS = {
                 "what exists now.",
         "args": {"verb": arg(S, "the verb, or help"), "args": arg(A, "its arguments", items=S)}, "required": ["verb"],
         "plan": lambda a: [("game/fleet/hive.py", (["--help"] if a["verb"] == "help" else [a["verb"]] + [str(x) for x in a.get("args") or []]))]},
+    "scoreboard": {
+        "text": "One-screen operator scoreboard (<=50 lines): last 6 whole UTC hours of Fleet money and wallets + treasury now, "
+                "per-role ship activity (at job / travelling / idle / docked) and ship-weighted vph_12h (fallback cph_12h), "
+                "5 best and 5 worst routes, last 10 governor decisions and mode, current knob values, and up to 5 red flags.",
+        "args": {"role": arg(S, "optional role filter (miner, trader, hauler, drone, scout, sentinel, command)")},
+        "plan": lambda a: [("game/fleet/scoreboard.py", flag(a, "role"))]},
+    "knob": {
+        "text": "Read or change one whitelisted bounded policy setting and commit the JSON file as Trinity. "
+                "action=list: all whitelisted knobs with bounds and current values (route max_ships stays with fill action=lift). "
+                "action=get: current value of name. action=set: validate bounds, update JSON keeping other keys, and git commit.",
+        "args": {"action": arg(S, "list (default), get or set", ("list", "get", "set")),
+                 "name": arg(S, "for get and set: whitelisted knob name, e.g. governor.mode, upgrades.t1_floor"),
+                 "value": arg(S, "for set: new value within bounds (e.g. 'on', 'dry-run', '10', '-500')")},
+        "plan": knob_plan},
 }
 
 __import__("guidebook").mcp_view(TOOLS, arg)      # the tool docs gains view=guide: a guidebook by chapter and entry (guidebook.py)
@@ -679,7 +708,7 @@ TOOLS["docs"]["plan"] = (lambda plan: lambda a: [("game/fleet/hive.py", ["handbo
                          if a.get("view") == "handbook" else plan(a))(TOOLS["docs"]["plan"])
 
 WRITES = ("fill", "plan", "command", "goal", "hold", "stop", "fund", "errand", "dismantle")  # every other tool only reads
-WRITES += ("needs", "station_build", "liquidate")                              # needs.py writes the member's own division's needs (action add, set, done, drop)
+WRITES += ("needs", "station_build", "liquidate", "knob")                              # needs.py writes the member's own division's needs (action add, set, done, drop)
 
 
 def schema(name):

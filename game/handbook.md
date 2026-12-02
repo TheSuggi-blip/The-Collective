@@ -22,7 +22,7 @@ Read it in parts: `hive.py handbook [<topic>]` (MCP: the tool docs, view=handboo
 contents and how the data flows; a table's name, a subject or a word gives its sections. The store holds every file
 as kind `handbook` of the table docs, one row a section, every version in doc_versions.
 
-The store: 77 tables and 15 views (56 snapshot, 9 history, 9 statistics, 3 bookkeeping); the MCP tool `collective`: 36 tools.
+The store: 77 tables and 15 views (56 snapshot, 9 history, 9 statistics, 3 bookkeeping); the MCP tool `collective`: 38 tools.
 Kinds: snapshot = what a file says now (replaced when the file changes; it also carries `src`, the file its row came
 from; dropped and loaded again when its definition changes); history = rows kept over time (raw rows for days, sums
 as each table's Kept line says); statistics = computed by stats.py when due; view = a query over tables, computed when
@@ -291,3 +291,10 @@ per question, from the tools' own texts (collective_mcp.TOOLS) and hive.py's usa
 | Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code... | oracle view=scenario | whatif.py scenario --window 6h |
 | Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code... | oracle view=strategy | strategist.py --window 6h --n 8 --samples 1 |
 | Analysis-only strategy lab (changes nothing): view=digest worded fleet economics computed in code... | oracle view=usage | oracle.py usage |
+| One-screen operator scoreboard (<=50 lines): last 6 whole UTC hours of Fleet money and wallets +... | scoreboard | scoreboard.py |
+| One-screen operator scoreboard (<=50 lines): last 6 whole UTC hours of Fleet money and wallets +... | scoreboard role=<role> | scoreboard.py --role <role> |
+| all whitelisted knobs with bounds and current values (route max_ships stays with fill action=lift). | knob action=list | governor.py knob list |
+| current value of name. | knob action=get name=<name> | governor.py knob get --name <name> |
+| validate bounds, update JSON keeping other keys, and git commit. | knob action=set name=<name> value=<value> | governor.py knob set --name <name> --value=<value> |
+| bounded profit governor dry-run plan for route max_ships (governor.py show) | hive verb=governor | hive.py governor |
+| one-screen operator scoreboard (<=50 lines; same text as the MCP scoreboard tool) | hive verb=scoreboard | hive.py scoreboard [<role>] |

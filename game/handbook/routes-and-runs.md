@@ -42,10 +42,10 @@ history: one row per run of a route (pilot, route, start, minutes, steady credit
 
 ## route_hour
 
-history: per route and UTC hour the runs, minutes, read minutes, steady credits and paid once; kept 90 days (retention.py)
+history: per route and UTC hour the runs, minutes, read minutes, steady credits, paid once and guarded goods_value; kept 90 days (retention.py)
 
 - Kind: history
-- Columns: route, hour, runs, minutes, read_minutes, credits, one_time; one row per route, hour
+- Columns: route, hour, runs, minutes, read_minutes, credits, one_time, goods_value; one row per route, hour
 - Kept: 90 days by `hour`, then deleted (retention.py RETAIN; hourly, at most 5000 rows a table and pass)
 - Refreshed: the store's pass (every 60 s): summed again for the hours that got new rows of runs
 - Credits per ship-hour per route over the last 24 hours: `SELECT route, SUM(runs) AS runs, ROUND(60.0 * SUM(credits) / SUM(read_minutes)) AS per_ship_hour FROM route_hour WHERE hour >= strftime('%s', 'now') - 86400 GROUP BY route HAVING SUM(read_minutes) > 0 ORDER BY per_ship_hour DESC`
@@ -54,15 +54,15 @@ history: per route and UTC hour the runs, minutes, read minutes, steady credits 
 
 ## route_earnings
 
-view: what each route earned per ship-hour (steady credits) over the last 4, 12 and 24 hours and over all hours kept, the runs behind each figure, and the hours since it last flew: ask here what a route earns now; an empty cph_4h means it did not fly, not that it does not pay
+view: what each route earned per ship-hour over the last 4, 12 and 24 hours and over all hours kept: cph_* is steady cash credits per ship-hour, vph_4h/vph_12h/vph_24h is total value per ship-hour = 60 * (credits + goods_value) / read_minutes (cash plus guarded value of stored/deposited goods), with the runs behind each figure and the hours since it last flew; an empty cph_4h/vph_4h means it did not fly, not that it does not pay
 
 - Kind: view over route_hour, routes
-- Columns: route, kind, grp, last_hour, hours_since, runs_4h, cph_4h, runs_12h, cph_12h, runs_24h, cph_24h, runs_all, cph_all, paid_once
+- Columns: route, kind, grp, last_hour, hours_since, runs_4h, cph_4h, runs_12h, cph_12h, runs_24h, cph_24h, runs_all, cph_all, paid_once, vph_4h, vph_12h, vph_24h
 - Kept: nothing: a view stores no row
 - Refreshed: computed when asked, from its tables
-- What every route earned per ship-hour in the last 4 hours, best first: `SELECT route, kind, runs_4h, cph_4h, cph_24h FROM route_earnings WHERE runs_4h > 0 ORDER BY cph_4h DESC`
+- What every route produced per ship-hour (cash and total value with goods) in the last 4 hours, best first: `SELECT route, kind, runs_4h, cph_4h, vph_4h, cph_24h, vph_24h FROM route_earnings WHERE runs_4h > 0 ORDER BY vph_4h DESC`
 - Routes that have not flown for 12 hours or more: their figure is old, a test tells what they pay now: `SELECT route, kind, hours_since, runs_all, cph_all FROM route_earnings WHERE hours_since >= 12 ORDER BY hours_since`
-- Routes that pay less now than over the day (a bid or a field that is running out): `SELECT route, cph_4h, cph_24h, runs_4h FROM route_earnings WHERE runs_4h >= 2 AND cph_4h < cph_24h ORDER BY cph_4h - cph_24h`
+- Routes that pay less now than over the day (a bid or a field that is running out): `SELECT route, cph_4h, vph_4h, cph_24h, vph_24h, runs_4h FROM route_earnings WHERE runs_4h >= 2 AND cph_4h < cph_24h ORDER BY cph_4h - cph_24h`
 
 ## fuel_sinks
 
