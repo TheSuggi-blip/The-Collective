@@ -15,7 +15,7 @@ updated: 2026-12-02
 # Hive Swarm [HIVE]
 
 A player faction with 3 base(s) in 3 system(s); the nearest to Nexus Prime is 5 jump(s) away, in Antares (`antares`).
-Pilots of it in our space in the last 24 hours: 17.
+Pilots of it in our space in the last 24 hours: 11.
 
 ## Identity
 
@@ -42,23 +42,17 @@ Pilots carrying this tag whose last known system is one of ours (public event st
 
 | Pilot | System | Player ships destroyed | Ship when one of ours met it |
 |---|---|---|---|
-| 16d6873a069d1726d6bccaf5 | Hamal (`hamal`) | 0 | threshold |
-| 2d6ffeda232aa324424edb53 | Nexus Prime (`nexus_prime`) | 0 | runner |
-| 6a73495396afc7768a08118f | Node Gamma (`node_gamma`) | 0 | workhorse |
-| 9bc4e44926a5814a4dd091df | Acubens (`acubens`) | 0 | workhorse |
+| 06e20fd51ea77ffedbf1db5b | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 10c1432ce43efedb9c7f9632 | Node Beta (`node_beta`) | 0 | runner |
+| 323b4ce2bdad4743015d68fa | Node Gamma (`node_gamma`) | 0 | workhorse |
+| 820203467a484fae8d55d5f7 | The Experiment (`the_experiment`) | 0 | runner |
+| 87a68f745d07d08857891c39 | Acubens (`acubens`) | 0 | workhorse |
 | 9c9765b4fac99eca9d3593cb | Node Beta (`node_beta`) | 0 | runner |
-| a2018b529e00cded2f4e12a2 | Node Gamma (`node_gamma`) | 0 | workhorse |
-| a278e28e139d2e06c6c4d62a | Node Gamma (`node_gamma`) | 0 | workhorse |
-| a2b005c64a75e5188f89b67b | Pherkad (`pherkad`) | 0 | runner |
-| a8fcd0ebc05b0bd200499319 | Hamal (`hamal`) | 0 | workhorse |
 | ad924182dd561ce09c234b2d | Node Beta (`node_beta`) | 0 | congregation |
 | bdffe3631418806927380870 | Node Beta (`node_beta`) | 0 | congregation |
-| ddac9c7dba6b0465e059d88b | The Experiment (`the_experiment`) | 0 | deep_survey |
-| ec43cfe9e4293184f10e08ca | Nexus Prime (`nexus_prime`) | 0 | runner |
-| ee2065c41afe1e70586eafb9 | Nexus Prime (`nexus_prime`) | 0 | threshold |
-| fb21ffeebed33a1f8ac75cdf | Nexus Prime (`nexus_prime`) | 0 | runner |
-| ff3ec9628d6430a3fc66d12e | Node Gamma (`node_gamma`) | 0 | workhorse |
-| hiver | Hamal (`hamal`) | 0 | workhorse |
+| cbfe6d803a8bd87c4c248852 | Node Alpha (`node_alpha`) | 0 | runner |
+| f4fb0d5cfa446f5ef0f33b3f | Nexus Prime (`nexus_prime`) | 0 | runner |
+| f5ed1043e8dfe39f58ae0bc5 | Node Gamma (`node_gamma`) | 0 | shard |
 
 ## Standing History
 
