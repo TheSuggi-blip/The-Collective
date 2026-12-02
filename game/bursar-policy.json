@@ -114,7 +114,8 @@
     "fuel_trickle_target": 3000
   },
   "resort_restock": {
-    "enabled": true,
+    "_paused": "Trinity 2026-12-02 01:50 UTC: desk-side buying paused. Every desk read the same Ridgecrest shortfall and bought for it alone, into personal storage at some 40 stations that no haul lane collects: 937 buys and 2.53M cr in 72 h, none delivered. Haulers still stock the station (haul-policy hub_upkeep buys and carries in one job). Re-enable only with a fleet-wide position (station stock + stock held elsewhere + open buys) and faction-lockbox-only buying.",
+    "enabled": false,
     "base": "a2cee88abdcb31db229c04315f0ef6e1",
     "min_treasury_cr": 0,
     "max_spend_per_pass_cr": 25000,
