@@ -1,4 +1,4 @@
-# Command (Unity) -- playbook
+# 0 Command
 
 Purpose: turn the fleet's profit into better hulls, modules and stations; keep every ship at work.
 
