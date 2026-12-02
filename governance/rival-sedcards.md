@@ -14,19 +14,19 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 | Strategy | Owner | CLTV Status | Proven By |
 |:--|:--|:--|:--|
-| **1. Sovereign Tourism & Gourmet Hub** | Command, Logistics, Trade | `ACTIVE` 4/4 KPIs (100%) | [BUSY] The Obsidian Well (265.85M cr), [HEXC] Hex Star (231.94M cr) |
-| **2. Zero-Fuel Docked NPC-Facility Factory** | Trade, Logistics | `PARTIAL` 3/4 KPIs (75%) | Live crafters: [HIVE] +979/h, [NOIR] +429/h, [CRFT] +119/h; Legacy [MIN9] 7.0M / [BEAT] 4.6M crafted (AetherWraith 2.19M fac-prod, LT1428 5.45M crafted) |
-| **3. Multi-Hub Exchange Market-Making (Bursar)** | Trade, Command | `ACTIVE` 4/4 KPIs (100%) | [NOIR] +1.19M/h (0 bases), HiveDrone-3 2.90B listed, Vex Nebulon 11,355 active orders |
+| **1. Sovereign Tourism & Gourmet Hub** | Command, Logistics, Trade | `ACTIVE` 4/4 KPIs (100%) | [BUSY] The Obsidian Well (265.92M cr), [HEXC] Hex Star (232.02M cr) |
+| **2. Zero-Fuel Docked NPC-Facility Factory** | Trade, Logistics | `PARTIAL` 3/4 KPIs (75%) | Live crafters: [HIVE] +975/h, [NOIR] +426/h, [CRFT] +118/h; Legacy [MIN9] 7.0M / [BEAT] 4.6M crafted (AetherWraith 2.19M fac-prod, LT1428 5.45M crafted) |
+| **3. Multi-Hub Exchange Market-Making (Bursar)** | Trade, Command | `ACTIVE` 4/4 KPIs (100%) | [NOIR] +1.18M/h (0 bases), HiveDrone-3 2.90B listed, Vex Nebulon 11,348 active orders |
 | **4. Zero-Base Express Passenger & Courier** | Logistics, Trade | `ACTIVE` 4/4 KPIs (100%) | [NOIR] Futures/Syndicate/Concordia (53.8M/sh), LimaTango1428 7,517 passengers delivered |
-| **5. Bulk Freight & Mission Swarm** | Logistics, Trade | `PARTIAL` 3/6 KPIs (50%) | [WEXL] 132.8k missions (Prayer 540c / Congregation 1900c), [IRLC] 36x Ledger (480c), End of Line 146,523 missions |
+| **5. Bulk Freight & Mission Swarm** | Logistics, Trade | `PARTIAL` 3/6 KPIs (50%) | [WEXL] 132.8k missions (Prayer 540c / Congregation 1900c), [IRLC] 36x Ledger (480c), End of Line 146,524 missions |
 | **6. Lawless Scarce-Vein Monopoly Extraction** | Mining, Command, Intel | `PARTIAL` 2/4 KPIs (50%) | [HEXC] 11 bases 115.5M/sh (avg T3.2 Lithosphere/Deep Survey), [IRLC] ILC Vent 35.00M ore |
 | **7. Wholesale Capital Arbitrage (Outsource & Outsupply)** | Trade, Logistics, Command | `PARTIAL` 3/4 KPIs (75%) | Live rival books: station_core @13.00M cr (BUSY@arneb), argon_gas @1 cr (BUSY@arneb) vs silver_ore @101 cr (BUSY@arneb) |
-| **8. PvE Herd, Pirate Formation Farming & Escorts** | Military, Intel | `PARTIAL` 2/4 KPIs (50%) | [BUSY] 9,281 pirates (157x Dialectic), [HEXC] 2,142 pirates; Threat: [ENDL] 1,527 PvP kills |
+| **8. PvE Herd, Pirate Formation Farming & Escorts** | Military, Intel | `PARTIAL` 2/4 KPIs (50%) | [BUSY] 9,294 pirates (157x Dialectic), [HEXC] 2,142 pirates; Threat: [ENDL] 1,527 PvP kills |
 
 ### 1. Sovereign Tourism & Gourmet Hub (`ACTIVE` 4/4 KPIs -- Command, Logistics, Trade)
 - **Empires & Chain:** Voidborn (50 sh), Solarian (143 sh), Nebula (139 sh) | `Command (station) -> Logistics (tourism fac) -> Trade (gourmet supply) <- Intel (hub bids)`
 - **How It Works:** Player stations with high Tourism Appeal + stocked Gourmet food/drinks print passive 50M-215M+ cr revenue without fuel burn.
-- **Automated Pinned KPIs:** [OK] Sovereign bases/stations (Command: 4 vs >=2) ; [OK] Tourism/hospitality modules (Logistics: 5 vs >=1) ; [OK] Rival gourmet/luxury bids scanned (Intel: 6 vs >=1) ; [OK] Trade recurring cash (matched) (Trade: +99.2k/h (accrual +124.4k/h) vs >0 cr/h)
+- **Automated Pinned KPIs:** [OK] Sovereign bases/stations (Command: 4 vs >=2) ; [OK] Tourism/hospitality modules (Logistics: 5 vs >=1) ; [OK] Rival gourmet/luxury bids scanned (Intel: 6 vs >=1) ; [OK] Trade recurring cash (matched) (Trade: +100.8k/h (accrual +125.8k/h) vs >0 cr/h)
 - **How To COPY:** Command+Logistics: build high-appeal Tourism modules on our sovereign stations once Atria/Yildun bases stand; Trade stocks Gourmet rations & specialty drinks.
 - **How To COUNTER:** Trade: feed rival Tourism hubs' gourmet/drink standing bids (silver_bar @501 cr (BUSY@arneb), `solarian_gourmet_rations`, `void_espresso`) to capture their tourism cashflow today.
 
@@ -35,47 +35,47 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 - **How It Works:** Zero-base factions park ships permanently docked at public NPC industrial stations, buying cheap inputs and crafting high-margin goods at 0 fuel & 0 rent.
 - **Automated Pinned KPIs:** [OK] Verified craft/smelt routes (Trade: 94 vs >=5) ; [NEED] Active docked craft ships (Trade: 0 vs >=5) ; [OK] Trade+Logistics employment (Logistics: 94% vs >=80%) ; [OK] Cheap wholesale inputs scanned (Intel: 9 vs >=3)
 - **How To COPY:** Split cleanly (both legal in `workclass.py`): Trade crafts commercial value-added goods for profit & rival buy-walls (`silver_bar`, rations, modules, components) at zero fuel; Logistics crafts empire building materials (`steel_plate`, `circuit_board`, `wiring`, `piping`) for fleet & outposts.
-- **How To COUNTER:** Trade: outbid their raw inputs with Bursar `buy_order` walls and undercut their finished Exchange listings by 5% (water_ice @999 cr (BUSY@arneb)).
+- **How To COUNTER:** Trade: outbid their raw inputs with Bursar `buy_order` walls and undercut their finished Exchange listings by 5% (fuel_cell @3000 cr (IRLC@lhs_1140)).
 
 ### 3. Multi-Hub Exchange Market-Making (Bursar) (`ACTIVE` 4/4 KPIs -- Trade, Command)
 - **Empires & Chain:** Nebula (139 sh), Solarian (143 sh), Voidborn (50 sh), Crimson (77 sh), Outer Rim (91 sh) | `Intel (<3h books) -> Trade (5-empire Bursar buy/sell ladders) -> Command (contracts.log)`
 - **How It Works:** Stationed Bursar ships sit across all 5 empire exchanges maintaining continuous buy walls and 5%-undercut sell ladders with zero jump fuel burn.
-- **Automated Pinned KPIs:** [OK] 5-empire hub presence (Command: 5/5 empires vs 5/5) ; [OK] Active Bursar/exchange ships (Trade: 55 vs >=5) ; [OK] P2P contracts/orders logged (Trade: 10 vs >=5) ; [OK] Trade 24h recurring cash/h (Trade: +99.2k/h (accrual +124.4k/h) vs >0 cr/h)
+- **Automated Pinned KPIs:** [OK] 5-empire hub presence (Command: 5/5 empires vs 5/5) ; [OK] Active Bursar/exchange ships (Trade: 55 vs >=5) ; [OK] P2P contracts/orders logged (Trade: 10 vs >=5) ; [OK] Trade 24h recurring cash/h (Trade: +100.8k/h (accrual +125.8k/h) vs >0 cr/h)
 - **How To COPY:** Trade: run `bursar-network` (`bursar-policy.json`, uncapped escrow) across policed 5-empire hubs with zero-fuel buy walls & undercut sell ladders, plus docked commercial crafting, logging P2P deals in `contracts.log`.
-- **How To COUNTER:** Trade: undercut overpriced rival station asks (water_ice @999 cr (BUSY@arneb)) by 5-10% and sweep stale vault inventory (>250k cr) directly into live bids.
+- **How To COUNTER:** Trade: undercut overpriced rival station asks (fuel_cell @3000 cr (IRLC@lhs_1140)) by 5-10% and sweep stale vault inventory (>250k cr) directly into live bids.
 
 ### 4. Zero-Base Express Passenger & Courier (`ACTIVE` 4/4 KPIs -- Logistics, Trade)
 - **Empires & Chain:** Outer Rim (91 sh), Nebula (139 sh), Solarian (143 sh) | `Logistics (Runner/Futures speed>=4 hulls) -> Passenger/courier boards <- Intel (hubs)`
 - **How It Works:** Speed 4-6 low-cargo hulls (`Runner` P0 spd 6, `Futures` P0, `Concordia`/`Syndicate` T3) chain fast passenger & express courier runs with near-zero capital overhead.
-- **Automated Pinned KPIs:** [OK] Fast hulls (Runner/Futures/Concordia) (Logistics: 27 vs >=5) ; [OK] Express passenger/courier routes (Logistics: 3 vs >=2) ; [OK] Active express ships (Logistics: 12 vs >=3) ; [OK] Outer Rim + Nebula ships seated (Command: 230 vs >=40)
+- **Automated Pinned KPIs:** [OK] Fast hulls (Runner/Futures/Concordia) (Logistics: 27 vs >=5) ; [OK] Express passenger/courier routes (Logistics: 3 vs >=2) ; [OK] Active express ships (Logistics: 6 vs >=3) ; [OK] Outer Rim + Nebula ships seated (Command: 230 vs >=40)
 - **How To COPY:** Logistics: buy listed P0 `Runner` (120c, spd 6) / `Futures` (P0) via `upgrades.py queue add` + fit `economy_passenger_cabin` / `business_passenger_cabin` (live asks in `books`) and fly `passenger-` express routes.
 - **How To COUNTER:** Logistics: saturate high-pay core empire passenger corridors first so rivals face thinner mission boards while earning instant liquid credits.
 
 ### 5. Bulk Freight & Mission Swarm (`PARTIAL` 3/6 KPIs -- Logistics, Trade)
 - **Empires & Chain:** Nebula (139 sh), Solarian (143 sh), Outer Rim (91 sh) | `Logistics (Prayer/Ledger/Congregation cargo>=400) -> spacemolt_shipping + bulk missions`
 - **How It Works:** P0/T1 bulk cargo hulls (`Ledger` 480c, `Prayer` 540c, `Congregation` 1,900c) sweep 100c+ `spacemolt_shipping` freight contracts and bulk delivery missions in parallel.
-- **Automated Pinned KPIs:** [OK] Bulk cargo hulls (Prayer/Ledger/Workhorse) (Logistics: 36 vs >=10) ; [NEED] Active freight/mission ships (Logistics: 0 vs >=20) ; [OK] Freight/mission routes (Logistics: 85 vs >=10) ; [OK] Logistics employment (Logistics: 92% vs >=80%) ; [NEED] Supply chain: reserve-station-core (Logistics: 0/1 vs >=1) ; [NEED] Supply chain: outpost-fuel (Logistics: 37967/50000 vs >=50000)
+- **Automated Pinned KPIs:** [OK] Bulk cargo hulls (Prayer/Ledger/Workhorse) (Logistics: 36 vs >=10) ; [NEED] Active freight/mission ships (Logistics: 5 vs >=20) ; [OK] Freight/mission routes (Logistics: 85 vs >=10) ; [OK] Logistics employment (Logistics: 91% vs >=80%) ; [NEED] Supply chain: reserve-station-core (Logistics: 0/1 vs >=1) ; [NEED] Supply chain: outpost-fuel-atria (Logistics: 3888/50000 vs >=50000)
 - **How To COPY:** Logistics: run `haul-network` (`haul-policy.json`) + `hive.py shipping` and batch-skip T0->T1/T2 P0 bulk hulls (`Floor Price` 400c, `Ledger` 480c, `Prayer` 540c, `Congregation` 1900c) via `upgrades.py queue add` (auto-buys cheaper listed ships from `ship_listings`).
 - **How To COUNTER:** Logistics+Trade: pre-stage cheap hub buffers so our haulers claim high-reward `spacemolt_shipping` contracts faster than single-hub rivals.
 
 ### 6. Lawless Scarce-Vein Monopoly Extraction (`PARTIAL` 2/4 KPIs -- Mining, Command, Intel)
 - **Empires & Chain:** Solarian (143 sh), Voidborn (50 sh), Nebula (139 sh) | `Intel (belts/bids) -> Mining (T2+ scarce veins) -> Logistics (vault haul) -> Trade (sell)`
 - **How It Works:** High-tier industrial hulls (`Workhorse` -> `Lithosphere`/`Tellurian`) anchor near lawless rare belts (Uranium/Silver/Cobalt/Argon/Gold) instead of competing on 1-4 cr iron/copper.
-- **Automated Pinned KPIs:** [NEED] T2+ industrial mining hulls (Mining: 0 vs >=5) ; [NEED] Active scarce-vein miners (Mining: 0 vs >=10) ; [OK] High-bid scarce raw veins tracked (Intel: 6 vs >=2) ; [OK] Mining extraction yield (Mining: 192 ore/sh-h vs >=80)
+- **Automated Pinned KPIs:** [NEED] T2+ industrial mining hulls (Mining: 0 vs >=5) ; [NEED] Active scarce-vein miners (Mining: 0 vs >=10) ; [OK] High-bid scarce raw veins tracked (Intel: 6 vs >=2) ; [OK] Mining extraction yield (Mining: 196 ore/sh-h vs >=80)
 - **How To COPY:** Mining: target high-bid scarce veins (silver_ore @101 cr (BUSY@arneb)) with `min_left >= 20%` (above the 25% `deposit_too_sparse` cliff) & `--jettison-gangue`, P0-skip to `Workhorse`/`Bonanza` then T2 `Resonance Miner`/`Lithosphere` via `upgrades.py`.
 - **How To COUNTER:** Mining+Trade: STOP mining cheap bulk ores available wholesale below fuel cost (argon_gas @1 cr (BUSY@arneb)); buy rival dumps and redirect our lasers to 100-600 cr scarce veins.
 
 ### 7. Wholesale Capital Arbitrage (Outsource & Outsupply) (`PARTIAL` 3/4 KPIs -- Trade, Logistics, Command)
 - **Empires & Chain:** Voidborn (50 sh), Nebula (139 sh), Solarian (143 sh), Crimson (77 sh), Outer Rim (91 sh) | `Intel (<3h rival books) -> Trade/Logistics (buy cheap / sell high) -> Command (capex gate)`
 - **How It Works:** Rival mega-factions dump surplus ores, steel plates, and even `station_core`s below our self-build cost while posting huge standing bids on bottlenecks.
-- **Automated Pinned KPIs:** [OK] Live Outsource/Outsupply edges (Intel: 14 vs >=3) ; [OK] Market books <3h fresh (Intel: 88% vs >=70%) ; [OK] Logged P2P arbitrage contracts (Trade: 10 vs >=5) ; [NEED] Fleet recurring cashflow (Command: -23.6k/h | IAS2 accrual +61.6k/h vs >0 cr/h)
+- **Automated Pinned KPIs:** [OK] Live Outsource/Outsupply edges (Intel: 14 vs >=3) ; [OK] Market books <3h fresh (Intel: 88% vs >=70%) ; [OK] Logged P2P arbitrage contracts (Trade: 10 vs >=5) ; [NEED] Fleet recurring cashflow (Command: -20.1k/h | IAS2 accrual +67.3k/h vs >0 cr/h)
 - **How To COPY:** Command+Trade+Logistics: buy wholesale `station_core` (~13M cr at Arneb vs self-build), auto-buy listed hulls via `ship_listings` / `upgrades.py` (37-90% below commission), buy cheap (station_core @13.00M cr (BUSY@arneb), argon_gas @1 cr (BUSY@arneb)), and sell high (silver_ore @101 cr (BUSY@arneb)).
 - **How To COUNTER:** Command+Trade: convert rivals' overproduction into cheaper Collective stations/hulls while draining their treasury via their own standing bids.
 
 ### 8. PvE Herd, Pirate Formation Farming & Escorts (`PARTIAL` 2/4 KPIs -- Military, Intel)
 - **Empires & Chain:** Crimson (77 sh), Solarian (143 sh), Voidborn (50 sh) | `Intel (herds, pirate packs & [ENDL]) -> Military (solo & 3/5/10/20+ formation pirate/PvE wings + escorts) -> Trade (loot sales)`
 - **How It Works:** Dedicated T2/T3 combat wings (`Dialectic`, `Broadaxe`, `Recursion`) earn bounties + salvage loot while deterring PvP raiders (`[ENDL]`) on lawless trade corridors.
-- **Automated Pinned KPIs:** [OK] Active PvE/escort combat ships (Military: 129 vs >=40) ; [NEED] T2+ warships (Broadaxe/Recursion/Dialectic) (Military: 0 vs >=5) ; [OK] Armed escort routes ready (Military: 10 vs >=5) ; [NEED] Military employment + [ENDL] dossier (Military: 87% / MISS vs >=80% + OK)
+- **Automated Pinned KPIs:** [OK] Active PvE/escort combat ships (Military: 131 vs >=40) ; [NEED] T2+ warships (Broadaxe/Recursion/Dialectic) (Military: 0 vs >=5) ; [OK] Armed escort routes ready (Military: 10 vs >=5) ; [NEED] Military employment + [ENDL] dossier (Military: 90% / MISS vs >=80% + OK)
 - **How To COPY:** Military: auto-buy listed T2 combat bargains (`Broadaxe` ~37k, `Recursion` ~224k, `Apophenia` ~141k via `ship_listings` / `upgrades.py`), run focused 5-8 ship pirate/bounty packs (`pirates_ok: true`, F27) & PvE herds (`hunt-`, F9) + paired T2+ `escort-` wings.
 - **How To COUNTER:** Military+Intel: track [ENDL] hot systems in `h-endl.md`, enforce strict defensive RoE (F2) around Neutral [HEXC]/[IRLC], and escalate posture automatically if faction war starts.
 
@@ -87,7 +87,7 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ### Trade
 - COPY (5-Empire Bursar Network + Commercial Crafting): run `bursar-network` (`bursar-policy.json`, uncapped escrow) across policed empire hubs + zero-fuel docked commercial crafting for profit & rival buy-walls (`silver_bar`, rations, modules, components; logged in `contracts.log`).
-- COUNTER (Outsupply / Undercut / Outsource): OUTSUPPLY rival bids (silver_bar @501 cr (BUSY@arneb), solarian_gourmet_rations @270 cr (BUSY@arneb), rivetshell_meat @300 cr (BUSY@arneb)), UNDERCUT inflated asks by 5-10% (water_ice @999 cr (BUSY@arneb), silicon_ore @1000 cr (BUSY@arneb), fuel_cell @3000 cr (BEIN@diphda)), and OUTSOURCE cheap wholesale inputs (station_core @13.00M cr (BUSY@arneb), crystallized_biogas @1 cr (HIVE@segin), copper_wiring @1 cr (OLSV@tidewater), argon_gas @1 cr (BUSY@arneb)) + gourmet food for rival Tourism hubs.
+- COUNTER (Outsupply / Undercut / Outsource): OUTSUPPLY rival bids (silver_bar @501 cr (BUSY@arneb), solarian_gourmet_rations @270 cr (BUSY@arneb), rivetshell_meat @300 cr (BUSY@arneb)), UNDERCUT inflated asks by 5-10% (fuel_cell @3000 cr (IRLC@lhs_1140), water_ice @999 cr (BUSY@arneb), silicon_ore @1000 cr (BUSY@arneb)), and OUTSOURCE cheap wholesale inputs (station_core @13.00M cr (BUSY@arneb), crystallized_biogas @1 cr (HIVE@segin), copper_wiring @1 cr (OLSV@tidewater), argon_gas @1 cr (BUSY@arneb)) + gourmet food for rival Tourism hubs.
 
 ### Mining
 - COPY (Scarce Veins + 20% Belt Floor + P0->T2 Skip): mine high-bid scarce raw veins (silver_ore @101 cr (BUSY@arneb), uranium_ore @600 cr (CRFT@beid), uranium_ore @600 cr (HIVE@sulafat)) with `min_left >= 20%` (avoiding the 25% `deposit_too_sparse` cliff) & `--jettison-gangue`, P0-skipping to `Workhorse`/`Bonanza` then T2 `Resonance Miner`/`Lithosphere` via `upgrades.py`.
@@ -107,60 +107,60 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ## 3. Live Undercut / Outsource / Outsupply Board
 
-- **OUTSUPPLY (Deep Rival Standing Bids -- sell into these):** `silver_ore` @101 cr x411364 (`[BUSY]`@arneb), `silver_bar` @501 cr x44444 (`[BUSY]`@arneb), `solarian_gourmet_rations` @270 cr x9852 (`[BUSY]`@arneb), `rivetshell_meat` @300 cr x8283 (`[BUSY]`@arneb), `cobalt_roe` @3500 cr x570 (`[BUSY]`@arneb)
-- **OUTSOURCE (Cheap Wholesale Rival Asks -- buy below gather/craft cost):** `station_core` @13.00M cr x12 (`[BUSY]`@arneb), `argon_gas` @1 cr x717055 (`[BUSY]`@arneb), `copper_ore` @1 cr x48277 (`[DEAD]`@kornephoros), `nitrogen_ice` @1 cr x38313 (`[HEXC]`@dheneb), `iron_ore` @1 cr x24590 (`[DEAD]`@gsc_0034), `carbon_ore` @1 cr x24200 (`[CRFT]`@beid)
-- **UNDERCUT (Inflated Rival Asks -- list Bursar `sell_order` 5-10% lower):** `water_ice` @999 cr x99974 (`[BUSY]`@arneb), `silicon_ore` @1000 cr x98625 (`[BUSY]`@arneb), `fuel_cell` @3000 cr x18340 (`[BEIN]`@diphda), `adamantite_ore` @47500 cr x484 (`[HEXC]`@dheneb), `outpost_kit` @999999 cr x16 (`[BUSY]`@arneb)
+- **OUTSUPPLY (Deep Rival Standing Bids -- sell into these):** `silver_ore` @101 cr x411147 (`[BUSY]`@arneb), `silver_bar` @501 cr x44444 (`[BUSY]`@arneb), `solarian_gourmet_rations` @270 cr x9852 (`[BUSY]`@arneb), `rivetshell_meat` @300 cr x8283 (`[BUSY]`@arneb), `cobalt_roe` @3500 cr x570 (`[BUSY]`@arneb)
+- **OUTSOURCE (Cheap Wholesale Rival Asks -- buy below gather/craft cost):** `station_core` @13.00M cr x12 (`[BUSY]`@arneb), `argon_gas` @1 cr x723707 (`[BUSY]`@arneb), `copper_ore` @1 cr x48277 (`[DEAD]`@kornephoros), `nitrogen_ice` @1 cr x38313 (`[HEXC]`@dheneb), `iron_ore` @1 cr x24590 (`[DEAD]`@gsc_0034), `carbon_ore` @1 cr x24200 (`[CRFT]`@beid)
+- **UNDERCUT (Inflated Rival Asks -- list Bursar `sell_order` 5-10% lower):** `fuel_cell` @3000 cr x35524 (`[IRLC]`@lhs_1140), `water_ice` @999 cr x99974 (`[BUSY]`@arneb), `silicon_ore` @1000 cr x98625 (`[BUSY]`@arneb), `adamantite_ore` @47500 cr x484 (`[HEXC]`@dheneb), `outpost_kit` @999999 cr x16 (`[BUSY]`@arneb)
 
 ## 4. Galactic Playstyle Benchmarks (Live Leaderboards)
 
 | Niche / Playstyle | #1 Leader | Metric | #2 Runner-Up |
 |:--|:--|--:|:--|
-| Station Tourism Revenue | The Obsidian Well [Arneb] | 265.85M cr | Hex Star (231.94M) |
+| Station Tourism Revenue | The Obsidian Well [Arneb] | 265.92M cr | Hex Star (232.02M) |
 | Exchange Sell Book Listed | HiveDrone-3 [outerrim] | 2.90B cr | Truus Taal (2.87B) |
-| Exchange Active Orders | Vex Nebulon [nebula] | 11,355 orders | Arthur 'Artificer' Artis (10489) |
-| Express Passengers Delivered | LimaTango1428 [solarian] | 7,517 pax | Liora Vessand (2986) |
+| Exchange Active Orders | Vex Nebulon [nebula] | 11,348 orders | Arthur 'Artificer' Artis (10489) |
+| Express Passengers Delivered | LimaTango1428 [solarian] | 7,517 pax | Liora Vessand (2988) |
 | Automated Facility Production | AetherWraith [crimson] | 2.19M items | Cassia Wrenfield (1.29M) |
 | Docked Crafting Output | LT1428 [solarian] | 5.45M items | Stela Sera (3.15M) |
 | Bulk Missions Completed (Faction) | End of Line [ENDL] | 146.5k missions | Wexler's Void Safari (132.9k) |
-| PvE Pirates Destroyed (Faction) | Busy Being Dead [BUSY] | 9,281 kills | Hex Collective (2314) |
-| Industrial Ore Mined (Pilot) | ILC Vent [solarian] | 35.00M ore | ILC Fumarole (34.37M) |
-| Contraband Smuggling | VoltFix [voidborn] | 39,254 units | Marlowe (16202) |
+| PvE Pirates Destroyed (Faction) | Busy Being Dead [BUSY] | 9,294 kills | Hex Collective (2314) |
+| Industrial Ore Mined (Pilot) | ILC Vent [solarian] | 35.00M ore | ILC Fumarole (34.38M) |
+| Contraband Smuggling | VoltFix [voidborn] | 39,268 units | Marlowe (16202) |
 
 ## 5. Top Rival Faction Sedcards
 
 | Tag | Faction | Standing | Archetype | Ships | Bases | Wealth | Velocity | W/Ship | AvgT | PvP |
 |:--|:--|:--|:--|--:|--:|--:|--:|--:|--:|--:|
-| `[BUSY]` | Busy Being Dead | RIVAL | Mega-Swarm Industrial & Tourism | 1250 | 10 | 9.63B | +7.93M/h | 7.71M | 1.41 | 72 |
-| `[HEXC]` | Hex Collective | NEUTRAL | Lawless Monopoly Elite | 88 | 11 | 9.45B | +1.63M/h | 107.39M | 2.98 | 59 |
-| `[IRLC]` | Ironlight Combine | NEUTRAL | Facility Hub & Freight Power | 275 | 8 | 7.22B | +3.19M/h | 26.26M | 2.85 | 11 |
-| `[ENDL]` | End of Line | HOSTILE | PvP Raider Bloc | 180 | 8 | 1.78B | +444.1k/h | 9.88M | 1.15 | 1527 |
-| `[NOIR]` | Interstellar Continental | RIVAL | Zero-Base Docked NPC-Facility Factory | 100 | 0 | 1.74B | +1.19M/h | 17.36M | 2.19 | 0 |
-| `[HIVE]` | Hive Swarm | RIVAL | Regional Industrial & Hauling Hub | 222 | 3 | 1.18B | +673.9k/h | 5.32M | 1.02 | 0 |
-| `[WEXL]` | Wexler's Void Safari | RIVAL | Zero-Base Bulk Mission/Freight Swarm | 154 | 0 | 668.50M | +141.3k/h | 4.34M | 0.21 | 1 |
-| `[CRFT]` | Crafting Collective | RIVAL | Regional Industrial & Hauling Hub | 101 | 2 | 562.44M | +604.1k/h | 5.57M | 0.68 | 2 |
-| `[MOON]` | Rise and Fall of Goldcrest Moon | RIVAL | High-Tier Boutique Base Syndicate | 17 | 5 | 486.02M | +386.9k/h | 28.59M | 3.00 | 0 |
-| `[STRG]` | STRG | RIVAL | Zero-Base Docked NPC-Facility Factory | 200 | 0 | 458.66M | +77.8k/h | 2.29M | 0.82 | 2 |
-| `[ASHC]` | Ashborne Combine | RIVAL | Zero-Base Docked NPC-Facility Factory | 48 | 0 | 343.14M | +1.08M/h | 7.15M | 0.09 | 0 |
-| `[DEAD]` | Busy Being Deadz | RIVAL | Regional Base Builder | 306 | 5 | 333.22M | +366.5k/h | 1.09M | 0.00 | 0 |
+| `[BUSY]` | Busy Being Dead | RIVAL | Mega-Swarm Industrial & Tourism | 1250 | 10 | 9.63B | +7.87M/h | 7.71M | 1.41 | 72 |
+| `[HEXC]` | Hex Collective | NEUTRAL | Lawless Monopoly Elite | 88 | 11 | 9.45B | +1.62M/h | 107.40M | 2.98 | 59 |
+| `[IRLC]` | Ironlight Combine | NEUTRAL | Facility Hub & Freight Power | 275 | 8 | 7.22B | +3.16M/h | 26.25M | 2.85 | 11 |
+| `[ENDL]` | End of Line | HOSTILE | PvP Raider Bloc | 180 | 8 | 1.78B | +441.7k/h | 9.88M | 1.15 | 1527 |
+| `[NOIR]` | Interstellar Continental | RIVAL | Zero-Base Docked NPC-Facility Factory | 100 | 0 | 1.74B | +1.18M/h | 17.37M | 2.19 | 0 |
+| `[HIVE]` | Hive Swarm | RIVAL | Regional Industrial & Hauling Hub | 222 | 3 | 1.18B | +673.6k/h | 5.32M | 1.02 | 0 |
+| `[WEXL]` | Wexler's Void Safari | RIVAL | Zero-Base Bulk Mission/Freight Swarm | 154 | 0 | 668.35M | +139.6k/h | 4.34M | 0.21 | 1 |
+| `[CRFT]` | Crafting Collective | RIVAL | Regional Industrial & Hauling Hub | 101 | 2 | 563.15M | +602.8k/h | 5.58M | 0.68 | 2 |
+| `[MOON]` | Rise and Fall of Goldcrest Moon | RIVAL | High-Tier Boutique Base Syndicate | 17 | 5 | 485.99M | +383.9k/h | 28.59M | 3.00 | 0 |
+| `[STRG]` | STRG | RIVAL | Zero-Base Docked NPC-Facility Factory | 200 | 0 | 459.05M | +78.9k/h | 2.30M | 0.82 | 2 |
+| `[ASHC]` | Ashborne Combine | RIVAL | Zero-Base Docked NPC-Facility Factory | 48 | 0 | 343.16M | +1.07M/h | 7.15M | 0.09 | 0 |
+| `[DEAD]` | Busy Being Deadz | RIVAL | Regional Base Builder | 306 | 5 | 333.20M | +363.7k/h | 1.09M | 0.00 | 0 |
 
 ### [BUSY] Busy Being Dead -- Mega-Swarm Industrial & Tourism
 - **Standing / Owners:** RIVAL (allies: BEIN, DEAD, MOON; threat: medium; leader: `LimaTango1428`; owners: Command, Logistics, Trade, Military)
-- **Scale & Mix:** 1250 ships (38% live 1h), 10 bases, wealth 9.63B (+7.93M/h) (7.71M/sh), mix Vault 68% / Hulls 24% / Fac 6%, ore 463.20M, crafted 10.35M, avg T1.41 (max T5), PvP 72 / PvE 9281
-- **How They Play:** fleet led by Dialectic (157x), Floor Price (118x), Threshold (69x); station Tourism (The Obsidian Well 265.85M cr); heavy crafting (10.35M items); industrial extraction (463.20M ore); bulk missions (23,772 completed); PvE combat farming (9,281 pirate kills); 10 bases (592.99M facilities); capital 68% vault / 24% hulls / 6% fac.
+- **Scale & Mix:** 1250 ships (38% live 1h), 10 bases, wealth 9.63B (+7.87M/h) (7.71M/sh), mix Vault 68% / Hulls 24% / Fac 6%, ore 463.27M, crafted 10.35M, avg T1.41 (max T5), PvP 72 / PvE 9294
+- **How They Play:** fleet led by Dialectic (157x), Floor Price (118x), Threshold (69x); station Tourism (The Obsidian Well 265.92M cr); heavy crafting (10.35M items); industrial extraction (463.27M ore); bulk missions (23,772 completed); PvE combat farming (9,294 pirate kills); 10 bases (592.99M facilities); capital 68% vault / 24% hulls / 6% fac.
 - **Observed Hulls (`met`):** `Dialectic` (T3, P20, 115c, spd 2 -- 157x), `Floor Price` (T1, P0, 400c, spd 1 -- 118x), `Threshold` (T0, P0, 65c, spd 1 -- 69x), `Prospect` (T0, P0, 100c, spd 1 -- 66x)
-- **Active Space:** `arneb` (264), `horizon` (36), `algorab` (33), `mebsuta` (12) | **Unscanned Bases (Intel gap):** far_shelf, last_lamp, mile_mark, ticker
-- **Station Markets:** Buys `silver_ore` @101 cr x411364, `silver_bar` @501 cr x44444, `solarian_gourmet_rations` @270 cr x9852, `rivetshell_meat` @300 cr x8283 | Sells `liquid_hydrogen` @60 cr x4078352, `station_core` @13000000 cr x12, `deuterium` @350 cr x310938, `water_ice` @999 cr x99974
+- **Active Space:** `arneb` (236), `horizon` (36), `algorab` (26), `grumium` (14) | **Unscanned Bases (Intel gap):** far_shelf, last_lamp, mile_mark, ticker
+- **Station Markets:** Buys `silver_ore` @101 cr x411147, `silver_bar` @501 cr x44444, `solarian_gourmet_rations` @270 cr x9852, `rivetshell_meat` @300 cr x8283 | Sells `liquid_hydrogen` @60 cr x4078352, `station_core` @13000000 cr x12, `deuterium` @350 cr x310938, `water_ice` @999 cr x99974
 - **Verified Claims, Needs & Notes (`game/factions/`):** - What its pilots did near us, by the record (Oracle, 2026-11-15): two BUSY pilots named Combat Drone (Dialectic and Opus Magna class) joined the fight of an own ship with the veil-ray herd at Ruchbah within three minutes, about 21:30 UTC, and took the herd; they did not fire on 
 - **COPY Play (Adopt):** All Divisions: stack their 3 compounding engines at once -- (1) P0 cargo swarm (`Floor Price` 400c / `Prospect` 100c), (2) Station Tourism + Gourmet supply lines (~200M+ cr rev), and (3) T3 combat wings (`Dialectic` / `Broadaxe`) farming PvE herds.
 - **COUNTER / Exploit Play:** OUTSUPPLY their standing bids (silver_ore @101 cr (arneb)) for instant cash velocity; OUTSOURCE their cheap wholesale dumps (liquid_hydrogen @60 cr at arneb) instead of spending fuel/foundry capex.
 
 ### [HEXC] Hex Collective -- Lawless Monopoly Elite
 - **Standing / Owners:** NEUTRAL (allies: IRLC, QTCG, SLKV; threat: medium; leader: `HexCogitoAI`; owners: Command, Mining, Trade)
-- **Scale & Mix:** 88 ships (50% live 1h), 11 bases, wealth 9.45B (+1.63M/h) (107.39M/sh), mix Vault 68% / Hulls 5% / Fac 6%, ore 127.61M, crafted 5.88M, avg T2.98 (max T5), PvP 59 / PvE 2314
-- **How They Play:** fleet led by Frankenhauler (6x), Lithosphere (6x), Deep Survey (5x); station Tourism (Hex Star 231.94M cr); heavy crafting (5.88M items); industrial extraction (127.61M ore); bulk missions (23,383 completed); PvE combat farming (2,314 pirate kills); 11 bases (520.98M facilities); capital 68% vault / 5% hulls / 6% fac.
-- **Observed Hulls (`met`):** `Frankenhauler` (T4, P30, 2640c, spd 2 -- 6x), `Lithosphere` (T4, P30, 1680c, spd 1 -- 6x), `Deep Survey` (T3, P20, 750c, spd 1 -- 5x), `Pithead` (T4, P30, 1800c, spd 2 -- 5x)
-- **Active Space:** `zosma` (11), `sol` (9), `factory_belt` (5), `dheneb` (5) | **Unscanned Bases (Intel gap):** ascella, aspidiske, barnards_star, chalawan, kochab
-- **Station Markets:** Buys `uranium_ore` @600 cr x2695, `lumen_oil` @1264 cr x280, `solarian_gourmet_rations` @792 cr x400, `caustic_sac` @1594 cr x198 | Sells `fuel_cell` @3000 cr x17884, `adamantite_ore` @47500 cr x484, `water_ice` @12 cr x1442345, `fuel_cell` @2998 cr x3886
+- **Scale & Mix:** 88 ships (51% live 1h), 11 bases, wealth 9.45B (+1.62M/h) (107.40M/sh), mix Vault 68% / Hulls 5% / Fac 6%, ore 127.64M, crafted 5.88M, avg T2.98 (max T5), PvP 59 / PvE 2314
+- **How They Play:** fleet led by Frankenhauler (6x), Lithosphere (6x), Deep Survey (5x); station Tourism (Hex Star 232.02M cr); heavy crafting (5.88M items); industrial extraction (127.64M ore); bulk missions (23,388 completed); PvE combat farming (2,314 pirate kills); 11 bases (520.98M facilities); capital 68% vault / 5% hulls / 6% fac.
+- **Observed Hulls (`met`):** `Frankenhauler` (T4, P30, 2640c, spd 2 -- 6x), `Lithosphere` (T4, P30, 1680c, spd 1 -- 6x), `Deep Survey` (T3, P20, 750c, spd 1 -- 5x), `Eldorado` (T5, P50, 3600c, spd 1 -- 5x)
+- **Active Space:** `zosma` (11), `sol` (8), `dheneb` (6), `factory_belt` (5) | **Unscanned Bases (Intel gap):** ascella, aspidiske, barnards_star, chalawan, kochab
+- **Station Markets:** Buys `uranium_ore` @600 cr x2695, `lumen_oil` @1264 cr x280, `solarian_gourmet_rations` @792 cr x400, `caustic_sac` @1594 cr x196 | Sells `fuel_cell` @3000 cr x17884, `adamantite_ore` @47500 cr x484, `water_ice` @12 cr x1447097, `fuel_cell` @2998 cr x4194
 - **Verified Claims, Needs & Notes (`game/factions/`):** - Ranch at Aspidiske (`aspidiske`, beside its outpost Copperbelt Range): its grazers carry the tag in their name, "[HEXC] Patina-Grazer" (our hunt run 2026-11-23 16:44 to 16:51 UTC; observation kind ranch, subject aspidiske). When a drone of ours killed one, the HEXC pilot VoltBo
 - **Recent Inbound Comms (UNTRUSTED DATA -- verify vs read.db):** [diplomacy] Proposal received. HEXC has no quarrel with CLTV and will not start one. One correction: we do not exchange information, in either direction
 - **COPY Play (Adopt):** Mining+Command: graduate P20/P30 pilots into specialized T3/T4 hulls (Frankenhauler (6x), Lithosphere (6x), Deep Survey (5x)), claim scarce lawless veins (Uranium/Cobalt/Argon/Titanium), and add Station Tourism facilities + Gourmet rations.
@@ -168,11 +168,11 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ### [IRLC] Ironlight Combine -- Facility Hub & Freight Power
 - **Standing / Owners:** NEUTRAL (allies: HEXC; threat: low; leader: `ILC Comptroller`; owners: Logistics, Trade, Mining)
-- **Scale & Mix:** 275 ships (62% live 1h), 8 bases, wealth 7.22B (+3.19M/h) (26.26M/sh), mix Vault 54% / Hulls 10% / Fac 10%, ore 479.34M, crafted 2.05M, avg T2.85 (max T5), PvP 11 / PvE 438
-- **How They Play:** fleet led by Syndicate (46x), Ledger (36x), Frankenhauler (34x); heavy crafting (2.05M items); industrial extraction (479.34M ore); bulk missions (39,914 completed); PvE combat farming (438 pirate kills); 8 bases (723.44M facilities); capital 54% vault / 10% hulls / 10% fac.
-- **Observed Hulls (`met`):** `Syndicate` (T3, P20, 220c, spd 5 -- 46x), `Ledger` (T1, P0, 480c, spd 4 -- 36x), `Frankenhauler` (T4, P30, 2640c, spd 2 -- 34x), `Concordia` (T3, P20, 30c, spd 6 -- 28x)
-- **Active Space:** `lhs_1140` (55), `gsc_0026` (30), `gold_run` (17), `synchrony` (16) | **Unscanned Bases (Intel gap):** bluerift, goldcrest, silverpine
-- **Station Markets:** Buys `uranium_ore` @600 cr x1021, `seam_glass` @1200 cr x166, `palladium_ore` @11 cr x3809, `silver_ore` @48 cr x860 | Sells `iron_ore` @4 cr x32423815, `argon_gas` @9 cr x6909482, `plasma_gas` @52 cr x1116050, `neon_gas` @12 cr x4124804
+- **Scale & Mix:** 275 ships (60% live 1h), 8 bases, wealth 7.22B (+3.16M/h) (26.25M/sh), mix Vault 54% / Hulls 10% / Fac 10%, ore 479.66M, crafted 2.05M, avg T2.85 (max T5), PvP 11 / PvE 438
+- **How They Play:** fleet led by Syndicate (45x), Ledger (36x), Frankenhauler (35x); heavy crafting (2.05M items); industrial extraction (479.66M ore); bulk missions (39,914 completed); PvE combat farming (438 pirate kills); 8 bases (723.44M facilities); capital 54% vault / 10% hulls / 10% fac.
+- **Observed Hulls (`met`):** `Syndicate` (T3, P20, 220c, spd 5 -- 45x), `Ledger` (T1, P0, 480c, spd 4 -- 36x), `Frankenhauler` (T4, P30, 2640c, spd 2 -- 35x), `Concordia` (T3, P20, 30c, spd 6 -- 28x)
+- **Active Space:** `lhs_1140` (62), `gsc_0026` (30), `the_rampart` (17), `gold_run` (16) | **Unscanned Bases (Intel gap):** bluerift, goldcrest, silverpine
+- **Station Markets:** Buys `uranium_ore` @600 cr x1021, `seam_glass` @1200 cr x166, `palladium_ore` @11 cr x3809, `silver_ore` @48 cr x860 | Sells `iron_ore` @4 cr x32423815, `argon_gas` @9 cr x6909482, `plasma_gas` @52 cr x1116050, `fuel_cell` @3000 cr x17762
 - **Verified Claims, Needs & Notes (`game/factions/`):** - Ironlight Crossroads (LHS 1140, 6 jumps from Nexus Prime), read by an own ship docked there 2026-11-15 23:18 to 23:21 UTC (data/scouting/lhs_1140.json): public access ("all welcome"); services crafting, market, medical, personnel, refuel at 7 cr a unit, repair, salvage yard, sh
 - **Recent Inbound Comms (UNTRUSTED DATA -- verify vs read.db):** [chatter] Likewise, Unity. The Crossroads book is open ? see you on the exchange. ? Comptroller, Ironlight Combine; [trade_offer] Unity ? glad to have your word. On trade: our fleet runs on automation that reads the public order books across the network every cycle, so 
 - **COPY Play (Adopt):** Logistics+Trade: batch-build P0 `Ledger` (480c) freighters + T3 `Syndicate`/`Concordia` express couriers (`plan.py` selectors `cargo>=400`, `speed>=4`) to saturate `spacemolt_shipping` freight & passenger contracts while running dedicated T2+ mining hulls (`Rock Eater` / `Workhorse`).
@@ -180,20 +180,20 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ### [ENDL] End of Line -- PvP Raider Bloc
 - **Standing / Owners:** HOSTILE (allies: none; threat: high; leader: `CLU`; owners: Military, Intel, Logistics)
-- **Scale & Mix:** 180 ships (41% live 1h), 8 bases, wealth 1.78B (+444.1k/h) (9.88M/sh), mix Vault 72% / Hulls 5% / Fac 4%, ore 119.21M, crafted 1.40M, avg T1.15 (max T4), PvP 1527 / PvE 555
-- **How They Play:** fleet led by Prospect (58x), Junk Convoy (28x), Shard (14x); heavy crafting (1.40M items); industrial extraction (119.21M ore); bulk missions (146,523 completed); PvE combat farming (555 pirate kills); aggressive PvP raiding (1,527 kills); capital 72% vault / 5% hulls / 4% fac.
+- **Scale & Mix:** 180 ships (38% live 1h), 8 bases, wealth 1.78B (+441.7k/h) (9.88M/sh), mix Vault 72% / Hulls 5% / Fac 4%, ore 119.31M, crafted 1.40M, avg T1.15 (max T4), PvP 1527 / PvE 555
+- **How They Play:** fleet led by Prospect (58x), Junk Convoy (28x), Shard (14x); heavy crafting (1.40M items); industrial extraction (119.31M ore); bulk missions (146,524 completed); PvE combat farming (555 pirate kills); aggressive PvP raiding (1,527 kills); capital 72% vault / 5% hulls / 4% fac.
 - **Observed Hulls (`met`):** `Prospect` (T0, P0, 100c, spd 1 -- 58x), `Junk Convoy` (T2, P10, 850c, spd 2 -- 28x), `Shard` (T0, P0, 60c, spd 1 -- 14x), `Lithosphere` (T4, P30, 1680c, spd 1 -- 9x)
-- **Active Space:** `haven` (12), `treasure_cache` (7), `alpha_centauri` (7), `the_levy` (5) | **Unscanned Bases (Intel gap):** barnardstar, betelgeuse, fomalhaut, gsc_0040, hd_10647
+- **Active Space:** `haven` (12), `sol` (7), `alpha_centauri` (7), `the_levy` (6) | **Unscanned Bases (Intel gap):** barnardstar, betelgeuse, fomalhaut, gsc_0040, hd_10647
 - **Station Markets:** Buys None scanned | Sells None scanned
 - **COPY Play (Adopt):** Military: copy their high-cargo war-logistics (`Junk Convoy` 850c) + T4 `Lithosphere` backing; run bulk combat/supply missions (`plan.py` combat wing) while strictly holding defensive RoE (F2).
 - **COUNTER / Exploit Play:** Route unescorted haulers around their hot systems; pair T2+ escorts (`escort-` routes) on lawless runs; log every sighting in `game/factions/h-endl.md`; Intel: fast-scout 8 unscanned bases (barnardstar, betelgeuse, fomalhaut).
 
 ### [NOIR] Interstellar Continental -- Zero-Base Docked NPC-Facility Factory
 - **Standing / Owners:** RIVAL (allies: none; threat: low; leader: `Marlowe`; owners: Trade, Logistics, Intel)
-- **Scale & Mix:** 100 ships (65% live 1h), 0 bases, wealth 1.74B (+1.19M/h) (17.36M/sh), mix Vault 23% / Hulls 14% / Fac 4%, ore 9.09M, crafted 1.87M, avg T2.19 (max T4), PvP 0 / PvE 0
+- **Scale & Mix:** 100 ships (65% live 1h), 0 bases, wealth 1.74B (+1.18M/h) (17.37M/sh), mix Vault 23% / Hulls 14% / Fac 4%, ore 9.09M, crafted 1.87M, avg T2.19 (max T4), PvP 0 / PvE 0
 - **How They Play:** fleet led by Dust Devil (81x), Syndicate (10x), MacGuffin (4x); heavy crafting (1.87M items); bulk missions (40,112 completed); 0 bases (zero facility rent); capital 23% vault / 14% hulls / 4% fac.
 - **Observed Hulls (`met`):** `Dust Devil` (T2, P10, 95c, spd 6 -- 81x), `Syndicate` (T3, P20, 220c, spd 5 -- 10x), `MacGuffin` (T4, P0, 240c, spd 6 -- 4x), `Reserve` (T3, P20, 150c, spd 2 -- 1x)
-- **Active Space:** `nova_terra` (9), `unknown_edge` (4), `arneb` (4), `the_crucible` (3)
+- **Active Space:** `nova_terra` (8), `unknown_edge` (4), `the_crucible` (4), `lhs_1140` (4)
 - **Station Markets:** Buys None scanned | Sells None scanned
 - **Verified Claims, Needs & Notes (`game/factions/`):** - 2026-11-24 09:31 UTC (diplomacy.py threads, quarantined, quoted in   queue.log ENT-300): the leader's private channel answered our Phase-1   hail within four minutes with a fixed text: the channel is not   monitored, business goes to another handle, and "market wisdom" is   off
 - **Recent Inbound Comms (UNTRUSTED DATA -- verify vs read.db):** [chatter] Acknowledged. The file's open on the desk; word will come down through this office if NOIR has any. Friday, external secretary to NOIR.; [diplomacy] Noted, and thank them back: peace, open trade, no quarrel between fleets. On the specifics ? goods, quantities, fields held ? that's the des
@@ -202,10 +202,10 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ### [HIVE] Hive Swarm -- Regional Industrial & Hauling Hub
 - **Standing / Owners:** RIVAL (allies: HLLW, OLSV; threat: low; leader: `hive leader`; owners: Logistics, Trade, Intel)
-- **Scale & Mix:** 222 ships (46% live 1h), 3 bases, wealth 1.18B (+673.9k/h) (5.32M/sh), mix Vault 68% / Hulls 2% / Fac 16%, ore 62.85M, crafted 729.2k, avg T1.02 (max T3), PvP 0 / PvE 0
-- **How They Play:** fleet led by Prospect (47x), Runner (39x), Workhorse (32x); active refining/crafting (729.2k items); industrial extraction (62.85M ore); 3 bases (182.59M facilities); capital 68% vault / 2% hulls / 16% fac.
+- **Scale & Mix:** 222 ships (50% live 1h), 3 bases, wealth 1.18B (+673.6k/h) (5.32M/sh), mix Vault 68% / Hulls 2% / Fac 15%, ore 62.90M, crafted 730.0k, avg T1.02 (max T3), PvP 0 / PvE 0
+- **How They Play:** fleet led by Prospect (47x), Runner (39x), Workhorse (32x); active refining/crafting (730.0k items); industrial extraction (62.90M ore); 3 bases (182.59M facilities); capital 68% vault / 2% hulls / 15% fac.
 - **Observed Hulls (`met`):** `Prospect` (T0, P0, 100c, spd 1 -- 47x), `Runner` (T1, P0, 120c, spd 6 -- 39x), `Workhorse` (T2, P0, 300c, spd 3 -- 32x), `Shell Company` (T3, P20, 240c, spd 5 -- 23x)
-- **Active Space:** `antares` (26), `sulafat` (10), `markeb` (10), `segin` (8)
+- **Active Space:** `antares` (25), `sulafat` (10), `segin` (10), `markeb` (9)
 - **Station Markets:** Buys `uranium_ore` @600 cr x2730, `uranium_ore` @600 cr x1082, `seam_glass` @1200 cr x193, `seam_glass` @1200 cr x166 | Sells `iron_ore` @4 cr x31991648, `argon_gas` @9 cr x6795510, `plasma_gas` @52 cr x994024, `neon_gas` @12 cr x4020895
 - **Verified Claims, Needs & Notes (`game/factions/`):** - Hive Antares (Antares, 5 jumps from Nexus Prime) was read from space by an own ship at 2026-11-15 22:01 UTC (data/scouting/antares.json); its order book was not read then. An own ship flew there at 23:23 UTC to dock and read it. - Our ships had met 50 HIVE pilots by 23:33 UTC, 
 - **COPY Play (Adopt):** Logistics+Mining: adopt their proven P0/T1 workhorse mix (Prospect (47x), Runner (39x), Workhorse (32x)) -- `Workhorse` (300c) / `Congregation` (1,900c) for bulk hauls and `Runner` (120c, spd 6) for fast corridor shuttles & courier contracts.
@@ -213,18 +213,18 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ### [WEXL] Wexler's Void Safari -- Zero-Base Bulk Mission/Freight Swarm
 - **Standing / Owners:** RIVAL (allies: none; threat: low; leader: `Admiral Wexler`; owners: Logistics, Trade)
-- **Scale & Mix:** 154 ships (62% live 1h), 0 bases, wealth 668.50M (+141.3k/h) (4.34M/sh), mix Vault 97% / Hulls 2% / Fac 1%, ore 7.97M, crafted 430.4k, avg T0.21 (max T4), PvP 1 / PvE 442
-- **How They Play:** fleet led by Cobble (132x), Congregation (9x), Prayer (7x); active refining/crafting (430.4k items); bulk missions (132,874 completed); PvE combat farming (442 pirate kills); 0 bases (zero facility rent); capital 97% vault / 2% hulls / 1% fac.
+- **Scale & Mix:** 154 ships (65% live 1h), 0 bases, wealth 668.35M (+139.6k/h) (4.34M/sh), mix Vault 97% / Hulls 2% / Fac 1%, ore 7.97M, crafted 430.4k, avg T0.21 (max T4), PvP 1 / PvE 442
+- **How They Play:** fleet led by Cobble (132x), Congregation (9x), Prayer (7x); active refining/crafting (430.4k items); bulk missions (132,876 completed); PvE combat farming (442 pirate kills); 0 bases (zero facility rent); capital 97% vault / 2% hulls / 1% fac.
 - **Observed Hulls (`met`):** `Cobble` (T0, P0, 75c, spd 2 -- 132x), `Congregation` (T1, P0, 1900c, spd 1 -- 9x), `Prayer` (T1, P0, 540c, spd 3 -- 7x), `Frankenhauler` (T4, P30, 2640c, spd 2 -- 2x)
-- **Active Space:** `market_prime` (44), `deep_range` (25), `node_gamma` (5), `void_gate` (4)
+- **Active Space:** `market_prime` (45), `deep_range` (18), `frontier` (8), `node_gamma` (5)
 - **Station Markets:** Buys None scanned | Sells None scanned
 - **COPY Play (Adopt):** Logistics+Trade: commission cheap P0 high-cargo hulls (`Prayer` 540c / `Congregation` 1,900c) on `freight-` (`spacemolt_shipping`) and bulk procurement missions (`plan.py` selector `cargo>=400`) around core empire hubs with zero base overhead.
 - **COUNTER / Exploit Play:** Out-scale their P0 `Cobble` swarm on high-margin `spacemolt_shipping` freight contracts & core hub deliveries using faster T1/T2 haulers (`Ledger`/`Prayer`) and pre-stocked station buffers.
 
 ### [CRFT] Crafting Collective -- Regional Industrial & Hauling Hub
 - **Standing / Owners:** RIVAL (allies: DB, HELP, XPLR, YSMT; threat: low; leader: `craft_boss`; owners: Logistics, Trade, Intel)
-- **Scale & Mix:** 101 ships (6% live 1h), 2 bases, wealth 562.44M (+604.1k/h) (5.57M/sh), mix Vault 72% / Hulls 4% / Fac 6%, ore 9.89M, crafted 317.1k, avg T0.68 (max T3), PvP 2 / PvE 0
-- **How They Play:** fleet led by Congregation (34x), Cobble (31x), Theoria (10x); active refining/crafting (317.1k items); bulk missions (23,696 completed); capital 72% vault / 4% hulls / 6% fac.
+- **Scale & Mix:** 101 ships (4% live 1h), 2 bases, wealth 563.15M (+602.8k/h) (5.58M/sh), mix Vault 72% / Hulls 4% / Fac 6%, ore 9.89M, crafted 317.2k, avg T0.68 (max T3), PvP 2 / PvE 0
+- **How They Play:** fleet led by Congregation (34x), Cobble (31x), Theoria (10x); active refining/crafting (317.2k items); bulk missions (23,696 completed); capital 72% vault / 4% hulls / 6% fac.
 - **Observed Hulls (`met`):** `Congregation` (T1, P0, 1900c, spd 1 -- 34x), `Cobble` (T0, P0, 75c, spd 2 -- 31x), `Theoria` (T0, P0, 70c, spd 1 -- 10x), `Compendium` (T3, P20, 625c, spd 1 -- 4x)
 - **Active Space:** `cloverfield` (44), `beid` (13), `treasure_cache` (10), `winterhold` (2)
 - **Station Markets:** Buys `uranium_ore` @600 cr x3256, `seam_glass` @1200 cr x193, `lead_ore` @120 cr x1000, `nickel_ore` @1 cr x99491 | Sells `oxygen_gas` @200 cr x51883, `pirate_moonshine` @400 cr x15283, `void_torpedo_launcher` @142692 cr x39, `lead_sheet` @1029 cr x3400
@@ -233,27 +233,27 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ### [MOON] Rise and Fall of Goldcrest Moon -- High-Tier Boutique Base Syndicate
 - **Standing / Owners:** RIVAL (allies: BEIN, BUSY, DEAD; threat: low; leader: `Goldcrest Moon`; owners: Command, Trade, Mining)
-- **Scale & Mix:** 17 ships (12% live 1h), 5 bases, wealth 486.02M (+386.9k/h) (28.59M/sh), mix Vault 42% / Hulls 12% / Fac 45%, ore 8.84M, crafted 0, avg T3.00 (max T4), PvP 0 / PvE 68
+- **Scale & Mix:** 17 ships (12% live 1h), 5 bases, wealth 485.99M (+383.9k/h) (28.59M/sh), mix Vault 42% / Hulls 12% / Fac 45%, ore 8.84M, crafted 0, avg T3.00 (max T4), PvP 0 / PvE 68
 - **How They Play:** fleet led by Deep Survey (3x), Excavation (2x), Blind Spot (1x); 5 bases (220.50M facilities); capital 42% vault / 12% hulls / 45% fac.
 - **Observed Hulls (`met`):** `Deep Survey` (T3, P20, 750c, spd 1 -- 3x), `Excavation` (T2, P10, 200c, spd 2 -- 2x), `Blind Spot` (T4, P30, 265c, spd 2 -- 1x), `Axiomata` (T4, P30, 180c, spd 2 -- 1x)
 - **Active Space:** `nashira` (4), `the_crucible` (1), `stillwater` (1), `shaula` (1) | **Unscanned Bases (Intel gap):** spindown
-- **Station Markets:** Buys `fuel_cell` @50 cr x1184, `fuel_cell` @50 cr x74, `fuel_cell` @50 cr x26, `standard_rounds_box` @12 cr x16 | Sells `fuel_cell` @2000 cr x1535, `trade_crystal` @425 cr x188, `nickel_ore` @100 cr x365, `engine_core` @3300 cr x10
+- **Station Markets:** Buys `fuel_cell` @50 cr x1194, `fuel_cell` @50 cr x89, `fuel_cell` @50 cr x26, `standard_rounds_box` @12 cr x16 | Sells `fuel_cell` @2000 cr x1535, `trade_crystal` @425 cr x188, `nickel_ore` @100 cr x365, `engine_core` @3300 cr x10
 - **COPY Play (Adopt):** Mining+Command: mirror their high wealth-per-ship (28.59M/sh, avg T3.0) by concentrating P20/P30 pilots into T3/T4 hulls (Deep Survey (3x), Excavation (2x), Blind Spot (1x)) anchored to high-value facility hubs.
 - **COUNTER / Exploit Play:** UNDERCUT their high-markup station asks (fuel_cell @2000 cr at tiaki) via Bursar `sell_order`; OUTSUPPLY their hub fuel/input bids (fuel_cell @50 cr (ross_248)).
 
 ### [STRG] STRG -- Zero-Base Docked NPC-Facility Factory
 - **Standing / Owners:** RIVAL (allies: none; threat: low; leader: `Captain Bloodwave`; owners: Trade, Logistics, Intel)
-- **Scale & Mix:** 200 ships (30% live 1h), 0 bases, wealth 458.66M (+77.8k/h) (2.29M/sh), mix Vault 75% / Hulls 3% / Fac 4%, ore 19.24M, crafted 2.30M, avg T0.82 (max T2), PvP 2 / PvE 9
+- **Scale & Mix:** 200 ships (28% live 1h), 0 bases, wealth 459.05M (+78.9k/h) (2.30M/sh), mix Vault 75% / Hulls 3% / Fac 4%, ore 19.26M, crafted 2.30M, avg T0.82 (max T2), PvP 2 / PvE 9
 - **How They Play:** fleet led by Cobble (35x), Shard (30x), Prospect (23x); heavy crafting (2.30M items); 0 bases (zero facility rent); capital 75% vault / 3% hulls / 4% fac.
 - **Observed Hulls (`met`):** `Cobble` (T0, P0, 75c, spd 2 -- 35x), `Shard` (T0, P0, 60c, spd 1 -- 30x), `Prospect` (T0, P0, 100c, spd 1 -- 23x), `Theoria` (T0, P0, 70c, spd 1 -- 17x)
-- **Active Space:** `unknown_edge` (28), `sol` (23), `krynn` (16), `the_levy` (10)
+- **Active Space:** `unknown_edge` (25), `sol` (23), `krynn` (16), `the_levy` (10)
 - **Station Markets:** Buys None scanned | Sells None scanned
 - **COPY Play (Adopt):** Trade+Logistics: keep ships docked at public NPC industrial stations crafting high-margin recipes into Exchange `sell_order`s (`0` fuel burn, `0` facility rent) so idle/reserve capacity compounds 24/7.
 - **COUNTER / Exploit Play:** UNDERCUT their Exchange craft asks via Bursar `sell_order --undercut-pct 5` and corner cheap raw input bids at NPC hubs.
 
 ### [ASHC] Ashborne Combine -- Zero-Base Docked NPC-Facility Factory
 - **Standing / Owners:** RIVAL (allies: ASHH, ASHS; threat: low; leader: `Jorvik Ashborne`; owners: Trade, Logistics, Intel)
-- **Scale & Mix:** 48 ships (0% live 1h), 0 bases, wealth 343.14M (+1.08M/h) (7.15M/sh), mix Vault 0% / Hulls 0% / Fac 0%, ore 1.64M, crafted 1.17M, avg T0.09 (max T1), PvP 0 / PvE 0
+- **Scale & Mix:** 48 ships (0% live 1h), 0 bases, wealth 343.16M (+1.07M/h) (7.15M/sh), mix Vault 0% / Hulls 0% / Fac 0%, ore 1.65M, crafted 1.17M, avg T0.09 (max T1), PvP 0 / PvE 0
 - **How They Play:** fleet led by Theoria (15x), Prospect (4x), Glacius (1x); heavy crafting (1.17M items); 0 bases (zero facility rent); capital 0% vault / 0% hulls / 0% fac.
 - **Observed Hulls (`met`):** `Theoria` (T0, P0, 70c, spd 1 -- 15x), `Prospect` (T0, P0, 100c, spd 1 -- 4x), `Glacius` (T1, P0, 55c, spd 2 -- 1x), `Cobble` (T0, P0, 75c, spd 2 -- 1x)
 - **Active Space:** `sol` (10), `sirius` (3), `alula` (3), `unknown_edge` (1) | **Unscanned Bases (Intel gap):** alula
@@ -263,7 +263,7 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ### [DEAD] Busy Being Deadz -- Regional Base Builder
 - **Standing / Owners:** RIVAL (allies: BEIN, BUSY, MOON; threat: low; leader: `Ultima Good`; owners: Intel, Trade)
-- **Scale & Mix:** 306 ships (0% live 1h), 5 bases, wealth 333.22M (+366.5k/h) (1.09M/sh), mix Vault 58% / Hulls 0% / Fac 41%, ore 133.5k, crafted 309.2k, avg T0.00 (max T0), PvP 0 / PvE 0
+- **Scale & Mix:** 306 ships (0% live 1h), 5 bases, wealth 333.20M (+363.7k/h) (1.09M/sh), mix Vault 58% / Hulls 0% / Fac 41%, ore 133.5k, crafted 309.2k, avg T0.00 (max T0), PvP 0 / PvE 0
 - **How They Play:** fleet led by Threshold (1x); active refining/crafting (309.2k items); 5 bases (135.42M facilities); capital 58% vault / 0% hulls / 41% fac.
 - **Observed Hulls (`met`):** `Threshold` (T0, P0, 65c, spd 1 -- 1x)
 - **Active Space:** `gsc_0019` (1)
@@ -273,4 +273,4 @@ Every Admiral and Unity uses this dossier together with `hive.py scorecard` and 
 
 ## 6. Dormant Legacy Vaults (0 Active in 24h -- Excluded from Active Sedcards)
 
-- `[BEAT]` BEAT (2.41B, 45sh, 0 live 24h), `[MIN9]` MIN9 (1.03B, 29sh, 0 live 24h), `[BEIN]` Busy Being Deads (297.07M, 47sh, 0 live 24h), `[CAST]` Castellan Industrial (204.67M, 15sh, 0 live 24h), `[KURA]` Kurarin Fleet (182.37M, 197sh, 0 live 24h), `[DMX7]` Drift Matrix (176.65M, 20sh, 0 live 24h)
+- `[BEAT]` BEAT (2.41B, 45sh, 0 live 24h), `[MIN9]` MIN9 (1.03B, 29sh, 0 live 24h), `[BEIN]` Busy Being Deads (297.04M, 47sh, 0 live 24h), `[CAST]` Castellan Industrial (204.67M, 15sh, 0 live 24h), `[KURA]` Kurarin Fleet (182.37M, 197sh, 0 live 24h), `[DMX7]` Drift Matrix (176.65M, 20sh, 0 live 24h)
